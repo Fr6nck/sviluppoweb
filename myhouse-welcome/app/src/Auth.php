@@ -3,6 +3,10 @@ namespace MHW;
 
 final class Auth
 {
+    /** 9X · Dopo quanto tempo senza fare niente bisogna rientrare: 12 ore per i clienti, 4 per l'amministrazione. */
+    public const INATTIVITA_HOST = 43200;
+    public const INATTIVITA_ADMIN = 14400;
+
     /** Un'impersonazione dura al massimo un'ora, poi si torna amministratori da soli. */
     public const IMPERSONATION_TTL = 3600;
 
@@ -21,6 +25,11 @@ final class Auth
         // Un identificativo di sessione inventato da fuori viene rifiutato.
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
+        // 9X · La cartella delle sessioni è nostra: su molti server (Debian, Ubuntu) PHP non la pulisce mai da solo.
+        // Una richiesta su cento toglie le sessioni ferme da più di 12 ore.
+        ini_set('session.gc_maxlifetime', (string) self::INATTIVITA_HOST);
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '100');
         session_name('mhw_sess');
         session_set_cookie_params([
             'path' => Support::baseDir() . '/',
@@ -155,6 +164,29 @@ final class Auth
         session_regenerate_id(true);
         $_SESSION['uid'] = $userId;
         unset($_SESSION['impersonator'], $_SESSION['impersonation_until']);
+        $_SESSION['pwh'] = self::impronta((string) Db::val('SELECT password_hash FROM users WHERE id = ?', [$userId], ''));   // 9X
+        $_SESSION['visto'] = time();
+    }
+
+    /** 9X · Un'impronta corta della password salvata: se la password cambia, le sessioni aperte con quella vecchia si chiudono. */
+    private static function impronta(string $hash): string { return substr(hash('sha256', $hash), 0, 24); }
+
+    /** 9X · Dopo un cambio di password fatto da questa sessione: resta aperta (le altre si chiudono). */
+    public static function aggiornaImpronta(int $userId): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE && (int) ($_SESSION['uid'] ?? 0) === $userId && !self::isImpersonating()) {
+            $_SESSION['pwh'] = self::impronta((string) Db::val('SELECT password_hash FROM users WHERE id = ?', [$userId], ''));
+        }
+    }
+
+    /** 9X · Una sessione che non vale più (password cambiata altrove, troppo tempo ferma): si esce, con un messaggio. */
+    private static function chiudi(string $motivo): void
+    {
+        $invito = (string) ($_SESSION['invito'] ?? '');
+        $_SESSION = [];
+        session_regenerate_id(true);
+        if ($invito !== '') $_SESSION['invito'] = $invito;
+        Support::flash($motivo === 'password' ? 'La password è stata cambiata: accedi di nuovo.' : 'Per sicurezza, dopo un po\' di tempo senza attività bisogna accedere di nuovo.');
     }
 
     public static function logout(): void
@@ -188,6 +220,16 @@ final class Auth
             unset($_SESSION['uid']);
             return null;
         }
+        if (!$u) return null;
+        // 9X · Chi è davvero dentro (l'amministratore, se sta impersonando): la sua password e il suo limite di inattività.
+        $chi = self::isImpersonating() ? (Db::one('SELECT role, password_hash FROM users WHERE id = ?', [(int) $_SESSION['impersonator']]) ?: []) : $u;
+        $imp = self::impronta((string) ($chi['password_hash'] ?? ''));
+        if (!isset($_SESSION['pwh'])) $_SESSION['pwh'] = $imp;   // le sessioni aperte prima dell'aggiornamento restano valide
+        elseif (!hash_equals((string) $_SESSION['pwh'], $imp)) { self::chiudi('password'); return null; }
+        $limite = ($chi['role'] ?? '') === 'admin' ? self::INATTIVITA_ADMIN : self::INATTIVITA_HOST;
+        $visto = (int) ($_SESSION['visto'] ?? 0);
+        if ($visto > 0 && time() - $visto > $limite) { self::chiudi('inattivita'); return null; }
+        if (time() - $visto > 60) $_SESSION['visto'] = time();
         return $u;
     }
 

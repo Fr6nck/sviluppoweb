@@ -318,7 +318,16 @@ final class Media
         if (!$id) return null;
         if (!function_exists('imagecreatefromstring')) return self::url($id);
         $max = max(80, min(1600, $max));
-        return Support::url('/img/' . $id . '/' . $max);
+        return Support::url('/img/' . $id . '/' . $max . '?f=' . self::firmaRidotta($id, $max));
+    }
+
+    /**
+     * 9X · La firma dell'indirizzo di una versione ridotta: senza, cambiando il numero nell'indirizzo si potevano vedere le
+     * foto di tutti (anche delle guide non pubblicate). Chiave casuale del server (Registri::chiave), mai nel codice.
+     */
+    public static function firmaRidotta(int $id, int $max): string
+    {
+        return substr(hash_hmac('sha256', 'ridotta:' . $id . '/' . $max, Registri::chiave()), 0, 20);
     }
 
     /** I byte della versione ridotta (JPEG o PNG per i loghi trasparenti): dalla cache, o creata adesso. @return array{0:string,1:string}|null [bytes, mime] */

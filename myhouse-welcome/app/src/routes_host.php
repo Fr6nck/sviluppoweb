@@ -1637,6 +1637,7 @@ $r->post('/account/password', function () use ($host, $paginaAccount) {
     // 9N · L'errore accanto al modulo: redirect con l'ancora #password (un solo messaggio, quello del campo; niente flash in più).
     if ($errori) { $_SESSION['errori_password'] = $errori; Support::redirect('/account#password'); }
     Db::update('users', ['password_hash' => password_hash($nuova, PASSWORD_DEFAULT)], 'id = :uid', ['uid' => $u['id']]);
+    Auth::aggiornaImpronta((int) $u['id']);   // 9X · questa sessione resta aperta, le altre si chiudono
     session_regenerate_id(true);
     Auth::audit('account.password', (int) $u['id']);
     Support::flash('Password cambiata.');

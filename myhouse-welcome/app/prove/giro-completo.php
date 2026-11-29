@@ -1866,6 +1866,10 @@ $r = $nuovo->modulo('/accedi', '/accedi', ['email' => 'anna@prova.test', 'passwo
 prova('Accesso con la password nuova', $r['code'] === 302 && str_contains($r['loc'], '/pannello'));
 $r = $nuovo->post('/esci', []);
 prova('Uscita', $r['code'] === 302 && $nuovo->get('/pannello')['code'] === 302);
+// 9X · Con la password cambiata dal link, la sessione di Anna aperta prima si è chiusa: rientra con quella nuova.
+$rA9x = $anna->get('/pannello');
+prova('9X · dopo il recupero della password la sessione aperta prima esce (torna all\'accesso)', $rA9x['code'] === 302 && str_ends_with($rA9x['loc'], '/accedi'), $rA9x['loc']);
+$anna->modulo('/accedi', '/accedi', ['email' => 'anna@prova.test', 'password' => 'NuovaPassword1']);
 
 // ================================================================ AMMINISTRAZIONE
 capitolo('Amministrazione');
@@ -9239,6 +9243,66 @@ $scA9w = $admin->get('/admin/sconti')['body'];
 prova('9W · 5 · Amministrazione → Codici sconto: la casella «Per sempre: lo sconto vale anche a ogni rinnovo» e «· per sempre» accanto alle promo', str_contains($scA9w, 'name="per_sempre" value="1"')
       && str_contains($scA9w, 'Promo dicembre · in home · per sempre'));
 db()->exec("DELETE FROM discount_codes WHERE code = 'DICEMBRE20'");
+
+// ======================================================================= 9X
+capitolo('9X · Sicurezza: intestazioni, foto firmate, installazione bloccata, pagina di controllo spenta, sessioni');
+// 1 · Le intestazioni in più su tutte le pagine (in HTTP niente HSTS, che vale solo in HTTPS).
+$h9x = $ospite->get('/');
+prova('9X · 1 · intestazioni: nessuno può incorniciare le pagine da fuori, niente base dei link né plugin, niente fotocamera/microfono/posizione; X-Frame-Options resta',
+      intestazione($h9x, 'Content-Security-Policy') === "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" && intestazione($h9x, 'Permissions-Policy') === 'camera=(), microphone=(), geolocation=()'
+      && intestazione($h9x, 'X-Frame-Options') === 'SAMEORIGIN' && intestazione($h9x, 'Strict-Transport-Security') === '', intestazione($h9x, 'Content-Security-Policy'));
+$pdf9x = (string) val("SELECT filename FROM media WHERE kind = 'pdf' AND filename <> '' ORDER BY id");
+prova('…i PDF caricati restano chiusi nella loro «sandbox» (la loro regola sostituisce quella generale)', $pdf9x === '' || intestazione($ospite->get('/media/' . $pdf9x), 'Content-Security-Policy') === "sandbox; default-src 'none'", $pdf9x);
+
+// 2 · Le foto ridotte: solo con la firma che il sito scrive nelle pagine (prima bastava cambiare il numero).
+$mid9x = (int) val("SELECT id FROM media WHERE kind = 'image' AND filename <> '' ORDER BY id");
+$url9x = $c9n('echo MHW\Media::ridotta(' . $mid9x . ', 400);');
+$rel9x = substr($url9x, strpos($url9x, '/img/'));
+$senza9x = $ospite->get('/img/' . $mid9x . '/400'); $con9x = $ospite->get($rel9x); $altra9x = $ospite->get(preg_replace('#/400\?#', '/800?', $rel9x));
+prova('9X · 2 · foto ridotte: con la firma si vedono, senza firma (o con la firma di un\'altra misura) no; le pagine scrivono già gli indirizzi firmati',
+      $mid9x > 0 && preg_match('#/img/\d+/400\?f=[a-f0-9]{20}$#', $rel9x) === 1 && $con9x['code'] === 200 && str_starts_with(intestazione($con9x, 'Content-Type'), 'image/')
+      && $senza9x['code'] === 404 && $altra9x['code'] === 404, json_encode([$rel9x, $con9x['code'], $senza9x['code'], $altra9x['code']]));
+
+// 3 · L'installazione: dopo, /installa non si riapre nemmeno se il database sparisce (prima chiunque poteva crearsi un amministratore).
+$app9x = "$DOVE/app/storage";
+prova('9X · 3 · dopo l\'installazione c\'è il segno storage/.installato e /installa rimanda alla home', is_file("$app9x/.installato") && $ospite->get('/installa')['code'] === 302);
+@rename("$app9x/instance.php", "$app9x/instance.php.prova9x");   // come una sincronizzazione FTP che cancella i file mancanti
+$inst9x = $ospite->get('/installa'); $home9x = $ospite->get('/registrati');
+foreach (glob("$app9x/*.sqlite*") ?: [] as $f9x) { $tieni9x = str_contains(basename($f9x), (string) (require "$app9x/instance.php.prova9x")); if (!$tieni9x) @unlink($f9x); }
+@unlink("$app9x/instance.php"); @rename("$app9x/instance.php.prova9x", "$app9x/instance.php");
+prova('9X · 3 · senza il file del database: /installa e le pagine (per esempio /registrati) dicono «Il sito non è disponibile» (503), nessun modulo d\'installazione; rimesso il file, tutto torna',
+      $inst9x['code'] === 503 && str_contains($inst9x['body'], 'Il sito non è disponibile') && !str_contains($inst9x['body'], 'name="password"') && in_array($home9x['code'], [200, 503], true)
+      && $ospite->get('/')['code'] === 200, $inst9x['code'] . ' ' . $home9x['code']);
+
+// 4 · controllo.php: ad applicazione installata è spento; si riapre solo con il file app/storage/.controllo (via FTP).
+$urlC9x = preg_replace('#/index\.php$#', '', $BASE) . '/controllo.php';
+$c1x = (string) @file_get_contents($urlC9x, false, stream_context_create(['http' => ['ignore_errors' => true]])); $cod1x = (int) substr($http_response_header[0] ?? '', 9, 3);
+touch("$app9x/.controllo");
+$c2x = (string) @file_get_contents($urlC9x, false, stream_context_create(['http' => ['ignore_errors' => true]])); $cod2x = (int) substr($http_response_header[0] ?? '', 9, 3);
+@unlink("$app9x/.controllo");
+prova('9X · 4 · controllo.php spento dopo l\'installazione (404, niente versioni né percorsi); con app/storage/.controllo si riapre', $cod1x === 404 && !str_contains($c1x, 'PHP_VERSION') && !str_contains($c1x, 'Versione di PHP')
+      && $cod2x === 200 && str_contains($c2x, 'Versione di PHP'), $cod1x . ' ' . $cod2x);
+
+// 5 · Le sessioni: cambiata la password, le altre sessioni si chiudono (questa resta); ferme troppo a lungo, si rientra.
+[$xa, $xaAcc, $xaPid] = $host9l('Xenia', 'xenia9x@prova.test', 'VTRXNE85A41G478Y', 'Todi');
+$xb = new Browser('x9x-b');
+$xb->get('/accedi'); $rL9x = $xb->post('/accedi', ['email' => 'xenia9x@prova.test', 'password' => 'Vetrina9L-2026']);
+$primaB9x = $xb->get('/pannello')['code'];
+$xa->get('/account'); $rP9x = $xa->post('/account/password', ['attuale' => 'Vetrina9L-2026', 'nuova' => 'Nuova9X-Sicura-2026', 'nuova2' => 'Nuova9X-Sicura-2026']);
+$dopoA9x = $xa->get('/account'); $dopoB9x = $xb->get('/pannello');
+prova('9X · 5 · cambio password: la sessione che l\'ha cambiata resta aperta, l\'altra (un altro browser) esce e torna all\'accesso con «La password è stata cambiata: accedi di nuovo.»',
+      $primaB9x === 200 && $dopoA9x['code'] === 200 && $dopoB9x['code'] === 302 && str_ends_with($dopoB9x['loc'], '/accedi')
+      && str_contains($xb->segui($dopoB9x)['body'], 'La password è stata cambiata: accedi di nuovo.'), json_encode([$primaB9x, $dopoA9x['code'], $dopoB9x['code'], $dopoB9x['loc']]));
+// Ferma da 13 ore: si rientra (la sessione si legge e si riscrive nel file, come farebbe il tempo).
+preg_match('/mhw_sess\s+(\S+)/', (string) @file_get_contents($xa->jar), $mS9x);
+$fs9x = "$app9x/sessions/sess_" . ($mS9x[1] ?? 'x');
+$cont9x = (string) @file_get_contents($fs9x);
+@file_put_contents($fs9x, preg_replace('/visto\|i:\d+;/', 'visto|i:' . (time() - 13 * 3600) . ';', $cont9x));
+$ferma9x = $xa->get('/account');
+prova('9X · 5 · una sessione ferma da più di 12 ore (cliente) si chiude: si torna all\'accesso con il messaggio', $cont9x !== '' && str_contains($cont9x, 'visto|i:') && $ferma9x['code'] === 302
+      && str_ends_with($ferma9x['loc'], '/accedi') && str_contains($xa->segui($ferma9x)['body'], 'senza attività bisogna accedere di nuovo'), json_encode([strlen($cont9x), $ferma9x['code'], $ferma9x['loc']]));
+$xa->get('/accedi'); $xa->post('/accedi', ['email' => 'xenia9x@prova.test', 'password' => 'Nuova9X-Sicura-2026']);
+prova('…e si rientra con la password nuova', $xa->get('/account')['code'] === 200);
 
 // ================================================================= RIEPILOGO
 $finito = true; echo implode("\n", $esiti), "\n\n";

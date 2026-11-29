@@ -394,6 +394,22 @@ Sul sito, **Amministrazione → Impostazioni → Indirizzi email**: i quattro ca
 9. **Codici sconto**: «Valido fino al» è ora già compilato con il 31 dicembre; cambialo se serve.
 10. Restano in italiano (per ora): l'email d'invito all'amico e le email scritte dall'amministrazione al cliente (rinnovo fermato, cambio piano, rimborso, password provvisoria).
 
+## 4ad. 9X (29 novembre): sicurezza
+
+Niente di obbligatorio da configurare nel sito. Da sapere:
+
+1. **`controllo.php` è spento** (risponde «Pagina non trovata»). Se un giorno il sito desse una pagina bianca o un errore 500 e servisse capire perché: crea via FTP un file vuoto chiamato `.controllo` dentro `app/storage/`, apri `controllo.php`, poi **cancella** il file.
+2. **«Il sito non è disponibile»**: compare se il database non risponde. Di solito è sparito `app/storage/instance.php` (una sincronizzazione FTP che cancella i file che non sono nel pacchetto: va rimesso dalla copia di sicurezza) o sono cambiati i dati di MySQL. **Non cancellare** `app/storage/.installato`: riaprirebbe l'installazione da zero.
+3. **Sessioni**: i clienti rientrano dopo 12 ore senza attività, l'amministrazione dopo 4; chi cambia password esce dagli altri dispositivi.
+4. **Fuori dal sito** (i punti che contano di più, in ordine):
+   - **Copie di sicurezza automatiche** dall'hosting (cPanel → Backup o JetBackup), con una copia anche fuori dal server almeno una volta a settimana: cartella del sito con `app/storage/` e `app/config.local.php` e, se usi MySQL, il database (phpMyAdmin → Esporta). Nel sito non c'è una funzione di copia del database.
+   - **Verifica in due passaggi** sull'account cPanel e sull'account Stripe; password lunga e unica per l'amministrazione del sito, una sola persona con il ruolo di amministratore.
+   - **FTP cifrato**: usa SFTP o FTPS (in FileZilla «FTP esplicito su TLS»), mai FTP semplice, che manda la password in chiaro.
+   - **Stripe**: chiave con restrizioni (`rk_live_…`, vedi la parte su Stripe all'inizio di questo file) invece della chiave segreta completa.
+   - **Anthropic**: un limite di spesa mensile nella Console (Settings → Limits).
+   - **S3** (foto e registri): bucket privato e un utente IAM con i soli permessi su quel bucket.
+   - **PHP aggiornato** (8.2 o più nuovo) e HTTPS forzato dall'hosting.
+
 ## 4ac. 9W (27 novembre): Welcome MyHouse e promo per sempre (prezzi di prima)
 
 Le migrazioni **073** e **074** partono da sole al primo accesso. I prezzi restano quelli di prima (97 / 127 / da 177 €) e nel codice non c'è nessuna Promo dicembre: vale quella che hai creato a mano. Poi:

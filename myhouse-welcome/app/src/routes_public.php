@@ -5,7 +5,7 @@ use MHW\{Auth, Billing, Config, Db, Demo, Guide, I18n, Installer, Log, Media, Pa
          Stripe, Subscriptions, Support, Tokens, View};
 
 $guard = function (): void {
-    if (!Installer::installed()) Support::redirect('/installa');
+    if (!Installer::installed()) { if (Installer::segnato()) Installer::nonRaggiungibile(); Support::redirect('/installa'); }   // 9X
 };
 
 /**
@@ -32,6 +32,7 @@ $doveComincia = function (array $u): string {
 // ------------------------------------------------------------------ installazione
 $r->any('/installa', function () {
     if (Installer::installed()) Support::redirect('/');
+    if (Installer::segnato()) Installer::nonRaggiungibile();   // 9X · già installato: il database non risponde, niente installazione nuova
     $err = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
@@ -636,6 +637,7 @@ $r->any('/password/cambia', function () use ($doveComincia) {
         if ($err === null && password_verify($pw, (string) $u['password_hash'])) $err = 'Scegli una password diversa da quella provvisoria.';
         if ($err === null) {
             Db::update('users', ['password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'must_change_password' => 0, 'password_temp_until' => null], 'id = :uid', ['uid' => (int) $u['id']]);
+            Auth::aggiornaImpronta((int) $u['id']);   // 9X
             session_regenerate_id(true);
             Auth::audit('password.changed_after_temp', (int) $u['id']);
             Support::flash(MHW\LinguaSito::tr('Password cambiata: da adesso entri con quella nuova.'));
@@ -1099,6 +1101,8 @@ $r->get('/g/{slug}/c/{tok}/{pagina}', fn(array $a) => Support::redirect('/g/' . 
 // (Con S3 gli URL puntano direttamente al bucket o al CDN.)
 /* 9B · Un'immagine ridotta (lato massimo in px) per le schede della home: dalla cache o creata al volo. */
 $r->get('/img/{id}/{max}', function (array $a) {
+    // 9X · Solo gli indirizzi firmati, quelli che il sito scrive nelle pagine (Media::ridotta).
+    if (!hash_equals(MHW\Media::firmaRidotta((int) $a['id'], (int) $a['max']), (string) ($_GET['f'] ?? ''))) { http_response_code(404); exit; }
     $ris = MHW\Media::ridottaBytes((int) $a['id'], (int) $a['max']);
     if (!$ris) { http_response_code(404); exit; }
     header_remove('Cache-Control');

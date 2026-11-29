@@ -7,6 +7,10 @@
  * l'applicazione un pezzo alla volta e dice esattamente dove si rompe.
  *
  * TOGLIETELO dal server appena l'applicazione funziona.
+ *
+ * 9X · Ad applicazione installata (app/storage/.installato) la pagina è spenta: mostra versioni, percorsi e prove sul
+ * database, che non devono essere pubblici. Per riaprirla qualche minuto, quando serve capire un errore 500, si crea
+ * via FTP il file vuoto app/storage/.controllo, e poi lo si cancella.
  */
 
 declare(strict_types=1);
@@ -38,6 +42,11 @@ function mhw_trova_app(string $qui): ?string
 
 $APP = mhw_trova_app(__DIR__) ?? (__DIR__ . '/app');   // se non la trova, mostra dove ha cercato
 $trovata = mhw_trova_app(__DIR__) !== null;
+if ($trovata && is_file($APP . '/storage/.installato') && !is_file($APP . '/storage/.controllo')) {
+    http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    exit('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Pagina non trovata</title><p style="font-family:system-ui,sans-serif;margin:48px auto;max-width:560px">Pagina non trovata.</p>');
+}
 define('MHW_APP', $APP);   // le viste e l'installatore la usano per trovarsi
 
 function riga(string $etichetta, bool $ok, string $dettaglio = ''): void

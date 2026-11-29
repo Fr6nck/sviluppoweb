@@ -1,5 +1,16 @@
 # Changelog — Welcome MyHouse
 
+## v2 · 9X: revisione di sicurezza (29 novembre 2026)
+
+Nessuna migrazione. Revisione di tutta l'applicazione contro intrusioni e furti di dati (accessi, permessi tra clienti, codice iniettato, database, caricamenti, richieste verso l'esterno, pagamenti, segreti, pagine di servizio). Le basi erano solide; cinque correzioni:
+
+- **Installazione bloccata dopo la prima volta** (`storage/.installato`, `Installer::segna`): se il database non si raggiunge più (per esempio `storage/instance.php` cancellato da una sincronizzazione FTP) il sito mostra «Il sito non è disponibile» (503) invece di riaprire `/installa`, dove chiunque avrebbe potuto creare un amministratore su un database nuovo. I siti già installati ricevono il segno alla prima richiesta.
+- **`controllo.php` spento ad applicazione installata** (404): mostrava versioni, percorsi del server e prove sul database. Si riapre per qualche minuto creando via FTP il file vuoto `app/storage/.controllo`.
+- **Sessioni**: cambiata la password, le sessioni aperte su altri dispositivi si chiudono (quella che l'ha cambiata resta); dopo 12 ore senza attività per i clienti e 4 per l'amministrazione bisogna rientrare; la cartella delle sessioni ora si pulisce da sola (su molti server non succedeva mai). Le sessioni aperte prima dell'aggiornamento restano valide.
+- **Foto ridotte con indirizzo firmato** (`/img/{id}/{misura}?f=…`, `Media::firmaRidotta`): prima, cambiando il numero nell'indirizzo, si potevano vedere le foto di tutti i clienti, anche delle guide non pubblicate.
+- **Intestazioni di sicurezza in più**: `Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'`, `Permissions-Policy` (niente fotocamera, microfono, posizione), `Strict-Transport-Security` per un anno in HTTPS (solo questo indirizzo). Niente cambia in quello che si vede.
+- **Prove**: capitolo «9X» nel giro completo (intestazioni, foto firmate, installazione con il database sparito, `controllo.php`, sessioni dopo un cambio di password e dopo 13 ore ferme).
+
 ## v2 · 9W (correzione): prezzi di prima, niente Promo dicembre nel codice (27 novembre 2026)
 
 Decisione del titolare: la Promo dicembre l'ha creata a mano in Codici sconto; i prezzi restano quelli di prima (Essential 97 €, Plus 127 €, Portfolio 117 € la prima struttura, 177 € con 2), semmai aumenta lo sconto. Restano il nome «Welcome MyHouse» e lo sconto delle promo per sempre.

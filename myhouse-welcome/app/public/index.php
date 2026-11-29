@@ -83,6 +83,8 @@ Config::load(MHW_APP . '/config.php');
 // applicano da sole alla prima richiesta. Quando non c'è niente di nuovo
 // costa la lettura di un file.
 if (!Migrator::upToDate() && Installer::installed()) Migrator::run();
+// 9X · Il segno dell'installazione, per i siti installati prima: da qui in poi /installa resta chiusa.
+if (!Installer::segnato() && Installer::installed()) Installer::segna();
 // 9H: una volta sola, un mittente salvato fuori dal dominio del sito diventa l'email assistenza (costa un controllo su un file).
 if (Installer::installed()) MHW\Impostazioni::correggiMittente();
 
@@ -100,6 +102,12 @@ header('X-LiteSpeed-Cache-Control: no-cache');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
+// 9X · Difese in più che non cambiano niente di quello che si vede: nessun sito esterno può incorniciare le pagine, né
+// cambiare la base dei link o caricare plugin; niente fotocamera, microfono e posizione; in HTTPS il browser non torna
+// mai all'HTTP per un anno (solo questo indirizzo, non i sottodomini).
+header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+if (Auth::httpsAttivo()) header('Strict-Transport-Security: max-age=31536000');
 // Le guide contengono informazioni operative della casa: non si indicizzano.
 // Vale per pagine, immagini e PDF serviti da /media/, e per i QR (6M).
 if ($ospite) header('X-Robots-Tag: ' . Support::ROBOTS_GUIDE);
