@@ -106,7 +106,7 @@ $s = static fn (string $k, mixed $d = '') => is_post() && post('azione') === 'sa
 $hasPass = (string) setting('smtp_pass', '') !== '';
 $previewLink = site_url('anteprima.php?t=' . rawurlencode((string) setting('preview_token', '')));
 
-admin_header('Email e impostazioni', 'impostazioni.php');
+admin_header('Email e *impostazioni*', 'impostazioni.php', ['narrow' => true]);
 ?>
 <form method="post" action="impostazioni.php" class="form" novalidate data-dirty-check>
   <?= csrf_field() ?>
@@ -116,7 +116,7 @@ admin_header('Email e impostazioni', 'impostazioni.php');
     <legend>Invio delle email</legend>
     <?= field('mail_transport', 'Metodo di invio', $s('mail_transport', 'mail'), ['type' => 'select', 'options' => ['mail' => 'Funzione mail() del server', 'smtp' => 'SMTP (consigliato)'],
         'hint' => 'Su Hostinger: crea una casella email in hPanel e usa SMTP con server smtp.hostinger.com, porta 465, cifratura SSL.']) ?>
-    <div class="grid-2">
+    <div class="form-grid">
       <?= field('mail_from_email', 'Indirizzo mittente', $s('mail_from_email'), ['type' => 'email', 'error' => $errors['mail_from_email'] ?? '', 'hint' => 'Deve essere una casella del tuo dominio. Vuoto: noreply@dominio.']) ?>
       <?= field('mail_from_name', 'Nome mittente', $s('mail_from_name', 'ChiMangia')) ?>
     </div>
@@ -125,12 +125,12 @@ admin_header('Email e impostazioni', 'impostazioni.php');
 
   <fieldset>
     <legend>Server SMTP</legend>
-    <div class="grid-3">
+    <div class="form-grid-3">
       <?= field('smtp_host', 'Server (host)', $s('smtp_host'), ['error' => $errors['smtp_host'] ?? '']) ?>
       <?= field('smtp_port', 'Porta', (string) $s('smtp_port', 587), ['type' => 'number', 'attrs' => 'min="1" max="65535"', 'error' => $errors['smtp_port'] ?? '']) ?>
       <?= field('smtp_encryption', 'Cifratura', $s('smtp_encryption', 'tls'), ['type' => 'select', 'options' => ['ssl' => 'SSL (porta 465)', 'tls' => 'STARTTLS (porta 587)', 'none' => 'Nessuna']]) ?>
     </div>
-    <div class="grid-2">
+    <div class="form-grid">
       <?= field('smtp_user', 'Utente', $s('smtp_user'), ['attrs' => 'autocomplete="off"']) ?>
       <?= field('smtp_pass', 'Password', '', ['type' => 'password', 'attrs' => 'autocomplete="new-password"',
           'hint' => $hasPass ? 'Una password è già salvata (cifrata) e non viene mostrata. Scrivine una nuova solo per sostituirla.' : 'Nessuna password salvata.']) ?>
@@ -142,7 +142,7 @@ admin_header('Email e impostazioni', 'impostazioni.php');
     <legend>Richieste e privacy</legend>
     <?= field('retention_months', 'Mesi di conservazione delle richieste chiuse', (string) $s('retention_months', 12), ['type' => 'number', 'attrs' => 'min="0" max="120"',
         'error' => $errors['retention_months'] ?? '', 'hint' => 'Le richieste con stato "Chiusa" più vecchie vengono cancellate in automatico. 0 = mai.']) ?>
-    <div class="grid-2">
+    <div class="form-grid">
       <?= field('contact_min_seconds', 'Tempo minimo di compilazione del modulo (secondi)', (string) $s('contact_min_seconds', 4), ['type' => 'number', 'attrs' => 'min="0" max="60"']) ?>
       <?= field('contact_max_per_hour', 'Invii massimi per ora dallo stesso IP', (string) $s('contact_max_per_hour', 5), ['type' => 'number', 'attrs' => 'min="1" max="100"']) ?>
     </div>
@@ -154,20 +154,20 @@ admin_header('Email e impostazioni', 'impostazioni.php');
     <?= field('maintenance_message', 'Messaggio della pagina d\'attesa', $s('maintenance_message'), ['type' => 'textarea', 'rows' => 2]) ?>
   </fieldset>
 
-  <div class="actions-bar"><button type="submit" class="btn btn-dark">Salva le impostazioni</button></div>
+  <div class="action-bar"><button type="submit" class="btn btn-dark">Salva le impostazioni</button></div>
 </form>
 
 <section class="panel" aria-labelledby="h-test">
   <h2 id="h-test">Email di prova</h2>
   <p>Invia un messaggio di prova a <strong><?= e($me['email']) ?></strong> con le impostazioni salvate.</p>
   <form method="post" action="impostazioni.php"><?= csrf_field() ?><input type="hidden" name="azione" value="prova">
-    <button type="submit" class="btn btn-line">Invia email di prova</button></form>
+    <button type="submit" class="btn btn-line"><?= icon('message', 18) ?>Invia email di prova</button></form>
 </section>
 
 <section class="panel" aria-labelledby="h-prev">
   <h2 id="h-prev">Link riservato per l'anteprima</h2>
   <p>Chi ha questo link vede la bozza anche senza accedere al pannello (la pagina non viene indicizzata).</p>
-  <p><a href="<?= e($previewLink) ?>" target="_blank" rel="noopener"><code><?= e($previewLink) ?></code></a></p>
+  <div class="link-box"><code id="preview-link"><?= e($previewLink) ?></code><button type="button" class="btn btn-small btn-dark" data-copy="#preview-link">Copia</button><a class="btn btn-small btn-line" href="<?= e($previewLink) ?>" target="_blank" rel="noopener">Apri</a></div>
   <form method="post" action="impostazioni.php"><?= csrf_field() ?><input type="hidden" name="azione" value="nuovo_link">
     <button type="submit" class="btn btn-line" data-confirm="Il link attuale smetterà di funzionare. Continuare?">Crea un nuovo link</button></form>
 </section>

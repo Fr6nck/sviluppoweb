@@ -24,21 +24,29 @@ if (isset($labels[$type])) {
 }
 $rows = q('SELECT a.*, u.name FROM ' . t('audit_log') . ' a LEFT JOIN ' . t('users') . ' u ON u.id = a.user_id' . $where . ' ORDER BY a.id DESC LIMIT 300', $params)->fetchAll();
 
-admin_header('Registro azioni', 'registro.php');
+admin_header('Registro *azioni*', 'registro.php', ['lead' => 'Ultime 300 azioni. Gli indirizzi IP sono conservati solo in forma cifrata (hash).']);
 ?>
-<form method="get" action="registro.php" class="filters">
-  <?= field('tipo', 'Tipo di azione', $type, ['type' => 'select', 'options' => ['' => 'Tutte'] + $labels]) ?>
-  <div class="actions-bar"><button type="submit" class="btn btn-dark">Filtra</button></div>
+<form method="get" action="registro.php" class="row" role="search">
+  <label class="sr-only" for="f-tipo">Tipo di azione</label>
+  <select class="grow" id="f-tipo" name="tipo" data-autosubmit>
+    <?php foreach (['' => 'Tutte le azioni'] + $labels as $k => $lab): ?><option value="<?= e((string) $k) ?>"<?= (string) $k === $type ? ' selected' : '' ?>><?= e($lab) ?></option><?php endforeach; ?>
+  </select>
+  <button type="submit" class="btn btn-line"><?= icon('search', 18) ?>Filtra</button>
 </form>
-<p class="hint">Ultime 300 azioni. Gli indirizzi IP sono conservati solo in forma cifrata (hash).</p>
-<div class="table-wrap"><table>
+<section class="card">
+<?php if (!$rows): ?>
+  <?= ui_empty('Nessuna azione registrata con questo filtro.', 'history') ?>
+<?php else: ?>
+<div class="table-wrap"><table class="table stack-sm">
   <thead><tr><th scope="col">Data</th><th scope="col">Utente</th><th scope="col">Azione</th><th scope="col">Dettagli</th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r): ?>
-    <tr><td><?= e(data_it($r['created_at'])) ?></td><td><?= e($r['name'] ?? '—') ?></td>
-      <td><?= e($labels[$r['action']] ?? $r['action']) ?></td><td><?= e(str_limit((string) $r['details'], 200)) ?></td></tr>
+    <tr><td data-th="Data" class="nowrap"><?= e(data_it($r['created_at'])) ?></td><td data-th="Utente"><?= e($r['name'] ?? '—') ?></td>
+      <td data-th="Azione"><?= e($labels[$r['action']] ?? $r['action']) ?></td><td data-th="Dettagli"><?= e(str_limit((string) $r['details'], 200)) ?></td></tr>
   <?php endforeach; ?>
   </tbody>
 </table></div>
+<?php endif; ?>
+</section>
 <?php
 admin_footer();

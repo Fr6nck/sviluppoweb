@@ -51,15 +51,15 @@ if (is_post()) {
     }
 }
 
-admin_header('Media', 'media.php');
+admin_header('Le *immagini*', 'media.php', ['lead' => 'Le immagini caricate qui si scelgono poi nelle sezioni del sito.']);
 
 if ($confirmDelete): ?>
-  <section class="notice notice-warn" role="alert">
+  <section class="notice notice-warn media-confirm stack-s" role="alert">
     <h2>Questa immagine è in uso</h2>
     <p>L'immagine "<?= e($confirmDelete['media']['alt']) ?>" è usata in:</p>
     <ul><?php foreach ($confirmDelete['uses'] as $u): ?><li><?= e($u) ?></li><?php endforeach; ?></ul>
     <p>Se la elimini, in quei punti il sito userà l'illustrazione o l'immagine predefinita.</p>
-    <form method="post" action="media.php" class="actions-bar">
+    <form method="post" action="media.php" class="row">
       <?= csrf_field() ?>
       <input type="hidden" name="azione" value="elimina">
       <input type="hidden" name="id" value="<?= (int) $confirmDelete['media']['id'] ?>">
@@ -82,12 +82,13 @@ if ($confirmDelete): ?>
     <?php if (isset($errors['file'])): ?><p class="field-error" id="f-file-err"><?= e($errors['file']) ?></p><?php endif; ?>
   </div>
   <?= field('alt', 'Testo alternativo', post('alt'), ['required' => true, 'rec' => 120, 'hint' => 'Descrivi cosa mostra l\'immagine, per chi non può vederla. Obbligatorio.', 'error' => $errors['alt'] ?? '']) ?>
-  <div class="actions-bar"><button type="submit" class="btn btn-dark">Carica</button></div>
+  <div><button type="submit" class="btn btn-dark"><?= icon('camera', 18) ?>Carica</button></div>
 </form>
 
-<h2>Libreria</h2>
+<section class="stack-s" aria-labelledby="h-lib">
+<h2 id="h-lib">Libreria</h2>
 <?php $all = media_all(); if (!$all): ?>
-  <p>Non ci sono ancora immagini caricate.</p>
+  <div class="card"><?= ui_empty('Non ci sono ancora immagini caricate.', 'camera') ?></div>
 <?php else: ?>
   <ul class="media-grid">
     <?php foreach ($all as $m): $uses = media_usages((int) $m['id']); ?>
@@ -114,5 +115,7 @@ if ($confirmDelete): ?>
       </li>
     <?php endforeach; ?>
   </ul>
-<?php endif;
+<?php endif; ?>
+</section>
+<?php
 admin_footer();

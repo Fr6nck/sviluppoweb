@@ -73,10 +73,11 @@ if (is_post()) {
     flash('error', 'Controlla i campi evidenziati.');
 }
 
-admin_header('Utenti', 'utenti.php');
+admin_header($editId > 0 ? 'Modifica *utente*' : ($isNew ? 'Nuovo *utente*' : 'Utenti del *pannello*'), 'utenti.php', $editId > 0 || $isNew
+    ? ['narrow' => true, 'back' => 'utenti.php', 'back_label' => 'Utenti']
+    : ['lead' => 'Chi può modificare i contenuti del sito.', 'actions' => '<a class="btn btn-small btn-dark" href="utenti.php?nuovo=1">' . icon('plus', 16) . 'Nuovo utente</a>']);
 
 if ($editId > 0 || $isNew): ?>
-  <p><a href="utenti.php">← Torna agli utenti</a></p>
   <form method="post" action="utenti.php" class="form panel" novalidate data-dirty-check>
     <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= (int) $editId ?>">
@@ -88,25 +89,25 @@ if ($editId > 0 || $isNew): ?>
     <?= field('active', 'Utente attivo (può accedere)', $form['active'], ['type' => 'switch']) ?>
     <?= field('password', $editId > 0 ? 'Nuova password (lascia vuoto per non cambiarla)' : 'Password', '', ['type' => 'password', 'required' => $editId === 0,
         'hint' => 'Almeno 10 caratteri, con lettere e numeri.', 'error' => $errors['password'] ?? '', 'attrs' => 'autocomplete="new-password"']) ?>
-    <div class="actions-bar"><button type="submit" class="btn btn-dark">Salva</button><a class="btn btn-line" href="utenti.php">Annulla</a></div>
+    <div class="row"><button type="submit" class="btn btn-dark">Salva</button><a class="btn btn-line" href="utenti.php">Annulla</a></div>
   </form>
 <?php else:
     $rows = q('SELECT * FROM ' . t('users') . ' ORDER BY active DESC, name')->fetchAll(); ?>
-  <p><a class="btn btn-dark" href="utenti.php?nuovo=1">+ Nuovo utente</a></p>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Nome</th><th scope="col">Email</th><th scope="col">Ruolo</th><th scope="col">Stato</th><th scope="col">Ultimo accesso</th><th scope="col"><span class="sr-only">Azioni</span></th></tr></thead>
+  <section class="card">
+  <div class="table-wrap"><table class="table stack-sm">
+    <thead><tr><th scope="col">Utente</th><th scope="col">Ruolo</th><th scope="col">Stato</th><th scope="col">Ultimo accesso</th><th scope="col"><span class="sr-only">Azioni</span></th></tr></thead>
     <tbody>
     <?php foreach ($rows as $r): ?>
       <tr>
-        <td><?= e($r['name']) ?><?= (int) $r['id'] === (int) $me['id'] ? ' (tu)' : '' ?></td>
-        <td><?= e($r['email']) ?></td>
-        <td><?= e(CM_ROLES[$r['role']] ?? $r['role']) ?></td>
-        <td><?= (int) $r['active'] ? 'Attivo' : 'Disattivato' ?></td>
-        <td><?= e(data_it($r['last_login_at'])) ?></td>
-        <td><a class="btn btn-line btn-small" href="utenti.php?id=<?= (int) $r['id'] ?>">Modifica<span class="sr-only"> <?= e($r['name']) ?></span></a></td>
+        <td data-th="Utente"><span class="person-cell"><?= ui_avatar((string) $r['name']) ?><span><strong><?= e($r['name']) ?></strong><?= (int) $r['id'] === (int) $me['id'] ? ' (tu)' : '' ?><span class="sub"><?= e($r['email']) ?></span></span></span></td>
+        <td data-th="Ruolo"><?= ui_tag(CM_ROLES[$r['role']] ?? $r['role'], $r['role'] === 'admin' ? 'diet' : '') ?></td>
+        <td data-th="Stato"><?= (int) $r['active'] ? ui_tag('Attivo', 'ok') : ui_tag('Disattivato', 'err') ?></td>
+        <td data-th="Ultimo accesso" class="nowrap"><?= e(data_it($r['last_login_at'])) ?></td>
+        <td class="actions"><a class="btn btn-line btn-small" href="utenti.php?id=<?= (int) $r['id'] ?>"><?= icon('edit', 16) ?>Modifica<span class="sr-only"> <?= e($r['name']) ?></span></a></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table></div>
+  </section>
 <?php endif;
 admin_footer();

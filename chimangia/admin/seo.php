@@ -31,17 +31,20 @@ if (is_post()) {
     editor_save('seo', $data, $errors, $user, 'seo.php');
 }
 
-admin_header('SEO', 'seo.php');
+admin_header('SEO', 'seo.php', ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html('seo');
 ?>
 <form method="post" action="seo.php" class="form" novalidate data-dirty-check>
   <?= csrf_field() ?>
   <?= editor_groups_html($schema, $data, $errors) ?>
+  <section class="panel">
+    <h2>Anteprima di condivisione</h2>
   <?php if ((int) $data['og_image'] > 0 && media_get((int) $data['og_image'])): ?>
-    <p><img class="preview-img" src="../<?= e(media_url((int) $data['og_image'])) ?>" alt="Anteprima: <?= e(media_alt((int) $data['og_image'])) ?>"></p>
+    <img class="preview-img" src="../<?= e(media_url((int) $data['og_image'])) ?>" alt="Anteprima: <?= e(media_alt((int) $data['og_image'])) ?>">
   <?php else: ?>
-    <p><img class="preview-img" src="../assets/img/og-default.png" alt="Immagine di condivisione predefinita con il logo ChiMangia"></p>
+    <img class="preview-img" src="../assets/img/og-default.png" alt="Immagine di condivisione predefinita con il logo ChiMangia">
   <?php endif; ?>
+  </section>
   <section class="panel">
     <h2>Generati in automatico</h2>
     <ul>

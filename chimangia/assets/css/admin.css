@@ -8,14 +8,17 @@
 .panel > p, .panel > ul { font-size: 15px; }
 .panel > ul { list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .form fieldset { min-width: 0; margin: 0; padding: clamp(18px, 1.9vw, 28px); border: 0; border-radius: var(--r); background: var(--tile); }
-.form fieldset > legend { float: left; width: 100%; padding: 0; font: 400 clamp(24px, 2vw, 30px)/1.06 var(--font-display); letter-spacing: -.015em; }
-.form fieldset > legend + * { clear: both; }
+.form fieldset > legend { float: left; width: 100%; margin: 0 0 18px; padding: 0; font: 400 clamp(24px, 2vw, 30px)/1.06 var(--font-display); letter-spacing: -.015em; }
 .form fieldset > * + * { margin-top: 16px; }
-.form fieldset > legend + * { margin-top: 18px; }
+.form fieldset > legend + * { clear: both; margin-top: 0; }
 /* Gruppi dentro una scheda (es. profilo): niente scheda nella scheda, solo una linea tra i gruppi. */
 .panel fieldset { padding: 0; border-radius: 0; background: none; }
 .panel fieldset + fieldset { padding-top: 22px; border-top: 1px solid var(--linea); }
 .panel fieldset > legend { font-size: 24px; }
+
+/* Gli avvisi del pannello del sito contengono testo e collegamenti in riga, senza icona. */
+.pf-admin .notice { display: block; }
+.pf-admin .notice > h2 { font: 400 24px/1.1 var(--font-display); }
 
 /* ---------- Campi ---------- */
 .field-error { color: var(--errore); font-size: 14px; font-weight: 500; }
@@ -59,6 +62,7 @@
 .item-hidden { background: repeating-linear-gradient(135deg, var(--bianco), var(--bianco) 12px, var(--crema) 12px, var(--crema) 24px); }
 .item-head { display: flex; align-items: center; gap: 10px; }
 .item-title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; font-size: 15px; line-height: 1.3; }
+.item-name { white-space: nowrap; }
 .item-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 13px; color: var(--tenue); }
 .item-tools { display: flex; gap: 4px; flex-shrink: 0; }
 .item-tools .round { box-shadow: none; background: var(--tile); }

@@ -21,7 +21,7 @@ if (is_post()) {
     editor_save($area, $data, $errors, $user, $self);
 }
 
-admin_header($schema['title'], $self);
+admin_header($schema['title'], $self, ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html($area);
 ?>
 <form method="post" action="<?= e($self) ?>" class="form" novalidate data-dirty-check>

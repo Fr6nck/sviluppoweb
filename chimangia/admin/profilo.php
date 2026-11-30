@@ -52,9 +52,9 @@ if (is_post()) {
     flash('error', 'Controlla i campi evidenziati.');
 }
 
-admin_header('Il mio profilo', 'profilo.php');
+admin_header('Il mio *profilo*', 'profilo.php', ['narrow' => true, 'eyebrow' => CM_ROLES[$full['role']] ?? '']);
 ?>
-<form method="post" action="profilo.php" class="form panel" novalidate data-dirty-check>
+<form method="post" action="profilo.php" class="form" novalidate data-dirty-check>
   <?= csrf_field() ?>
   <fieldset>
     <legend>Dati personali</legend>
@@ -72,7 +72,7 @@ admin_header('Il mio profilo', 'profilo.php');
     <legend>Conferma</legend>
     <?= field('current_password', 'Password attuale', '', ['type' => 'password', 'hint' => 'Necessaria solo se cambi email o password.', 'error' => $errors['current_password'] ?? '', 'attrs' => 'autocomplete="current-password"']) ?>
   </fieldset>
-  <div class="actions-bar"><button type="submit" class="btn btn-dark">Salva il profilo</button></div>
+  <div class="action-bar"><button type="submit" class="btn btn-dark">Salva il profilo</button></div>
 </form>
 <?php
 admin_footer();

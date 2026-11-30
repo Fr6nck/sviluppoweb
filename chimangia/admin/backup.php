@@ -87,12 +87,12 @@ if (is_post()) {
     }
 }
 
-admin_header('Backup', 'backup.php');
+admin_header('Backup dei *contenuti*', 'backup.php', ['narrow' => true, 'lead' => 'Per la copia completa del database (anche dei locali) usa il Backup del super admin.']);
 if ($error): ?><div class="notice notice-error" role="alert"><?= e($error) ?></div><?php endif; ?>
 <section class="panel" aria-labelledby="h-down">
   <h2 id="h-down">Scarica un backup</h2>
   <p>Un file JSON con tutti i contenuti (versione pubblicata e bozza) e le impostazioni. Sono escluse le password (utenti e SMTP) e il link di anteprima. Le immagini caricate non sono nel file: per salvarle copia la cartella <code>uploads/</code> via FTP.</p>
-  <p><a class="btn btn-dark" href="backup.php?scarica=1">Scarica il backup</a></p>
+  <div><a class="btn btn-dark" href="backup.php?scarica=1"><?= icon('download', 18) ?>Scarica il backup</a></div>
 </section>
 <form method="post" action="backup.php" enctype="multipart/form-data" class="form panel" novalidate>
   <?= csrf_field() ?>
@@ -102,7 +102,7 @@ if ($error): ?><div class="notice notice-error" role="alert"><?= e($error) ?></d
     <label for="f-backup">File di backup (.json)</label>
     <input type="file" id="f-backup" name="backup" accept="application/json,.json" required>
   </div>
-  <div class="actions-bar"><button type="submit" class="btn btn-danger" data-confirm="Sostituire contenuti e impostazioni con quelli del backup?">Ricarica il backup</button></div>
+  <div><button type="submit" class="btn btn-danger" data-confirm="Sostituire contenuti e impostazioni con quelli del backup?">Ricarica il backup</button></div>
 </form>
 <?php
 admin_footer();

@@ -105,7 +105,7 @@ if (is_post()) {
     editor_save('prezzi', $data, $errors, $user, 'prezzi.php');
 }
 
-admin_header('Prezzi', 'prezzi.php');
+admin_header('Prezzi', 'prezzi.php', ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html('prezzi');
 if (!empty($data['offer_active']) && !offer_is_active($data)): ?>
   <div class="notice notice-warn" role="status">L'offerta di lancio è attiva ma la data di fine è passata: il sito mostra solo i prezzi pieni.</div>
@@ -116,7 +116,7 @@ if (!empty($data['offer_active']) && !offer_is_active($data)): ?>
   <section class="panel" aria-labelledby="calc-h">
     <h2 id="calc-h">Calcola prezzi di lancio</h2>
     <p>Applica la percentuale dell'offerta a tutti i prezzi pieni (mensile, annuale, attivazione e modulo Hotel) e arrotonda all'euro. Dopo il calcolo puoi correggere i singoli valori.</p>
-    <button type="button" class="btn btn-line" id="calc-launch">Calcola prezzi di lancio</button>
+    <div><button type="button" class="btn btn-line" id="calc-launch">Calcola prezzi di lancio</button></div>
     <p class="hint" id="calc-result" aria-live="polite"></p>
   </section>
   <?= editor_groups_html($schema, $data, $errors) ?>

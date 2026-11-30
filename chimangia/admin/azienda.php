@@ -46,7 +46,7 @@ if (is_post()) {
     editor_save('azienda', $data, $errors, $user, 'azienda.php');
 }
 
-admin_header('Dati aziendali', 'azienda.php');
+admin_header('Dati aziendali', 'azienda.php', ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html('azienda');
 if (str_contains((string) $data['email'], '[')): ?>
   <div class="notice notice-warn" role="status">L'email è ancora un segnaposto: sostituiscila con l'indirizzo vero prima di pubblicare il sito.</div>

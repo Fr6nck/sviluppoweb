@@ -404,7 +404,7 @@ function repeater_item_html(array $def, string $itemId, array $item, array $erro
     $html = '<li class="item' . ($hidden ? ' item-hidden' : '') . '">'
         . '<div class="item-head">'
         . '<span class="drag-handle" title="Trascina per riordinare" aria-hidden="true">⠿</span>'
-        . '<p class="item-title">' . e($def['label']) . ' <span data-pos>?</span>' . ($titleText !== '' ? '<span class="item-sub">' . e(str_limit($titleText, 50)) . '</span>' : '') . '</p>'
+        . '<p class="item-title"><span class="item-name">' . e($def['label']) . ' <span data-pos>?</span></span>' . ($titleText !== '' ? '<span class="item-sub">' . e(str_limit($titleText, 50)) . '</span>' : '') . '</p>'
         . '<span class="item-tools">'
         . '<button type="button" class="round" data-move="up" aria-label="Sposta in su">' . icon('chev-left', 18) . '</button>'
         . '<button type="button" class="round" data-move="down" aria-label="Sposta in giù">' . icon('chev-right', 18) . '</button>'

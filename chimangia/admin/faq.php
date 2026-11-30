@@ -36,7 +36,7 @@ if (is_post()) {
     editor_save('faq', $data, $errors, $user, 'faq.php');
 }
 
-admin_header('Domande frequenti', 'faq.php');
+admin_header('Domande frequenti', 'faq.php', ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html('faq');
 ?>
 <form method="post" action="faq.php" class="form" novalidate data-dirty-check>

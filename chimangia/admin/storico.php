@@ -44,7 +44,9 @@ function version_data(int $id): ?array
 }
 
 $compare = (int) get_param('confronta');
-admin_header('Storico e ripristino', 'storico.php');
+admin_header($compare > 0 ? 'Versione *#' . $compare . '*' : 'Storico e *ripristino*', 'storico.php', $compare > 0
+    ? ['back' => 'storico.php', 'back_label' => 'Storico', 'eyebrow' => 'Confronto con il sito attuale']
+    : ['lead' => 'Ogni pubblicazione salva una copia completa di tutti i contenuti. Ripristina trasforma la versione scelta in bozza: il sito cambia solo quando premi Pubblica.']);
 
 if ($compare > 0 && ($v = version_data($compare))):
     $current = content_all('published');
@@ -58,10 +60,9 @@ if ($compare > 0 && ($v = version_data($compare))):
         }
     }
     ?>
-  <p><a href="storico.php">← Torna allo storico</a></p>
-  <h2>Versione #<?= $compare ?> confrontata con il sito attuale</h2>
+  <section class="panel">
   <?php if (!$changes): ?>
-    <p>Nessuna differenza: questa versione coincide con quella pubblicata ora.</p>
+    <?= ui_empty('Nessuna differenza: questa versione coincide con quella pubblicata ora.') ?>
   <?php else: ?>
     <p><?= count($changes) ?> campi diversi. <span class="old">Barrato</span>: testo della versione #<?= $compare ?>; <span class="new">evidenziato</span>: testo pubblicato ora.</p>
     <ul class="diff">
@@ -74,25 +75,26 @@ if ($compare > 0 && ($v = version_data($compare))):
       <?php endforeach; ?>
     </ul>
   <?php endif; ?>
-  <form method="post" action="storico.php" class="actions-bar">
+  </section>
+  <form method="post" action="storico.php" class="action-bar">
     <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= $compare ?>">
-    <button type="submit" name="azione" value="ripristina" class="btn btn-dark" data-confirm="Ripristinare questa versione come bozza? Le bozze attuali non pubblicate verranno sostituite.">Ripristina come bozza</button>
+    <button type="submit" name="azione" value="ripristina" class="btn btn-dark" data-confirm="Ripristinare questa versione come bozza? Le bozze attuali non pubblicate verranno sostituite."><?= icon('refresh', 18) ?>Ripristina come bozza</button>
   </form>
 <?php else:
     $rows = q('SELECT v.id, v.note, v.created_at, u.name FROM ' . t('versions') . ' v LEFT JOIN ' . t('users') . ' u ON u.id = v.user_id ORDER BY v.id DESC LIMIT 100')->fetchAll();
     ?>
-  <p>Ogni pubblicazione salva una copia completa di tutti i contenuti. <strong>Ripristina</strong> trasforma la versione scelta in bozza: il sito cambia solo quando premi Pubblica.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Versione</th><th scope="col">Data</th><th scope="col">Autore</th><th scope="col">Nota</th><th scope="col">Azioni</th></tr></thead>
+  <section class="card">
+  <div class="table-wrap"><table class="table stack-sm">
+    <thead><tr><th scope="col">Versione</th><th scope="col">Data</th><th scope="col">Autore</th><th scope="col">Nota</th><th scope="col"><span class="sr-only">Azioni</span></th></tr></thead>
     <tbody>
     <?php foreach ($rows as $i => $r): ?>
       <tr>
-        <td>#<?= (int) $r['id'] ?><?= $i === 0 ? ' <span class="status status-cliente">online</span>' : '' ?></td>
-        <td><?= e(data_it($r['created_at'])) ?></td>
-        <td><?= e($r['name'] ?? '—') ?></td>
-        <td><?= e($r['note']) ?></td>
-        <td>
+        <td data-th="Versione"><strong>#<?= (int) $r['id'] ?></strong><?= $i === 0 ? ' <span class="status status-cliente">online</span>' : '' ?></td>
+        <td data-th="Data" class="nowrap"><?= e(data_it($r['created_at'])) ?></td>
+        <td data-th="Autore"><?= e($r['name'] ?? '—') ?></td>
+        <td data-th="Nota"><?= e($r['note']) ?></td>
+        <td class="actions">
           <a class="btn btn-line btn-small" href="storico.php?confronta=<?= (int) $r['id'] ?>">Confronta</a>
           <form method="post" action="storico.php" class="inline-form">
             <?= csrf_field() ?>
@@ -104,5 +106,6 @@ if ($compare > 0 && ($v = version_data($compare))):
     <?php endforeach; ?>
     </tbody>
   </table></div>
+  </section>
 <?php endif;
 admin_footer();

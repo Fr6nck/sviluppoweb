@@ -26,7 +26,7 @@ if (is_post()) {
     editor_save($area, $data, $errors, $user, $self, $area);
 }
 
-admin_header($label, $self);
+admin_header($label, $self, ['narrow' => true, 'back' => 'index.php', 'back_label' => 'Cruscotto']);
 echo editor_status_html($area);
 if (str_contains((string) $data['body'], 'DA COMPLETARE')): ?>
   <div class="notice notice-warn" role="status">Il testo è ancora il segnaposto iniziale: va completato (o fatto verificare dal consulente) prima della messa online.</div>

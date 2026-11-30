@@ -51,7 +51,7 @@ if (is_post()) {
     }
 }
 
-admin_auth_page_start('Accedi al pannello');
+admin_auth_page_start('Accedi al *pannello*');
 ?>
 <form method="post" action="login.php" class="form" novalidate>
   <?= csrf_field() ?>
@@ -65,7 +65,7 @@ admin_auth_page_start('Accedi al pannello');
     <label for="password">Password</label>
     <input type="password" id="password" name="password" autocomplete="current-password" required>
   </div>
-  <button type="submit" class="btn btn-dark btn-block">Accedi<span class="arr" aria-hidden="true">→</span></button>
+  <button type="submit" class="btn btn-dark btn-big btn-block">Accedi<?= icon('arrow', 20) ?></button>
   <p class="auth-links"><a href="recupero.php">Hai dimenticato la password?</a></p>
 </form>
 <?php

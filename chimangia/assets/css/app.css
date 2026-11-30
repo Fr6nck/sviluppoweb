@@ -789,7 +789,8 @@ html.sheet-open { overflow: hidden; }
 .pf-guest .opt .o-price { font-weight: 500; }
 [data-course] .card-head h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--zafferano); vertical-align: middle; }
 .g-more { display: flex; flex-wrap: wrap; gap: 8px; }
-.g-more .btn { flex: 1 1 150px; }
+.g-more .btn { flex: 1 1 100%; }
+@media (min-width: 480px) { .g-more .btn { flex: 1 1 180px; } }
 .g-confirm { flex-wrap: nowrap; }
 .g-confirm .ab-total { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 8px 0 10px; font-size: 12.5px; color: var(--tenue); line-height: 1.15; }
 .g-confirm .ab-total strong { font: 400 28px/1 var(--font-display); color: var(--blu); white-space: nowrap; }

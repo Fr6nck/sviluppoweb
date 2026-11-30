@@ -37,7 +37,7 @@ if (is_post()) {
     }
 }
 
-admin_auth_page_start('Scegli una nuova password');
+admin_auth_page_start('Scegli una nuova *password*');
 ?>
 <form method="post" action="reimposta.php" class="form" novalidate>
   <?= csrf_field() ?>

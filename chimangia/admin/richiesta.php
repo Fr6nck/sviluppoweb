@@ -35,23 +35,27 @@ if (is_post()) {
 }
 
 $history = lead_history($id);
-admin_header('Richiesta di ' . $lead['name'], 'richieste.php');
+admin_header('Richiesta di ' . $lead['name'], 'richieste.php', ['back' => 'richieste.php', 'back_label' => 'Richieste', 'eyebrow' => 'Ricevuta il ' . data_it($lead['created_at'])]);
 ?>
-<p><a href="richieste.php">← Torna alle richieste</a></p>
+<div class="grid-2">
+<div class="stack">
 <section class="panel" aria-labelledby="h-dati">
-  <h2 id="h-dati">Dati inviati</h2>
-  <div class="table-wrap"><table>
-    <tbody>
-      <tr><th scope="row">Ricevuta il</th><td><?= e(data_it($lead['created_at'])) ?></td></tr>
-      <tr><th scope="row">Nome</th><td><?= e($lead['name']) ?></td></tr>
-      <tr><th scope="row">Attività</th><td><?= e($lead['business'] ?: '—') ?></td></tr>
-      <tr><th scope="row">Email</th><td><a href="mailto:<?= e($lead['email']) ?>"><?= e($lead['email']) ?></a></td></tr>
-      <tr><th scope="row">Telefono</th><td><?= $lead['phone'] !== '' ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $lead['phone'])) . '">' . e($lead['phone']) . '</a>' : '—' ?></td></tr>
-      <tr><th scope="row">Clienti (indicativo)</th><td><?= e($lead['clients'] ?: '—') ?></td></tr>
-      <tr><th scope="row">Messaggio</th><td><?= nl2br(e($lead['message'] ?: '—')) ?></td></tr>
-      <tr><th scope="row">Consenso privacy</th><td>Dato il <?= e(data_it($lead['consent_at'])) ?></td></tr>
-    </tbody>
-  </table></div>
+  <div class="person-cell"><?= ui_avatar((string) $lead['name'], 'avatar-lg') ?><div><h2 id="h-dati" class="panel-title"><?= e($lead['name']) ?></h2><span class="sub"><?= e($lead['business'] ?: 'Attività non indicata') ?></span></div>
+    <span class="status status-<?= e($lead['status']) ?>"><?= e(lead_statuses()[$lead['status']] ?? $lead['status']) ?></span></div>
+  <dl class="dl">
+    <dt>Ricevuta il</dt><dd><?= e(data_it($lead['created_at'])) ?></dd>
+    <dt>Nome</dt><dd><?= e($lead['name']) ?></dd>
+    <dt>Attività</dt><dd><?= e($lead['business'] ?: '—') ?></dd>
+    <dt>Email</dt><dd><a href="mailto:<?= e($lead['email']) ?>"><?= e($lead['email']) ?></a></dd>
+    <dt>Telefono</dt><dd><?= $lead['phone'] !== '' ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $lead['phone'])) . '">' . e($lead['phone']) . '</a>' : '—' ?></dd>
+    <dt>Clienti (indicativo)</dt><dd><?= e($lead['clients'] ?: '—') ?></dd>
+    <dt>Messaggio</dt><dd><?= nl2br(e($lead['message'] ?: '—')) ?></dd>
+    <dt>Consenso privacy</dt><dd>Dato il <?= e(data_it($lead['consent_at'])) ?></dd>
+  </dl>
+  <div class="row">
+    <a class="btn btn-small btn-line" href="mailto:<?= e($lead['email']) ?>"><?= icon('message', 16) ?>Scrivi</a>
+    <?php if ($lead['phone'] !== ''): ?><a class="btn btn-small btn-line" href="tel:<?= e(preg_replace('/[^0-9+]/', '', $lead['phone'])) ?>"><?= icon('phone', 16) ?>Chiama</a><?php endif; ?>
+  </div>
 </section>
 
 <form method="post" action="richiesta.php" class="form panel" novalidate data-dirty-check>
@@ -59,14 +63,15 @@ admin_header('Richiesta di ' . $lead['name'], 'richieste.php');
   <input type="hidden" name="id" value="<?= (int) $id ?>">
   <input type="hidden" name="azione" value="salva">
   <h2>Gestione</h2>
-  <div class="grid-2">
+  <div class="form-grid">
     <?= field('status', 'Stato', $lead['status'], ['type' => 'select', 'options' => lead_statuses()]) ?>
     <?= field('status_note', 'Nota sul cambio di stato (facoltativa)', '', ['hint' => 'Finisce nella cronologia, es. "Chiamato, richiamare lunedì".']) ?>
   </div>
   <?= field('notes', 'Note interne', $lead['notes'], ['type' => 'textarea', 'rows' => 5, 'hint' => 'Visibili solo nel pannello.']) ?>
-  <div class="actions-bar"><button type="submit" class="btn btn-dark">Salva</button></div>
+  <div><button type="submit" class="btn btn-dark">Salva</button></div>
 </form>
-
+</div>
+<aside class="stack">
 <section class="panel" aria-labelledby="h-crono">
   <h2 id="h-crono">Cronologia degli stati</h2>
   <?php if (!$history): ?>
@@ -88,7 +93,9 @@ admin_header('Richiesta di ' . $lead['name'], 'richieste.php');
   <input type="hidden" name="id" value="<?= (int) $id ?>">
   <h2>Elimina</h2>
   <p>Cancella definitivamente la richiesta e la sua cronologia (ad esempio su domanda dell'interessato).</p>
-  <button type="submit" name="azione" value="elimina" class="btn btn-danger" data-confirm="Eliminare definitivamente questa richiesta?">Elimina la richiesta</button>
+  <div><button type="submit" name="azione" value="elimina" class="btn btn-danger" data-confirm="Eliminare definitivamente questa richiesta?">Elimina la richiesta</button></div>
 </form>
+</aside>
+</div>
 <?php
 admin_footer();

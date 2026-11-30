@@ -40,7 +40,7 @@ if (is_post()) {
     }
 }
 
-admin_auth_page_start('Recupera la password');
+admin_auth_page_start('Recupera la *password*');
 if ($sent): ?>
   <div class="notice notice-ok" role="status">Se l'indirizzo è registrato, riceverai a breve un'email con il link per scegliere una nuova password. Il link vale un'ora e si usa una sola volta.</div>
   <p class="auth-links"><a href="login.php">Torna all'accesso</a></p>
