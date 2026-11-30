@@ -16,7 +16,9 @@ final class LinguaSito
                            // 9N · Le pagine per tipologia (lang/tipologie-en.php), registrazione e accesso.
                            '/case-vacanza' => '/en/holiday-homes', '/bed-and-breakfast' => '/en/bed-and-breakfast', '/affittacamere' => '/en/guesthouses',
                            '/agriturismi' => '/en/farm-stays', '/piu-strutture' => '/en/multiple-properties', '/property-manager' => '/en/property-managers',
-                           '/registrati' => '/en/register', '/accedi' => '/en/login'];
+                           '/registrati' => '/en/register', '/accedi' => '/en/login',
+                           // 9Y · Il Blog (gli articoli hanno ognuno il suo gemello: Blog::gemello).
+                           '/blog' => '/en/blog'];
 
     private static string $loc = 'it';
 

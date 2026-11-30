@@ -394,6 +394,18 @@ Sul sito, **Amministrazione → Impostazioni → Indirizzi email**: i quattro ca
 9. **Codici sconto**: «Valido fino al» è ora già compilato con il 31 dicembre; cambialo se serve.
 10. Restano in italiano (per ora): l'email d'invito all'amico e le email scritte dall'amministrazione al cliente (rinnovo fermato, cambio piano, rimborso, password provvisoria).
 
+## 4ae. 9Y (30 novembre): il Blog
+
+Niente di obbligatorio: la migrazione 075 crea le tabelle al primo accesso. Il blog parte **vuoto** e non compare nel menu finché non pubblichi il primo articolo.
+
+1. **Amministrazione → Sito → Blog → Impostazioni**: controlla il nome dell'autore (di serie «Redazione Welcome MyHouse»), giorno e ora delle uscite settimanali (di serie martedì alle 09:00), le due righe su chi scrive (facoltative).
+2. **Categorie e tag**: crea due o tre categorie prima del primo articolo (con il nome inglese, se pubblicherai anche in inglese).
+3. **Il primo articolo**: «Scrivi un articolo» → nell'Assistente «Scrivi una bozza» con l'argomento → **rileggi tutto**, controlla e togli ogni «[da verificare: …]» → immagine in evidenza (foto tue o con licenza; scrivi il testo alternativo nella libreria) → «Pubblica», oppure una data nel futuro e «Programma».
+4. **Uscite programmate**: escono all'ora giusta anche senza cron (alla prima visita del blog); con il cron orario già consigliato sopra escono puntuali anche in sitemap e IndexNow.
+5. **SEO e GEO**: in Amministrazione → SEO e GEO ci sono «Blog» e «Blog in inglese» (titolo e descrizione della pagina /blog, già scritti di serie). Con il dominio impostato con https:// ogni articolo che esce avvisa Bing e gli altri motori IndexNow (si spegne in Blog → Impostazioni). In Google Search Console non serve aggiungere niente: la sitemap è la stessa e ora contiene anche gli articoli.
+6. **Assistente**: usa la stessa chiave e lo stesso tetto di spesa del Concierge AI (Impostazioni → Concierge AI). Facoltativo: «Modello per il Blog» (per esempio `claude-sonnet-5-5`, testi più curati e più cari; vuoto = lo stesso del Concierge).
+7. **Copie di sicurezza**: le foto del blog stanno in `app/storage/uploads/` (o nel bucket S3) con le altre: valgono le copie già indicate nella parte 4ad.
+
 ## 4ad. 9X (29 novembre): sicurezza
 
 Niente di obbligatorio da configurare nel sito. Da sapere:

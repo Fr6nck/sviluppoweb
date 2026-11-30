@@ -200,6 +200,8 @@ $config = [
         // API) in Amministrazione → Concierge AI accanto alla stima. Vuote = solo la stima.
         'admin_key'  => $env('MHW_ASSISTENTE_ADMIN_KEY'),
         'workspace'  => $env('MHW_ASSISTENTE_WORKSPACE'),
+        // 9Y · Il modello che scrive le bozze del Blog (Amministrazione → Blog). Vuoto = lo stesso del Concierge.
+        'modello_blog' => $env('MHW_ASSISTENTE_MODELLO_BLOG'),
     ],
 
     // Le versioni dei documenti legali: cambiatele quando cambia il testo, e ogni

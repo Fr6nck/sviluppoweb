@@ -269,6 +269,7 @@ final class Richiami
         try { $fatte['assistente'] = self::giroAssistente($t); } catch (\Throwable $e) { Log::exception($e, 'email mensile Concierge AI'); }
         try { Assistente::pulisci(); } catch (\Throwable $e) { Log::exception($e, 'pulizia domande assistente'); }
 
+        try { Blog::pubblicaProgrammati(); } catch (\Throwable $e) { Log::exception($e, 'blog: articoli programmati'); }   // 9Y · escono all'ora scelta
         Seo::forseFile();      // 7F: una volta al giorno robots.txt, sitemap.xml e llms.txt come file veri
         Registri::giornaliero();   // 8I: una volta al giorno pulizia dei registri e copia di quelli di ieri su S3
         try { Traduttore::pulisciCache(); } catch (\Throwable $e) { Log::exception($e, 'pulizia memoria traduzioni'); }   // 9G: righe mai riusate da 12 mesi

@@ -26,6 +26,7 @@ $prefCookie = MHW\Statistiche::qui() && MHW\Statistiche::consensoServe() ? ' · 
       <?php if ($tel !== ''): ?><a href="tel:<?= Support::e($tel) ?>"><?= $en ? 'Phone' : 'Tel.' ?> <?= Support::e($l['contact_phone']) ?></a><?php endif; ?>
       <?php if ($wa !== ''): ?><a href="https://wa.me/<?= Support::e($wa) ?>" rel="noopener">WhatsApp</a><?php endif; ?>
       <a href="<?= b() . ($en ? '/en' : '/') ?>#sito"><?= $en ? 'A website for your property' : 'Il sito per la tua struttura' ?></a>
+      <?php if (MHW\Blog::nelMenu($en ? 'en' : 'it')): /* 9Y */ ?><a href="<?= b() . MHW\Blog::base($en ? 'en' : 'it') ?>">Blog</a><?php endif; ?>
       <?php /* 8J: Termini, Privacy e Accordo sul trattamento dei dati, nella lingua della pagina */ ?>
       <span><a href="<?= b() . LinguaSito::percorso('/termini') ?>"><?= $en ? 'Terms' : 'Termini' ?></a> · <a href="<?= b() . LinguaSito::percorso('/privacy') ?>">Privacy</a> · <a href="<?= b() . LinguaSito::percorso('/dpa') ?>"><?= $en ? 'DPA' : 'Accordo dati (DPA)' ?></a><?= $prefCookie ?></span>
     </div>

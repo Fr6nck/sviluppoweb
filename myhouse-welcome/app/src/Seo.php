@@ -46,6 +46,9 @@ final class Seo
         'en-agriturismi' => ['/en/farm-stays', 'Per agriturismi in inglese'],
         'en-piu-strutture' => ['/en/multiple-properties', 'Per più strutture in inglese'],
         'en-property-manager' => ['/en/property-managers', 'Per property manager in inglese'],
+        // 9Y · Il Blog (gli articoli e gli archivi hanno la loro testa: Seo::testa).
+        'blog' => ['/blog', 'Blog'],
+        'en-blog' => ['/en/blog', 'Blog in inglese'],
     ];
 
     /** 7F: Blackout Agency, che realizza i siti MyHouse (8J: non più nei dati strutturati: lì c'è il titolare, City Up S.r.l.). */
@@ -148,6 +151,11 @@ final class Seo
             'p.en-privacy.descrizione' => 'How Welcome MyHouse processes the data of hosts and guests: which data, why, for how long, with which providers, and your rights.',
             'p.en-dpa.titolo' => 'Data processing agreement | Welcome MyHouse',
             'p.en-dpa.descrizione' => 'The data processing agreement (art. 28 GDPR) between Welcome MyHouse and hosts: instructions, security, sub-processors, breaches and deletion.',
+            // 9Y · La pagina del Blog (gli articoli hanno titolo e descrizione loro, dall'editor).
+            'p.blog.titolo' => 'Blog per host di case vacanza e B&B | Welcome MyHouse',
+            'p.blog.descrizione' => 'Idee, consigli pratici e novità per chi ospita: accoglienza degli ospiti, check-in, recensioni e gestione di case vacanza, B&B e agriturismi.',
+            'p.en-blog.titolo' => 'Blog for holiday rental and B&B hosts | Welcome MyHouse',
+            'p.en-blog.descrizione' => 'Ideas, practical tips and news for hosts: welcoming guests, check-in, reviews and running holiday homes, B&Bs and farm stays.',
             'az.nome' => 'Welcome MyHouse',
             'az.venditore' => (string) ($l['company'] ?? ''),
             'az.piva' => (string) ($l['company_vat'] ?? ''),
@@ -238,6 +246,8 @@ final class Seo
     {
         // 9N · «Tutte le guide» esiste solo con la sezione accesa e almeno una scheda: altrimenti fuori da sitemap, llms.txt e IndexNow.
         if ($pagina === 'guide-host' && !Vetrina::guideVisibili()) return false;
+        // 9Y · Il blog solo se è acceso e ha almeno un articolo in quella lingua.
+        if (($pagina === 'blog' || $pagina === 'en-blog') && !Blog::nelMenu($pagina === 'blog' ? 'it' : 'en')) return false;
         return self::get("p.$pagina.indicizza", '1') === '1';
     }
 
@@ -258,7 +268,8 @@ final class Seo
         return ['url' => $conOrigine(a('/assets/og.jpg')), 'caricata' => false];
     }
 
-    private static function conOrigine(string $u): string
+    /** Un indirizzo con l'origine (https://dominio) davanti, se non ce l'ha (9Y: pubblica, per il feed del Blog). */
+    public static function conOrigine(string $u): string
     {
         if (preg_match('#^https?://#', $u)) return $u;
         $origine = self::dominio() !== '' ? (string) preg_replace('#^(https?://[^/]+).*$#', '$1', self::dominio())
@@ -324,6 +335,55 @@ final class Seo
             $h .= '<script type="application/ld+json">' . $json . "</script>\n";
         }
         return $h;
+    }
+
+    /**
+     * 9Y · La testa di una pagina che non sta in PAGINE: gli articoli e gli archivi del Blog. $p:
+     *   titolo, descrizione, percorso (con la pagina, se c'è), indicizza (bool), lingua ('it'|'en'),
+     *   gemelli (['it' => percorso, 'en' => percorso], per hreflang), immagine (['url','larghezza','altezza','alt'] o null: quella del sito),
+     *   articolo (['pubblicato','modificato','sezione','tag'] per og:type=article), json (grafi JSON-LD), extra (HTML già pronto: il feed RSS).
+     */
+    public static function testa(array $p): string
+    {
+        $e = fn(string $s) => Support::e($s);
+        $en = ($p['lingua'] ?? 'it') === 'en';
+        $titolo = (string) $p['titolo'];
+        $descr = trim((string) ($p['descrizione'] ?? ''));
+        $url = self::assoluto((string) $p['percorso']);
+        $h = '<title>' . $e($titolo) . "</title>\n";
+        if ($descr !== '') $h .= '<meta name="description" content="' . $e($descr) . "\">\n";
+        $h .= '<meta name="robots" content="' . (!empty($p['indicizza']) ? self::ROBOTS_SI : 'noindex, follow') . "\">\n";
+        if (self::dominio() !== '' && !empty($p['indicizza'])) $h .= '<link rel="canonical" href="' . $e(self::dominio() . $p['percorso']) . "\">\n";
+        $gemelli = (array) ($p['gemelli'] ?? []);
+        if (count($gemelli) > 1) {
+            foreach ($gemelli as $lin => $pp) $h .= '<link rel="alternate" hreflang="' . $e((string) $lin) . '" href="' . $e(self::assoluto((string) $pp)) . "\">\n";
+            if (isset($gemelli['it'])) $h .= '<link rel="alternate" hreflang="x-default" href="' . $e(self::assoluto((string) $gemelli['it'])) . "\">\n";
+        }
+        $img = $p['immagine'] ?? null;
+        $imgUrl = $img ? self::conOrigine((string) $img['url']) : self::immagine()['url'];
+        $art = $p['articolo'] ?? null;
+        $h .= '<meta property="og:type" content="' . ($art ? 'article' : 'website') . "\">\n"
+            . '<meta property="og:locale" content="' . ($en ? 'en_GB' : 'it_IT') . "\">\n"
+            . '<meta property="og:site_name" content="' . $e(self::get('az.nome')) . "\">\n"
+            . '<meta property="og:title" content="' . $e((string) ($p['titolo_social'] ?? $titolo)) . "\">\n"
+            . ($descr !== '' ? '<meta property="og:description" content="' . $e($descr) . "\">\n" : '')
+            . '<meta property="og:url" content="' . $e($url) . "\">\n"
+            . '<meta property="og:image" content="' . $e($imgUrl) . "\">\n"
+            . ($img && !empty($img['larghezza']) ? '<meta property="og:image:width" content="' . (int) $img['larghezza'] . "\">\n<meta property=\"og:image:height\" content=\"" . (int) $img['altezza'] . "\">\n" : '')
+            . ($img && trim((string) ($img['alt'] ?? '')) !== '' ? '<meta property="og:image:alt" content="' . $e((string) $img['alt']) . "\">\n" : '');
+        if ($art) {
+            foreach (['pubblicato' => 'published_time', 'modificato' => 'modified_time'] as $k => $og) if (!empty($art[$k])) $h .= '<meta property="article:' . $og . '" content="' . $e((string) $art[$k]) . "\">\n";
+            if (!empty($art['sezione'])) $h .= '<meta property="article:section" content="' . $e((string) $art['sezione']) . "\">\n";
+            foreach ((array) ($art['tag'] ?? []) as $t) $h .= '<meta property="article:tag" content="' . $e((string) $t) . "\">\n";
+        }
+        $h .= '<meta name="twitter:card" content="summary_large_image">' . "\n"
+            . '<meta name="twitter:title" content="' . $e((string) ($p['titolo_social'] ?? $titolo)) . "\">\n"
+            . ($descr !== '' ? '<meta name="twitter:description" content="' . $e($descr) . "\">\n" : '');
+        foreach ((array) ($p['json'] ?? []) as $g) {
+            $j = json_encode($g, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+            if ($j !== false) $h .= '<script type="application/ld+json">' . $j . "</script>\n";
+        }
+        return $h . (string) ($p['extra'] ?? '');
     }
 
     /** I blocchi JSON-LD della pagina, già codificati (vuoto se json_encode fallisce). @return string[] */
@@ -482,7 +542,7 @@ final class Seo
         foreach (self::PAGINE as $k => [$percorso]) {
             if (!self::indicizza($k)) continue;
             $mod = $data(match ($k) { 'termini', 'en-termini' => (string) ($l['terms_version'] ?? ''), 'privacy', 'en-privacy' => (string) ($l['privacy_version'] ?? ''),
-                                      'dpa', 'en-dpa' => (string) ($l['dpa_version'] ?? ''), default => $altre });
+                                      'dpa', 'en-dpa' => (string) ($l['dpa_version'] ?? ''), 'blog' => Blog::ultimaUscita('it'), 'en-blog' => Blog::ultimaUscita('en'), default => $altre });
             // GEO · la pagina gemella nell'altra lingua (come gli hreflang della testa), solo se anche lei è indicizzata.
             $it = str_starts_with($percorso, '/en') ? LinguaSito::italiano($percorso) : $percorso;
             $alt = '';
@@ -493,6 +553,16 @@ final class Seo
             }
             $x .= '  <url><loc>' . htmlspecialchars(self::assoluto($percorso), ENT_XML1) . '</loc>' . ($mod !== '' ? "<lastmod>$mod</lastmod>" : '') . $alt . "</url>\n";
         }
+        // 9Y · Gli articoli del Blog (con la versione nell'altra lingua, se c'è) e le categorie che hanno articoli.
+        try {
+            foreach (Blog::perSitemap() as [$percorso, $mod, $gemelli]) {
+                $alt = '';
+                if ($gemelli) foreach ($gemelli + (isset($gemelli['it']) ? ['x-default' => $gemelli['it']] : []) as $lin => $pp) {
+                    $alt .= '<xhtml:link rel="alternate" hreflang="' . $lin . '" href="' . htmlspecialchars(self::assoluto($pp), ENT_XML1) . '"/>';
+                }
+                $x .= '  <url><loc>' . htmlspecialchars(self::assoluto($percorso), ENT_XML1) . '</loc>' . ($data($mod) !== '' ? '<lastmod>' . $data($mod) . '</lastmod>' : '') . $alt . "</url>\n";
+            }
+        } catch (\Throwable $e) { Log::exception($e, 'Seo::sitemap: blog'); }
         return $x . "</urlset>\n";
     }
 
@@ -533,6 +603,13 @@ final class Seo
             $t .= "\n## Altre pagine\n\n";
             foreach ($altre as $k => $nome) $t .= '- [' . $nome . '](' . self::assoluto(self::PAGINE[$k][0]) . ")\n";
         }
+        // 9Y · Gli ultimi articoli del Blog, con il riassunto.
+        if (self::indicizza('blog')) {
+            $t .= "\n## Blog\n\n- [Tutti gli articoli](" . self::assoluto('/blog') . ")\n";
+            foreach (Blog::elenco('it', [], 1, 20)['articoli'] as $a) {
+                $t .= '- [' . $a['titolo'] . '](' . self::assoluto($a['percorso']) . ')' . ($a['riassunto'] !== '' ? ': ' . preg_replace('/\s+/u', ' ', $a['riassunto']) : '') . "\n";
+            }
+        }
         // 7F: i giudizi, solo se ce ne sono di pubblicati (mai numeri inventati).
         $giudizi = Testimonianze::visibili();
         if ($giudizi) {
@@ -549,6 +626,7 @@ final class Seo
             $t .= "\n## English\n\n";
             if (self::indicizza('en')) $t .= '- [Welcome MyHouse, the digital guest guide](' . self::assoluto('/en') . ")\n";
             if (self::indicizza('en-domande')) $t .= '- [Frequently asked questions](' . self::assoluto('/en/questions') . ")\n";
+            if (self::indicizza('en-blog')) $t .= '- [Blog](' . self::assoluto('/en/blog') . ")\n";   // 9Y
         }
         $t .= "\n## Contatti\n\n- Sito: " . self::assoluto('/') . "\n";
         foreach (['az.email' => 'Email', 'az.telefono' => 'Telefono'] as $k => $n) if (self::get($k) !== '') $t .= "- $n: " . self::get($k) . "\n";
@@ -575,6 +653,15 @@ final class Seo
                 foreach (['descrizione', 'intro'] as $c) if (trim((string) ($tp[$c] ?? '')) !== '') $t .= $pulito((string) $tp[$c]) . "\n\n";
                 foreach ((array) ($tp['faq'] ?? []) as $q) $t .= '- ' . $pulito((string) $q[0]) . ' ' . $pulito((string) $q[1]) . "\n";
                 if (!empty($tp['faq'])) $t .= "\n";
+            }
+        }
+        // 9Y · Gli ultimi 10 articoli del Blog per intero (il testo semplice, al massimo 8000 caratteri l'uno).
+        if (self::indicizza('blog')) {
+            $t .= "## Blog, gli ultimi articoli\n\n";
+            foreach (Blog::elenco('it', [], 1, 10)['articoli'] as $s) {
+                if (!($a = Blog::articolo('it', $s['slug']))) continue;
+                $t .= '### ' . $a['titolo'] . "\n\n" . self::assoluto($a['percorso']) . ' · ' . $a['data'] . "\n\n"
+                    . ($a['riassunto'] !== '' ? $pulito($a['riassunto']) . "\n\n" : '') . trim(mb_substr($a['testo'], 0, 8000)) . "\n\n";
             }
         }
         if (self::indicizza('en') || self::indicizza('en-domande')) {
@@ -610,12 +697,17 @@ final class Seo
      * pagine pubbliche sono cambiate: un POST con gli indirizzi della sitemap. Solo con il dominio in https, perché gli
      * indirizzi devono essere quelli veri. @return array{0:bool,1:string}
      */
-    public static function avvisaIndexNow(): array
+    public static function avvisaIndexNow(?array $percorsi = null): array
     {
         $dom = self::dominio();
         if (!str_starts_with($dom, 'https://')) return [false, 'Prima imposta il dominio con https:// (Motori e assistenti AI): IndexNow vuole gli indirizzi veri del sito.'];
         $urls = [];
-        foreach (self::PAGINE as $k => [$percorso]) if (self::indicizza($k)) $urls[] = self::assoluto($percorso);
+        // 9Y · $percorsi: solo quegli indirizzi (un articolo del Blog appena uscito); senza, tutte le pagine nei motori e gli articoli.
+        if ($percorsi !== null) foreach (array_unique($percorsi) as $p) $urls[] = self::assoluto($p);
+        else {
+            foreach (self::PAGINE as $k => [$percorso]) if (self::indicizza($k)) $urls[] = self::assoluto($percorso);
+            try { foreach (Blog::perSitemap() as [$p]) $urls[] = self::assoluto($p); } catch (\Throwable $e) { Log::exception($e, 'Seo::avvisaIndexNow: blog'); }
+        }
         $corpo = ['host' => (string) parse_url($dom, PHP_URL_HOST), 'key' => self::chiaveIndexNow(), 'keyLocation' => self::assoluto('/indexnow.txt'), 'urlList' => $urls];
         $ch = curl_init((string) (Config::get('indexnow_endpoint') ?: self::INDEXNOW));
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($corpo, JSON_UNESCAPED_SLASHES), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10,

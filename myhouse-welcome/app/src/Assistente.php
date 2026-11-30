@@ -40,7 +40,7 @@ final class Assistente
     {
         return (array) Config::get('assistente', []) + ['api_key' => '', 'modello' => 'claude-haiku-5-5', 'endpoint' => '', 'limite_struttura' => self::LIMITE,
                                                         'tetto_euro' => '50', 'prezzo_in' => '0.10', 'prezzo_out' => '0.50', 'usd_eur' => '0.86', 'demo' => true,
-                                                        'demo_limite' => self::LIMITE, 'admin_key' => '', 'workspace' => ''];
+                                                        'demo_limite' => self::LIMITE, 'admin_key' => '', 'workspace' => '', 'modello_blog' => ''];
     }
 
     public static function disponibile(): bool { return Migrator::tableExists('assistant_questions') && Migrator::columnExists('properties', 'assistant_enabled'); }
@@ -446,22 +446,26 @@ final class Assistente
         return [$testo, $trovata, $sezione];
     }
 
-    /** La chiamata all'API di Anthropic (Messages). @return array{0:string,1:array} [testo, usage] */
-    private static function chiama(string $istruzioni, string $guida, array $messaggi): array
+    /**
+     * La chiamata all'API di Anthropic (Messages). @return array{0:string,1:array} [testo, usage]
+     * 9Y · $opzioni (per il Blog): max_tokens, effort, timeout (secondi), model. Con $guida vuota il prompt di sistema ha solo le istruzioni.
+     */
+    private static function chiama(string $istruzioni, string $guida, array $messaggi, array $opzioni = []): array
     {
         $c = self::config();
         $url = rtrim((string) ($c['endpoint'] ?: 'https://api.anthropic.com'), '/') . '/v1/messages';
         $corpo = json_encode([
-            'model' => self::modello(), 'max_tokens' => 400,
+            'model' => (string) ($opzioni['model'] ?? self::modello()), 'max_tokens' => (int) ($opzioni['max_tokens'] ?? 400),
             // Le istruzioni e la guida nel prompt di sistema, con la cache: le domande seguenti sulla stessa guida riusano il testo.
-            'system' => [['type' => 'text', 'text' => $istruzioni], ['type' => 'text', 'text' => "LA GUIDA:\n" . $guida, 'cache_control' => ['type' => 'ephemeral']]],
+            'system' => $guida !== '' ? [['type' => 'text', 'text' => $istruzioni], ['type' => 'text', 'text' => "LA GUIDA:\n" . $guida, 'cache_control' => ['type' => 'ephemeral']]]
+                                      : [['type' => 'text', 'text' => $istruzioni]],
             'messages' => $messaggi,
-            'output_config' => ['effort' => 'low'],
+            'output_config' => ['effort' => (string) ($opzioni['effort'] ?? 'low')],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true, CURLOPT_POSTFIELDS => $corpo, CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => (int) ($opzioni['timeout'] ?? 30),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-api-key: ' . trim((string) $c['api_key']), 'anthropic-version: ' . self::VERSIONE_API],
         ]);
         $risposta = (string) curl_exec($ch);
@@ -477,8 +481,35 @@ final class Assistente
         if (($j['stop_reason'] ?? '') === 'refusal') throw new \RuntimeException('Anthropic: refusal');
         $testo = '';
         foreach ($j['content'] as $b) if (is_array($b) && ($b['type'] ?? '') === 'text') $testo .= (string) ($b['text'] ?? '');
-        $uso = (array) ($j['usage'] ?? []) + ['model' => (string) ($j['model'] ?? self::modello())];
+        $uso = (array) ($j['usage'] ?? []) + ['model' => (string) ($j['model'] ?? self::modello()), 'stop_reason' => (string) ($j['stop_reason'] ?? '')];
         return [$testo, $uso];
+    }
+
+    /** 9Y · Il modello che scrive per il Blog: quello scelto apposta, altrimenti quello del Concierge. */
+    public static function modelloBlog(): string { return trim((string) (self::config()['modello_blog'] ?? '')) ?: self::modello(); }
+
+    /**
+     * 9Y · Un testo per Amministrazione → Blog (bozza, titoli, riassunto, testi per Google, inglese): la stessa chiave e lo stesso
+     * tetto di spesa del Concierge, registrato in assistant_questions con esito «blog» (conta nella spesa del mese, non nei
+     * limiti delle guide). Se il testo esce tagliato (max_tokens) lo dice: meglio un errore chiaro di mezza bozza.
+     */
+    public static function perBlog(string $istruzioni, string $richiesta, string $cosa, int $maxToken = 2000, string $sforzo = 'low'): string
+    {
+        if (!self::configurato()) throw new \RuntimeException('Manca la chiave API di Anthropic: mettila in Amministrazione → Impostazioni → Concierge AI.');
+        if (self::tettoRaggiunto()) throw new \RuntimeException('Il tetto di spesa del mese per l\'intelligenza artificiale è raggiunto (Impostazioni → Concierge AI): l\'assistente riparte il mese prossimo.');
+        $domanda = 'Blog · ' . $cosa;
+        try {
+            [$testo, $uso] = self::chiama($istruzioni, '', [['role' => 'user', 'content' => $richiesta]],
+                                          ['max_tokens' => $maxToken, 'effort' => $sforzo, 'timeout' => 170, 'model' => self::modelloBlog()]);
+        } catch (\Throwable $e) {
+            self::registra(0, 0, 'it', $domanda, null, null, 'errore', [], $e->getMessage());
+            $c = self::consiglio($e->getMessage());
+            throw new \RuntimeException('L\'assistente non ha risposto' . ($c !== '' ? ': ' . $c : ' (' . mb_substr($e->getMessage(), 0, 160) . ').'));
+        }
+        self::registra(0, 0, 'it', $domanda, $testo, null, 'blog', $uso);
+        self::avvisaNoi();
+        if (($uso['stop_reason'] ?? '') === 'max_tokens') throw new \RuntimeException('La risposta dell\'assistente è uscita troppo lunga ed è stata tagliata: chiedi un testo più corto, oppure riprova.');
+        return $testo;
     }
 
     /** «Prova la connessione» di Amministrazione → Impostazioni: una domanda minima, registrata senza struttura. */

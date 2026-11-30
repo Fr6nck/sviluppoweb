@@ -32,6 +32,8 @@ $gruppiAdmin = $admin ? [
                   MHW\Partner::disponibili() ? [['partner', '/admin/partner', 'Partner', 'suitcase']] : []),
     'Clienti' => [['clienti', '/admin/clienti', 'Clienti', 'people'], ['guide', '/admin/guide', 'Guide', 'book'], ['anomalie', '/admin/anomalie', 'Anomalie', 'warning'],
                   ['testimonianze', '/admin/testimonianze', 'Testimonianze', 'star']],
+    // 9Y · Il Blog: articoli, categorie e tag, foto, impostazioni (le sottopagine hanno le loro linguette).
+    'Sito' => [['blog', '/admin/blog', 'Blog', 'book']],
     'Sistema' => [['impostazioni', '/admin/impostazioni', 'Impostazioni', 'key'], ['testi', '/admin/testi', 'Testi e foto', 'doc'], ['seo', '/admin/seo', 'SEO e GEO', 'search'],
                   ['registro', '/admin/registro', 'Registro azioni', 'list'], ['diagnostica', '/admin/diagnostica', 'Diagnostica', 'pulse'], ['cache', '/admin/cache', 'Cache', 'bin']],
 ] : [];

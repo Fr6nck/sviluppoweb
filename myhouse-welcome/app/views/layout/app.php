@@ -8,6 +8,8 @@ $en = LinguaSito::en();
 /* 8E: l'interruttore IT / EN, solo sulle pagine che esistono nelle due lingue (home e domande). */
 $itP = ['home' => '/', 'en' => '/', 'domande' => '/domande', 'en-domande' => '/domande', 'piano' => '/piano', 'en-piano' => '/piano'][$seoPagina ?? ''] ?? null;
 $coppia = $itP !== null ? ['it' => $itP, 'en' => LinguaSito::COPPIE[$itP]] : null;
+/* 9Y · Il Blog passa la sua coppia (l'articolo e il suo gemello nell'altra lingua), se c'è. */
+if (isset($coppiaLingue)) $coppia = $coppiaLingue;
 if ($en) { $etScuro = 'Switch to dark theme'; $etChiaro = 'Switch to light theme'; }
 $lingueBottoni = function () use ($coppia, $en): string {
     if (!$coppia) return '';
@@ -22,10 +24,10 @@ $lingueBottoni = function () use ($coppia, $en): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <?php /* Titolo, descrizione, robots, canonical, Open Graph e dati strutturati: Amministrazione → SEO e GEO.
          Le pagine senza $seoPagina (accesso, registrazione…) hanno noindex. */ ?>
-<?= MHW\Seo::head($seoPagina ?? null, $title ?? 'Welcome MyHouse', $descrizione ?? '') ?>
+<?= $testaSeo ?? MHW\Seo::head($seoPagina ?? null, $title ?? 'Welcome MyHouse', $descrizione ?? '') /* 9Y · il Blog prepara la sua (Seo::testa) */ ?>
 <?php include __DIR__ . '/_tema.php'; ?>
 <?php include __DIR__ . '/_icone.php'; ?>
-<?php if (empty($seoPagina)) include __DIR__ . '/_condivisione.php'; ?>
+<?php if (empty($seoPagina) && !isset($testaSeo)) include __DIR__ . '/_condivisione.php'; ?>
 <?php /* 8H: i caratteri dal nostro server (assets/fonts): niente richieste a Google; si anticipa solo Onest, il testo. */ ?>
 <link rel="preload" href="<?= MHW\a('/assets/fonts/onest-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= MHW\av('/assets/app.css') ?>">
@@ -37,6 +39,8 @@ $lingueBottoni = function () use ($coppia, $en): string {
       $casa = $en ? '/en' : '/';
       $voci = [[$casa . '#come-funziona', $U('Come funziona', 'How it works')], [$casa . '#qr', $U('Il QR', 'The QR code')],
                [$casa . '#piani', $U('Prezzi', 'Pricing')], [$casa . '#domande', $U('Domande', 'Questions')]];
+      // 9Y · Il Blog, quando è acceso e ha almeno un articolo in questa lingua.
+      if (MHW\Blog::nelMenu($en ? 'en' : 'it')) $voci[] = [MHW\Blog::base($en ? 'en' : 'it'), 'Blog'];
       /* Chi è dentro si riconosce subito: l'iniziale e il nome in testata, con il menu
          dell'account (le guide, i dati, esci). È un <details>: si apre anche senza JavaScript. */
       $nomeU = $u ? trim((string) ($u['name'] ?? '')) : '';

@@ -58,6 +58,42 @@ if (($j['messages'][0]['role'] ?? '') !== 'user' || (end($j['messages'])['role']
 $domanda = (string) (end($j['messages'])['content'] ?? '');
 if (str_contains($domanda, 'ERRORE-FINTO')) $errore(529, 'overloaded_error', 'Overloaded');
 $sistema = implode("\n", array_map(fn($b) => is_array($b) ? (string) ($b['text'] ?? '') : (string) $b, (array) ($j['system'] ?? [])));
+// 9Y · L'assistente del Blog: «COMPITO: …» nella richiesta; risponde con il JSON che chiede BlogAssistente.
+// «TROPPO-LUNGO-FINTO» nell'argomento: risposta tagliata (stop_reason max_tokens); «JSON-ROTTO-FINTO»: testo non leggibile.
+if (preg_match('/^COMPITO: (\w+)/', $domanda, $cm)) {
+    $arg = preg_match('/^Argomento o titolo: (.+)$/mu', $domanda, $am) ? trim($am[1]) : 'Articolo';
+    $dati = match ($cm[1]) {
+        'bozza' => ['titolo' => 'Bozza finta: ' . $arg, 'riassunto' => 'Riassunto finto della bozza su ' . $arg . '.', 'seo_titolo' => 'SEO finto: ' . mb_substr($arg, 0, 40),
+                    'seo_descrizione' => 'Descrizione finta per Google, scritta dal servizio finto delle prove per controllare che i campi si riempiano bene nell\'editor.',
+                    'blocchi' => [['tipo' => 'paragrafo', 'testo' => 'Apertura finta con **grassetto** e un [link](/registrati).'],
+                                  ['tipo' => 'titolo', 'livello' => 2, 'testo' => 'Prima sezione finta'],
+                                  ['tipo' => 'elenco', 'numerato' => false, 'voci' => ['Voce uno', 'Voce due']],
+                                  ['tipo' => 'nota', 'testo' => 'Consiglio finto. Dato: [da verificare: numero di ospiti]'],
+                                  ['tipo' => 'immagine', 'media' => 1],   // non ammesso per l'assistente: deve sparire
+                                  ['tipo' => 'citazione', 'testo' => 'Citazione inventata', 'autore' => 'Qualcuno'],   // non ammessa: deve sparire
+                                  ['tipo' => 'domanda', 'domanda' => 'Domanda finta?', 'risposta' => 'Risposta finta.']]],
+        'titoli' => ['titoli' => ['Titolo finto uno', 'Titolo finto due', 'Titolo finto tre', 'Titolo finto quattro', 'Titolo finto cinque']],
+        'riassunto' => ['riassunto' => 'Riassunto finto dell\'articolo.'],
+        'seo' => ['seo_titolo' => 'Titolo SEO finto', 'seo_descrizione' => 'Descrizione SEO finta, abbastanza lunga da stare tra i centoventi e i centocinquantacinque caratteri richiesti.'],
+        'inglese' => (function () use ($domanda) {
+            $o = preg_match('/L\'ARTICOLO:\n(.+?)\n\nRispondi/su', $domanda, $om) ? (json_decode($om[1], true) ?: []) : [];
+            $o += ['blocchi' => []];
+            $tr = fn($s) => is_string($s) && $s !== '' ? 'EN ' . str_replace('[da verificare', '[to be checked', $s) : $s;
+            foreach (['titolo', 'riassunto', 'seo_titolo', 'seo_descrizione'] as $k) $o[$k] = $tr($o[$k] ?? '');
+            foreach ($o['blocchi'] as &$x) {
+                foreach (['testo', 'domanda', 'risposta', 'didascalia'] as $k) if (isset($x[$k])) $x[$k] = $tr($x[$k]);
+                if (isset($x['voci'])) $x['voci'] = array_map($tr, $x['voci']);
+                if (isset($x['media'])) $x['media'] = 999999;   // il modello sbaglia l'id della foto: BlogAssistente rimette quello giusto
+            }
+            return $o;
+        })(),
+        default => ['errore' => 'compito sconosciuto'],
+    };
+    $testoB = str_contains($domanda, 'JSON-ROTTO-FINTO') ? 'Ecco la bozza, spero ti piaccia!' : "```json\n" . json_encode($dati, JSON_UNESCAPED_UNICODE) . "\n```";
+    $rispondi(200, ['id' => 'msg_finto_' . bin2hex(random_bytes(4)), 'type' => 'message', 'role' => 'assistant', 'model' => $j['model'],
+        'content' => [['type' => 'text', 'text' => $testoB]], 'stop_reason' => str_contains($domanda, 'TROPPO-LUNGO-FINTO') ? 'max_tokens' : 'end_turn', 'stop_sequence' => null,
+        'usage' => ['input_tokens' => (int) ceil(strlen($corpo) / 4), 'output_tokens' => (int) ceil(strlen($testoB) / 4)]]);
+}
 $cache = str_contains($corpo, 'cache_control');
 $byteSistema = strlen($sistema);
 // La sezione: quella il cui titolo contiene una parola (≥ 4 lettere) della domanda, altrimenti la prima.

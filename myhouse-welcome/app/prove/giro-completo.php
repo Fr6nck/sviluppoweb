@@ -9304,6 +9304,233 @@ prova('9X · 5 · una sessione ferma da più di 12 ore (cliente) si chiude: si t
 $xa->get('/accedi'); $xa->post('/accedi', ['email' => 'xenia9x@prova.test', 'password' => 'Nuova9X-Sicura-2026']);
 prova('…e si rientra con la password nuova', $xa->get('/account')['code'] === 200);
 
+// ======================================================================= 9Y
+capitolo('9Y · Il Blog: articoli IT/EN, editor a blocchi, assistente, foto, programmazione, revisioni, SEO, feed');
+$b9y = fn(string $sql, array $a = []) => val($sql, $a);
+$imp9y = fn(string $k) => (string) val('SELECT valore FROM blog_impostazioni WHERE chiave = ?', [$k]);
+prova('9Y · 1 · migrazione 075: le tabelle del blog ci sono', (bool) $b9y("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'blog_articoli'")
+      && (bool) $b9y("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'blog_media'") && (bool) $b9y("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'blog_revisioni'"));
+foreach (['/admin/blog', '/admin/blog/nuovo', '/admin/blog/categorie', '/admin/blog/foto', '/admin/blog/impostazioni'] as $p9y) {
+    $r = $admin->get($p9y);
+    prova("9Y · $p9y si apre", $r['code'] === 200 && pulita($r));
+}
+// Senza articoli: niente link nel menu, niente /blog nella sitemap, /en/blog non esiste.
+$home9y = $ospite->get('/')['body'];
+$vuoto9y = $ospite->get('/blog');
+prova('9Y · 2 · senza articoli pubblicati: /blog dice «Presto i primi articoli» (noindex), nessun link «Blog» nel menu, /blog fuori dalla sitemap, /en/blog 404',
+      $vuoto9y['code'] === 200 && str_contains($vuoto9y['body'], 'Presto i primi articoli') && str_contains($vuoto9y['body'], 'noindex')
+      && !preg_match('#<a href="[^"]*/blog">Blog</a>#', $home9y) && !str_contains($ospite->get('/sitemap.xml')['body'], '/blog<') && $ospite->get('/en/blog')['code'] === 404);
+$r = $xa->get('/admin/blog');
+prova('9Y · …un cliente non entra in Amministrazione → Blog (403) e non usa l\'assistente', $r['code'] === 403 && $xa->post('/admin/blog/assistente', ['compito' => 'titoli'])['code'] === 403, (string) $r['code']);
+
+// 3 · Categoria e foto nella libreria.
+$admin->get('/admin/blog/categorie');
+$admin->post('/admin/blog/categorie', ['nome' => 'Accoglienza', 'nome_en' => 'Hospitality', 'descrizione' => 'Come accogliere gli ospiti.', 'descrizione_en' => 'Welcoming guests.']);
+$cat9y = (int) $b9y("SELECT id FROM blog_categorie WHERE slug = 'accoglienza'");
+prova('9Y · 3 · categoria creata con l\'indirizzo dal nome (anche in inglese)', $cat9y > 0 && $b9y('SELECT slug_en FROM blog_categorie WHERE id = ?', [$cat9y]) === 'hospitality');
+$admin->get('/admin/blog/foto');
+$f9y = $admin->post('/admin/blog/foto', ['foto' => file_(png(1600, 900), 'image/png'), 'alt' => 'Chiavi sul tavolo', 'alt_en' => 'Keys on the table'], ['X-MHW-Blog: 1']);
+$jf9y = json_decode($f9y['body'], true) ?: [];
+$foto9y = (int) ($jf9y['foto']['id'] ?? 0);
+// In questo punto delle prove l'archivio è S3 (il servizio finto): l'indirizzo è quello firmato del bucket; con il disco sarebbe /media/blog-AAAA-….jpg.
+$url9yF = (string) ($jf9y['foto']['url'] ?? '');
+$file9y = basename((string) parse_url($url9yF, PHP_URL_PATH));
+$piccola9y = basename((string) parse_url((string) ($jf9y['foto']['url_piccola'] ?? ''), PHP_URL_PATH));
+$img9y = $ospite->get(str_starts_with($url9yF, 'http') ? $url9yF : substr($url9yF, strpos($url9yF, '/media/')));
+prova('9Y · 3 · foto caricata (JSON per l\'editor): nella libreria (cartella blog dell\'archivio) con il testo alternativo e una copia ridotta da 800 px; l\'indirizzo la serve',
+      !empty($jf9y['ok']) && $foto9y > 0 && preg_match('#(^|/)blog[/-]\d{4}[/-][0-9a-f]{32}\.jpg$#', (string) parse_url($url9yF, PHP_URL_PATH)) === 1 && $piccola9y !== $file9y && (int) ($jf9y['foto']['larghezza_piccola'] ?? 0) === 800
+      && $img9y['code'] === 200 && str_starts_with(intestazione($img9y, 'Content-Type'), 'image/jpeg') && $b9y('SELECT alt FROM blog_media WHERE id = ?', [$foto9y]) === 'Chiavi sul tavolo', $f9y['body']);
+
+// 4 · L'assistente (servizio finto): bozza, titoli, riassunto, testi per Google; non salva niente.
+$admin->get('/admin/blog/nuovo');
+$prima9y = (int) $b9y('SELECT COUNT(*) FROM blog_articoli');
+$a9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'bozza', 'argomento' => 'Il check-in autonomo', 'lunghezza' => 'breve'])['body'], true) ?: [];
+$tipi9y = array_column((array) ($a9y['risultato']['blocchi'] ?? []), 'tipo');
+prova('9Y · 4 · assistente «bozza»: titolo, riassunto, testi per Google e blocchi; tolti quelli non ammessi (immagine, citazione inventata); segnala 1 punto da verificare; nessun articolo creato',
+      !empty($a9y['ok']) && str_starts_with((string) $a9y['risultato']['titolo'], 'Bozza finta: Il check-in autonomo') && $tipi9y === ['paragrafo', 'titolo', 'elenco', 'nota', 'domanda']
+      && (int) $a9y['risultato']['da_verificare'] === 1 && (int) $b9y('SELECT COUNT(*) FROM blog_articoli') === $prima9y, json_encode($tipi9y));
+prova('…registrato nella spesa dell\'assistente (esito «blog», non conta nei limiti delle guide)', (bool) $b9y("SELECT id FROM assistant_questions WHERE outcome = 'blog' AND question LIKE 'Blog · bozza%'"));
+$it9y = ['titolo' => 'Come accogliere gli ospiti 9Y', 'riassunto' => 'Tre idee semplici.', 'b' => ['a' => ['tipo' => 'paragrafo', 'testo' => 'Testo di prova con [la registrazione](/registrati).'], 'f' => ['tipo' => 'immagine', 'media' => (string) $foto9y]]];
+$t9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'titoli', 'it' => $it9y])['body'], true) ?: [];
+$s9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'seo', 'it' => $it9y])['body'], true) ?: [];
+$e9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'inglese', 'it' => $it9y])['body'], true) ?: [];
+$eb9y = (array) ($e9y['risultato']['blocchi'] ?? []);
+prova('9Y · 4 · assistente: 5 titoli, testi per Google; «inglese» traduce tenendo la foto giusta (il modello l\'aveva sbagliata) e porta i link alle pagine inglesi (/registrati → /en/register)',
+      count((array) ($t9y['risultato']['titoli'] ?? [])) === 5 && ($s9y['risultato']['seo_titolo'] ?? '') === 'Titolo SEO finto'
+      && ($e9y['risultato']['titolo'] ?? '') === 'EN Come accogliere gli ospiti 9Y' && (int) ($eb9y[1]['media'] ?? 0) === $foto9y && str_contains((string) ($eb9y[0]['testo'] ?? ''), '](/en/register)'),
+      json_encode([$t9y['ok'] ?? null, $e9y['risultato']['blocchi'] ?? null]));
+$rotto9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'bozza', 'argomento' => 'JSON-ROTTO-FINTO'])['body'], true) ?: [];
+$lungo9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'bozza', 'argomento' => 'TROPPO-LUNGO-FINTO'])['body'], true) ?: [];
+$senza9y = json_decode($admin->post('/admin/blog/assistente', ['compito' => 'riassunto', 'it' => ['titolo' => 'x']])['body'], true) ?: [];
+prova('9Y · 4 · assistente: risposta illeggibile, risposta tagliata e articolo senza testo danno un messaggio chiaro (niente mezze bozze)',
+      empty($rotto9y['ok']) && str_contains((string) $rotto9y['errore'], 'non si legge') && empty($lungo9y['ok']) && str_contains((string) $lungo9y['errore'], 'troppo lunga')
+      && empty($senza9y['ok']) && str_contains((string) $senza9y['errore'], 'non ha ancora il testo'), json_encode([$rotto9y, $lungo9y, $senza9y]));
+
+// 5 · Bozza, poi pubblicazione bloccata da «[da verificare]», poi pubblicata.
+$blocchi9y = ['k0' => ['tipo' => 'paragrafo', 'testo' => "Accogliere bene un ospite **straniero** comincia prima dell'arrivo. Leggi [le domande](/domande).\n\nUn secondo paragrafo."],
+              'k1' => ['tipo' => 'titolo', 'livello' => '2', 'testo' => 'Prima dell\'arrivo'],
+              'k2' => ['tipo' => 'elenco', 'voci' => "- Indicazioni chiare\n- Orari del check-in"],
+              'k3' => ['tipo' => 'immagine', 'media' => (string) $foto9y, 'didascalia' => 'La porta di casa'],
+              'k4' => ['tipo' => 'titolo', 'livello' => '2', 'testo' => 'Durante il soggiorno'],
+              'k5' => ['tipo' => 'nota', 'testo' => 'Il numero di ospiti massimo è [da verificare: regolamento comunale].'],
+              'k6' => ['tipo' => 'titolo', 'livello' => '2', 'testo' => 'Dopo la partenza'],
+              'k7' => ['tipo' => 'domanda', 'domanda' => 'Serve una guida in inglese?', 'risposta' => 'Sì, per gli ospiti stranieri aiuta.'],
+              'k8' => ['tipo' => 'pulsante', 'testo' => 'Prova', 'url' => 'javascript:alert(1)'],
+              'k9' => ['tipo' => 'paragrafo', 'testo' => '']];
+$admin->get('/admin/blog/nuovo');
+$r = $admin->post('/admin/blog/salva', ['id' => '0', 'azione' => 'bozza', 'categoria_id' => (string) $cat9y, 'tag' => 'ospiti, check-in, Ospiti', 'immagine_id' => (string) $foto9y,
+                                         'it' => ['titolo' => 'Come accogliere gli ospiti stranieri 9Y', 'riassunto' => 'Tre idee per farli sentire a casa.'] + ['b' => $blocchi9y]]);
+$id9y = (int) $b9y("SELECT articolo_id FROM blog_testi WHERE slug = 'come-accogliere-gli-ospiti-stranieri-9y'");
+$fl9y = $admin->segui($r)['body'];
+prova('9Y · 5 · bozza salvata: indirizzo dal titolo, 2 tag (doppione tolto), blocchi vuoti spariti, il pulsante con javascript: no (e lo dice)',
+      $r['code'] === 302 && $id9y > 0 && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$id9y]) === 'bozza' && (int) $b9y('SELECT COUNT(*) FROM blog_articoli_tag WHERE articolo_id = ?', [$id9y]) === 2
+      && count(json_decode((string) $b9y("SELECT contenuto FROM blog_testi WHERE articolo_id = ? AND lingua = 'it'", [$id9y]), true)) === 8 && str_contains($fl9y, 'non ha un indirizzo valido'), (string) $id9y);
+prova('…una bozza non si vede sul sito (404)', $ospite->get('/blog/come-accogliere-gli-ospiti-stranieri-9y')['code'] === 404);
+$campi9y = ['id' => (string) $id9y, 'categoria_id' => (string) $cat9y, 'tag' => 'ospiti, check-in', 'immagine_id' => (string) $foto9y, 'it' => ['titolo' => 'Come accogliere gli ospiti stranieri 9Y', 'riassunto' => 'Tre idee per farli sentire a casa.', 'b' => $blocchi9y]];
+$admin->get('/admin/blog/' . $id9y);
+$r = $admin->post('/admin/blog/salva', ['azione' => 'pubblica'] + $campi9y);
+prova('9Y · 5 · «Pubblica» con un «[da verificare: …]» nel testo: non esce, l\'editor torna con il messaggio e tutto il testo',
+      $r['code'] === 200 && str_contains($r['body'], 'da verificare: …]') && str_contains($r['body'], 'regolamento comunale') && str_contains($r['body'], 'Durante il soggiorno')
+      && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$id9y]) === 'bozza');
+$campi9y['it']['b']['k5']['testo'] = 'Scrivi il numero massimo di ospiti che dice il tuo regolamento.';
+$r = $admin->post('/admin/blog/salva', ['azione' => 'pubblica'] + $campi9y);
+$art9y = $ospite->get('/blog/come-accogliere-gli-ospiti-stranieri-9y');
+prova('9Y · 5 · pubblicato: stato e data; la pagina dell\'articolo c\'è, con titolo, autore, minuti di lettura, indice dei 3 titoli, foto con il testo alternativo, link e grassetto, domanda',
+      $r['code'] === 302 && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$id9y]) === 'pubblicato' && (string) $b9y('SELECT pubblicato_il FROM blog_articoli WHERE id = ?', [$id9y]) !== ''
+      && $art9y['code'] === 200 && pulita($art9y) && str_contains($art9y['body'], '<h1 class="articolo__titolo">Come accogliere gli ospiti stranieri 9Y</h1>') && str_contains($art9y['body'], 'Redazione Welcome MyHouse')
+      && str_contains($art9y['body'], 'min di lettura') && str_contains($art9y['body'], 'In questo articolo') && str_contains($art9y['body'], 'href="#durante-il-soggiorno"')
+      && str_contains($art9y['body'], 'alt="Chiavi sul tavolo"') && str_contains($art9y['body'], '<strong>straniero</strong>') && preg_match('#<a href="[^"]*/domande">le domande</a>#', $art9y['body']) === 1
+      && str_contains($art9y['body'], 'Serve una guida in inglese?'));
+preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $art9y['body'], $ld9y);
+$tipiLd9y = array_map(fn($j) => ($x = json_decode($j, true)) ? ($x['@graph'][0]['@type'] ?? $x['@type'] ?? '') : 'ROTTO', $ld9y[1]);
+prova('9Y · 6 · SEO dell\'articolo: indicizzato, Open Graph «article» con la foto, dati strutturati BlogPosting (+ briciole) e FAQPage, feed RSS nella testa',
+      str_contains($art9y['body'], 'name="robots" content="index, follow') && str_contains($art9y['body'], '<meta property="og:type" content="article">')
+      && str_contains($art9y['body'], 'property="og:image" content="http') && str_contains($art9y['body'], 'article:section" content="Accoglienza"')
+      && $tipiLd9y === ['BlogPosting', 'FAQPage'] && str_contains($art9y['body'], 'type="application/rss+xml"'), json_encode($tipiLd9y));
+// Le prove di SEO e GEO (6K, 7F) hanno salvato le pagine con un elenco fisso, senza «Blog»: lo si riaccende come farebbe l'interruttore del modulo.
+db()->prepare("UPDATE seo_settings SET valore = '1' WHERE chiave IN ('p.blog.indicizza', 'p.en-blog.indicizza')")->execute();
+$home9y = $ospite->get('/')['body'];
+$sm9y = $ospite->get('/sitemap.xml')['body'];
+$llms9y = $ospite->get('/llms.txt')['body'];
+prova('9Y · 6 · con un articolo: «Blog» nel menu e nel piè di pagina, /blog e l\'articolo nella sitemap, la categoria anche, «## Blog» in llms.txt',
+      preg_match_all('#<a href="[^"]*/blog">Blog</a>#', $home9y) >= 2 && str_contains($sm9y, '/blog</loc>') && str_contains($sm9y, '/blog/come-accogliere-gli-ospiti-stranieri-9y</loc>')
+      && str_contains($sm9y, '/blog/categoria/accoglienza</loc>') && str_contains($llms9y, "## Blog") && str_contains($llms9y, 'Come accogliere gli ospiti stranieri 9Y'));
+$feed9y = $ospite->get('/blog/feed');
+$xml9y = @simplexml_load_string($feed9y['body']);
+prova('9Y · 6 · feed RSS valido, con il testo intero e gli indirizzi assoluti', $feed9y['code'] === 200 && str_starts_with(intestazione($feed9y, 'Content-Type'), 'application/rss+xml')
+      && $xml9y !== false && (string) $xml9y->channel->item[0]->title === 'Come accogliere gli ospiti stranieri 9Y' && str_contains($feed9y['body'], '<content:encoded><![CDATA[')
+      && str_contains($feed9y['body'], 'href="http'), substr($feed9y['body'], 0, 200));
+$lista9y = $ospite->get('/blog');
+prova('9Y · 7 · /blog: la scheda, la colonna con categorie, tag, archivio e feed; indicizzato', $lista9y['code'] === 200 && pulita($lista9y) && str_contains($lista9y['body'], 'scheda-blog--grande')
+      && str_contains($lista9y['body'], '/blog/categoria/accoglienza') && str_contains($lista9y['body'], '#ospiti') && str_contains($lista9y['body'], '/blog/archivio/')
+      && str_contains($lista9y['body'], 'index, follow'));
+$cat9yP = $ospite->get('/blog/categoria/accoglienza'); $tag9yP = $ospite->get('/blog/tag/ospiti'); $q9y = $ospite->get('/blog?q=straniero'); $q9yNo = $ospite->get('/blog?q=zzzinesistente');
+$mese9y = (new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->format('Y/m');
+$arch9y = $ospite->get('/blog/archivio/' . $mese9y);
+prova('9Y · 7 · categoria (nei motori), tag, archivio del mese e ricerca (fuori dai motori); la ricerca vuota lo dice',
+      $cat9yP['code'] === 200 && str_contains($cat9yP['body'], 'Come accogliere gli ospiti.') && str_contains($cat9yP['body'], 'index, follow')
+      && $tag9yP['code'] === 200 && str_contains($tag9yP['body'], 'noindex') && $arch9y['code'] === 200 && str_contains($arch9y['body'], 'Come accogliere gli ospiti stranieri 9Y')
+      && $q9y['code'] === 200 && str_contains($q9y['body'], '1 articolo trovato') && str_contains($q9y['body'], 'noindex') && str_contains($q9yNo['body'], 'Nessun articolo trovato')
+      && $ospite->get('/blog/categoria/non-esiste')['code'] === 404 && $ospite->get('/blog/archivio/2026/13')['code'] === 404);
+
+// 8 · Versione inglese, indirizzo cambiato (301), revisioni.
+$campi9y['en'] = ['titolo' => 'How to welcome foreign guests 9Y', 'riassunto' => 'Three ideas.', 'pubblica' => '1', 'b' => ['k0' => ['tipo' => 'paragrafo', 'testo' => 'Welcoming a guest starts before arrival. See [sign up](/en/register).']]];
+$campi9y['it']['slug'] = 'accogliere-ospiti-stranieri';
+$admin->get('/admin/blog/' . $id9y);
+$admin->post('/admin/blog/salva', ['azione' => 'aggiorna'] + $campi9y);
+$vecchio9y = $ospite->get('/blog/come-accogliere-gli-ospiti-stranieri-9y');
+$nuovo9y = $ospite->get('/blog/accogliere-ospiti-stranieri');
+$en9y = $ospite->get('/en/blog/how-to-welcome-foreign-guests-9y');
+prova('9Y · 8 · indirizzo cambiato dopo la pubblicazione: il vecchio porta al nuovo (301)', $vecchio9y['code'] === 301 && str_ends_with($vecchio9y['loc'], '/blog/accogliere-ospiti-stranieri') && $nuovo9y['code'] === 200, $vecchio9y['loc']);
+prova('9Y · 8 · versione inglese su /en/blog/…: in inglese, con hreflang it/en/x-default reciproci, l\'interruttore IT/EN, /en/blog e la categoria «Hospitality»',
+      $en9y['code'] === 200 && str_contains($en9y['body'], '<html lang="en"') && str_contains($en9y['body'], 'min read') && str_contains($en9y['body'], 'hreflang="it" href="') && str_contains($en9y['body'], 'hreflang="x-default"')
+      && str_contains($nuovo9y['body'], 'hreflang="en" href="') && str_contains($nuovo9y['body'], '/en/blog/how-to-welcome-foreign-guests-9y" hreflang="en"')
+      && $ospite->get('/en/blog')['code'] === 200 && $ospite->get('/en/blog/category/hospitality')['code'] === 200 && str_contains($ospite->get('/sitemap.xml')['body'], 'hreflang="en" href="'));
+$rev9y = (int) $b9y("SELECT COUNT(*) FROM blog_revisioni WHERE articolo_id = ? AND tipo = 'salvata'", [$id9y]);
+$prima9yR = (int) $b9y("SELECT MIN(id) FROM blog_revisioni WHERE articolo_id = ? AND tipo = 'salvata'", [$id9y]);
+$rv9y = $admin->get('/admin/blog/' . $id9y . '/revisioni?r=' . $prima9yR);
+prova('9Y · 8 · revisioni: una per salvataggio, il confronto mostra le righe cambiate', $rev9y >= 3 && $rv9y['code'] === 200 && pulita($rv9y) && str_contains($rv9y['body'], 'diff-blog__riga--meno'), (string) $rev9y);
+$rr9y = $admin->segui($admin->post('/admin/blog/revisioni/' . $prima9yR . '/ripristina', []));
+prova('…una revisione con un «[da verificare]» non si ripristina su un articolo pubblicato: lo dice e non cambia niente', str_contains($rr9y['body'], 'da verificare')
+      && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$id9y]) === 'pubblicato' && !str_contains((string) $b9y("SELECT contenuto FROM blog_testi WHERE articolo_id = ? AND lingua = 'it'", [$id9y]), 'regolamento comunale'));
+
+// 9 · Salvataggio automatico.
+$admin->get('/admin/blog/' . $id9y);
+$au9y = json_decode($admin->post('/admin/blog/' . $id9y . '/autosalva', ['it' => ['titolo' => 'Titolo dal salvataggio automatico'] + $campi9y['it']] + $campi9y)['body'], true) ?: [];
+$ed9y = $admin->get('/admin/blog/' . $id9y)['body'];
+$ed9yA = $admin->get('/admin/blog/' . $id9y . '?auto=1')['body'];
+prova('9Y · 9 · salvataggio automatico: si salva a parte (l\'articolo non cambia), l\'editor lo propone e «riprendilo» rimette i testi',
+      !empty($au9y['ok']) && $b9y("SELECT titolo FROM blog_testi WHERE articolo_id = ? AND lingua = 'it'", [$id9y]) === 'Come accogliere gli ospiti stranieri 9Y'
+      && str_contains($ed9y, 'salvataggio automatico più recente') && str_contains($ed9yA, 'value="Titolo dal salvataggio automatico"') && str_contains($ed9y, 'Prossima uscita libera') === false);
+
+// 10 · Programmato: non si vede prima dell'ora; poi esce (anche senza cron) e il giro lo segna «pubblicato».
+$domani9y = (new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->modify('+1 day')->setTime(9, 0)->format('Y-m-d\TH:i');
+$admin->get('/admin/blog/nuovo');
+$admin->post('/admin/blog/salva', ['id' => '0', 'azione' => 'pubblica', 'data' => $domani9y, 'it' => ['titolo' => 'Articolo programmato 9Y', 'b' => ['a' => ['tipo' => 'paragrafo', 'testo' => 'Esce domani.']]]]);
+$pid9y = (int) $b9y("SELECT articolo_id FROM blog_testi WHERE slug = 'articolo-programmato-9y'");
+prova('9Y · 10 · data nel futuro = programmato: salvato in UTC dall\'ora italiana, non si vede ancora, è nel calendario dell\'elenco',
+      $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$pid9y]) === 'programmato' && $ospite->get('/blog/articolo-programmato-9y')['code'] === 404
+      && (new DateTimeImmutable((string) $b9y('SELECT pubblicato_il FROM blog_articoli WHERE id = ?', [$pid9y])))->setTimezone(new DateTimeZone('Europe/Rome'))->format('Y-m-d\TH:i') === $domani9y
+      && str_contains($admin->get('/admin/blog')['body'], 'Articolo programmato 9Y'));
+db()->prepare('UPDATE blog_articoli SET pubblicato_il = ? WHERE id = ?')->execute([gmdate('Y-m-d\TH:i:s\Z', time() - 60), $pid9y]);
+$esce9y = $ospite->get('/blog/articolo-programmato-9y');
+prova('…passata l\'ora si vede da solo e diventa «pubblicato»', $esce9y['code'] === 200 && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$pid9y]) === 'pubblicato');
+
+// 11 · Sicurezza del testo: niente HTML, niente javascript: nei link.
+$admin->get('/admin/blog/nuovo');
+$admin->post('/admin/blog/salva', ['id' => '0', 'azione' => 'pubblica', 'it' => ['titolo' => '<script>alert(9)</script> XSS 9Y', 'b' => ['a' => ['tipo' => 'paragrafo', 'testo' => '<img src=x onerror=alert(1)> [clic](javascript:alert(2)) **ok**'], 'c' => ['tipo' => 'citazione', 'testo' => '"><svg onload=alert(3)>', 'autore' => '<b>x</b>']]]]);
+$x9y = $ospite->get('/blog/script-alert-9-script-xss-9y');
+prova('9Y · 11 · titolo e testo con HTML o javascript: tutto scritto come testo, il link javascript: non diventa un link', $x9y['code'] === 200 && !str_contains($x9y['body'], '<script>alert(9)')
+      && !str_contains($x9y['body'], '<img src=x') && !str_contains($x9y['body'], '<svg onload') && !str_contains($x9y['body'], 'href="javascript') && str_contains($x9y['body'], '&lt;img src=x')
+      && str_contains($x9y['body'], '<strong>ok</strong>'), (string) $x9y['code']);
+
+// 12 · Anteprima, duplica, cestino, eliminazione, azioni su più articoli.
+$ant9y = $admin->post('/admin/blog/anteprima', ['id' => (string) $id9y, 'anteprima_lingua' => 'it', 'it' => ['titolo' => 'Titolo non salvato'] + $campi9y['it']] + $campi9y);
+prova('9Y · 12 · anteprima di quello che c\'è nell\'editor, senza salvare (noindex)', $ant9y['code'] === 200 && str_contains($ant9y['body'], 'Titolo non salvato') && str_contains($ant9y['body'], 'noindex')
+      && $b9y("SELECT titolo FROM blog_testi WHERE articolo_id = ? AND lingua = 'it'", [$id9y]) === 'Come accogliere gli ospiti stranieri 9Y');
+$admin->get('/admin/blog/' . $id9y);
+$d9y = $admin->post('/admin/blog/' . $id9y . '/duplica', []);
+$cop9y = (int) $b9y("SELECT articolo_id FROM blog_testi WHERE titolo = 'Come accogliere gli ospiti stranieri 9Y (copia)'");
+prova('9Y · 12 · «Duplica»: una bozza con «(copia)», indirizzo nuovo, stessi tag', $d9y['code'] === 302 && $cop9y > 0 && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$cop9y]) === 'bozza'
+      && (int) $b9y('SELECT COUNT(*) FROM blog_articoli_tag WHERE articolo_id = ?', [$cop9y]) === 2);
+// Il ripristino di una revisione, sulla copia (una bozza): cambiato il titolo, la prima revisione lo rimette.
+$admin->get('/admin/blog/' . $cop9y);
+$admin->post('/admin/blog/salva', ['id' => (string) $cop9y, 'azione' => 'bozza', 'it' => ['titolo' => 'Copia rinominata 9Y', 'b' => ['a' => ['tipo' => 'paragrafo', 'testo' => 'Testo nuovo.']]]]);
+$r1c9y = (int) $b9y("SELECT MIN(id) FROM blog_revisioni WHERE articolo_id = ? AND tipo = 'salvata'", [$cop9y]);
+$admin->get('/admin/blog/' . $cop9y . '/revisioni?r=' . $r1c9y);
+$admin->post('/admin/blog/revisioni/' . $r1c9y . '/ripristina', []);
+prova('9Y · 12 · «Ripristina questa revisione» rimette titolo e testo di allora (stato invariato) e la versione di prima resta tra le revisioni',
+      $b9y("SELECT titolo FROM blog_testi WHERE articolo_id = ? AND lingua = 'it'", [$cop9y]) === 'Come accogliere gli ospiti stranieri 9Y (copia)' && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$cop9y]) === 'bozza'
+      && (int) $b9y("SELECT COUNT(*) FROM blog_revisioni WHERE articolo_id = ? AND tipo = 'salvata'", [$cop9y]) === 3);
+$admin->get('/admin/blog');
+$admin->post('/admin/blog/azioni', ['azione' => 'cestina', 'ids' => [(string) $pid9y, (string) $cop9y]]);
+prova('9Y · 12 · azioni su più articoli: due nel cestino, spariti dal sito e dalla sitemap', $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$pid9y]) === 'cestino'
+      && $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$cop9y]) === 'cestino' && $ospite->get('/blog/articolo-programmato-9y')['code'] === 404
+      && !str_contains($ospite->get('/sitemap.xml')['body'], 'articolo-programmato-9y'));
+$admin->post('/admin/blog/' . $id9y . '/elimina', []);
+prova('…l\'eliminazione definitiva vale solo dal cestino', (bool) $b9y('SELECT id FROM blog_articoli WHERE id = ?', [$id9y]));
+$admin->post('/admin/blog/' . $pid9y . '/ripristina', []);
+$admin->post('/admin/blog/' . $cop9y . '/elimina', []);
+prova('…dal cestino: «Ripristina» torna bozza, «Elimina» cancella testi, tag e revisioni (le foto restano)', $b9y('SELECT stato FROM blog_articoli WHERE id = ?', [$pid9y]) === 'bozza'
+      && !$b9y('SELECT id FROM blog_articoli WHERE id = ?', [$cop9y]) && !$b9y('SELECT id FROM blog_testi WHERE articolo_id = ?', [$cop9y]) && !$b9y('SELECT id FROM blog_revisioni WHERE articolo_id = ?', [$cop9y])
+      && (bool) $b9y('SELECT id FROM blog_media WHERE id = ?', [$foto9y]));
+$admin->get('/admin/blog/foto');
+$admin->post('/admin/blog/foto/' . $foto9y . '/elimina', []);
+prova('9Y · 12 · una foto usata da un articolo non si elimina', (bool) $b9y('SELECT id FROM blog_media WHERE id = ?', [$foto9y]));
+
+// 13 · Blog spento: il sito non lo mostra (l'amministratore sì).
+$admin->get('/admin/blog/impostazioni');
+$admin->post('/admin/blog/impostazioni', ['attivo' => '0', 'titolo' => 'Blog', 'titolo_en' => 'Blog', 'intro' => 'x', 'intro_en' => 'y', 'autore' => 'Redazione Welcome MyHouse', 'per_pagina' => '9', 'giorno' => '2', 'ora' => '09:00', 'cta' => '1', 'indexnow' => '1']);
+$off9y = $ospite->get('/blog/accogliere-ospiti-stranieri');
+prova('9Y · 13 · blog spento: 404 per i visitatori, niente link nel menu né nella sitemap; l\'amministratore lo vede ancora', $off9y['code'] === 404
+      && !preg_match('#<a href="[^"]*/blog">Blog</a>#', $ospite->get('/')['body']) && !str_contains($ospite->get('/sitemap.xml')['body'], '/blog')
+      && $admin->get('/blog/accogliere-ospiti-stranieri')['code'] === 200);
+$admin->get('/admin/blog/impostazioni');
+$admin->post('/admin/blog/impostazioni', ['attivo' => '1', 'titolo' => 'Blog', 'titolo_en' => 'Blog', 'intro' => 'Idee per chi ospita.', 'intro_en' => 'Ideas for hosts.', 'autore' => '', 'per_pagina' => '9', 'giorno' => '2', 'ora' => '25:00']);
+prova('…le impostazioni rifiutano autore vuoto e ora sbagliata (e non salvano niente)', $imp9y('attivo') === '0');
+$admin->post('/admin/blog/impostazioni', ['attivo' => '1', 'titolo' => 'Blog', 'titolo_en' => 'Blog', 'intro' => 'Idee per chi ospita.', 'intro_en' => 'Ideas for hosts.', 'autore' => 'Redazione Welcome MyHouse', 'per_pagina' => '9', 'giorno' => '2', 'ora' => '09:00', 'cta' => '1', 'indexnow' => '1']);
+prova('…riacceso, il blog torna', $imp9y('attivo') === '1' && $ospite->get('/blog/accogliere-ospiti-stranieri')['code'] === 200);
+
 // ================================================================= RIEPILOGO
 $finito = true; echo implode("\n", $esiti), "\n\n";
 $tot = count(array_filter($esiti, fn($e) => !str_starts_with($e, "\n")));

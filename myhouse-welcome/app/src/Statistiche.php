@@ -13,7 +13,7 @@ namespace MHW;
 final class Statistiche
 {
     /** Le viste del sito pubblico che contano: home e /en, domande, tipologie, prezzi, pagamento, legali, registrazione e accesso. */
-    public const PAGINE = ['pub/home', 'pub/domande', 'pub/tipologia', 'pub/plan', 'pub/paid', 'pub/legal',
+    public const PAGINE = ['pub/home', 'pub/domande', 'pub/blog', 'pub/blog_articolo', 'pub/tipologia', 'pub/plan', 'pub/paid', 'pub/legal',
                            'auth/register', 'auth/login', 'auth/check_email', 'auth/forgot'];
 
     /** I nomi degli obiettivi (evento: categoria «obiettivo», azione = nome). */

@@ -56,15 +56,16 @@ $v = fn(string $k) => Support::e(Seo::get($k)); ?>
         <div class="spread spread--mid">
           <h2 id="<?= $id ?>-titolo" style="font-size:22px"><?= Support::e($nome) ?> <span class="small muted"><?= Support::e($percorso) ?></span></h2>
           <input type="hidden" name="p_<?= $k ?>_indicizza" value="0">
-          <label class="interruttore-check"><input type="checkbox" role="switch" name="p_<?= $k ?>_indicizza" value="1" <?= Seo::indicizza($k) ? 'checked' : '' ?>>
+          <label class="interruttore-check"><input type="checkbox" role="switch" name="p_<?= $k ?>_indicizza" value="1" <?= Seo::get("p.$k.indicizza", '1') === '1' ? 'checked' : '' ?>>
             <span class="interruttore-check__testo">Nei motori di ricerca</span></label>
+          <?php /* 9Y · l'interruttore mostra la scelta salvata: il Blog e «Tutte le guide» entrano nei motori solo quando hanno qualcosa da mostrare. */ ?>
         </div>
         <div class="seo-pagina">
           <div class="stack">
             <div class="field" style="margin:0">
               <div class="spread"><label for="<?= $id ?>-t">Titolo</label><span class="contatore" data-contatore="<?= $id ?>-t" data-max="<?= Seo::TITOLO_MAX ?>" aria-live="polite"></span></div>
               <input id="<?= $id ?>-t" name="p_<?= $k ?>_titolo" type="text" maxlength="200" value="<?= $v("p.$k.titolo") ?>" data-serp="titolo" aria-describedby="<?= $id ?>-t-aiuto">
-              <p class="help" id="<?= $id ?>-t-aiuto">Tra <?= Seo::TITOLO_MIN ?> e <?= Seo::TITOLO_MAX ?> caratteri. Vuoto: il titolo di serie della pagina.</p>
+              <p class="help" id="<?= $id ?>-t-aiuto">Tra <?= Seo::TITOLO_MIN ?> e <?= Seo::TITOLO_MAX ?> caratteri. Vuoto: il titolo di serie della pagina.<?= in_array($k, ['blog', 'en-blog', 'guide-host'], true) && !Seo::indicizza($k) && Seo::get("p.$k.indicizza", '1') === '1' ? ' Per ora non va nei motori: ' . ($k === 'guide-host' ? 'non ci sono schede approvate (o la sezione è spenta).' : 'non c\'è ancora un articolo pubblicato in questa lingua (o il blog è spento).') : '' ?></p>
             </div>
             <div class="field" style="margin:0">
               <div class="spread"><label for="<?= $id ?>-d">Descrizione</label><span class="contatore" data-contatore="<?= $id ?>-d" data-max="<?= Seo::DESCR_MAX ?>" aria-live="polite"></span></div>

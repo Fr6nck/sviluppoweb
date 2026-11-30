@@ -92,6 +92,37 @@ final class Media
         return [$store->name(), $key];
     }
 
+    /**
+     * 9Y · Una foto del Blog: come storeFreeImage (stessi controlli, lato lungo entro max_image_edge), più una copia
+     * ridotta (lato lungo $lato px) per le schede e per i telefoni, se la foto è più grande.
+     * @return array{0:string,1:string,2:string,3:int,4:int,5:int} [driver, chiave, chiave della ridotta ('' = nessuna), larghezza, altezza, byte]
+     */
+    public static function storeFreeImageConRidotta(array $file, string $cartella, int $lato = 800): array
+    {
+        [$bytes, $mime, $ext, $w, $h] = self::prepareImage($file, 'section');
+        $store = Storages::current();
+        $dir = preg_replace('/[^a-z0-9-]/', '', $cartella) . '/' . gmdate('Y') . '/';
+        $key = $dir . bin2hex(random_bytes(16)) . '.' . $ext;
+        $store->put($key, $bytes, $mime);
+        $ridotta = '';
+        if (max($w, $h) > $lato && function_exists('imagecreatefromstring') && ($src = @imagecreatefromstring($bytes))) {
+            $k = $lato / max($w, $h);
+            $nw = max(1, (int) round($w * $k)); $nh = max(1, (int) round($h * $k));
+            $dst = imagecreatetruecolor($nw, $nh);
+            $png = $mime === 'image/png';
+            if ($png) { imagealphablending($dst, false); imagesavealpha($dst, true); imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127)); }
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            ob_start();
+            if ($png) imagepng($dst, null, 7); else imagejpeg($dst, null, 82);
+            $out = (string) ob_get_clean();
+            imagedestroy($src); imagedestroy($dst);
+            $ridotta = $dir . bin2hex(random_bytes(16)) . ($png ? '.png' : '.jpg');
+            try { $store->put($ridotta, $out, $png ? 'image/png' : 'image/jpeg'); }
+            catch (\Throwable $e) { Log::exception($e, 'Media::storeFreeImageConRidotta'); $ridotta = ''; }
+        }
+        return [$store->name(), $key, $ridotta, $w, $h, strlen($bytes)];
+    }
+
     /** Controlla e ridisegna un'immagine caricata. @return array{0:string,1:string,2:string,3:int,4:int} */
     private static function prepareImage(array $file, string $purpose): array
     {

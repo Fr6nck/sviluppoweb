@@ -64,7 +64,7 @@ define('MHW_APP', $APP);
 define('MHW_PUBLIC', __DIR__);
 
 foreach (['config.php', 'src/Config.php', 'src/Support.php', 'src/Router.php', 'src/routes_public.php',
-          'src/routes_host.php', 'src/routes_admin.php', 'views/layout/app.php'] as $necessario) {
+          'src/routes_host.php', 'src/routes_admin.php', 'src/routes_blog.php', 'views/layout/app.php'] as $necessario) {
     if (!is_file($APP . '/' . $necessario)) {
         mhw_fatale('Manca un file dell\'applicazione: ' . $necessario,
                    'Ricarica la cartella app/ per intero: il trasferimento FTP non è arrivato in fondo.');
@@ -131,4 +131,5 @@ $r = new Router();
 require MHW_APP . '/src/routes_public.php';
 require MHW_APP . '/src/routes_host.php';
 require MHW_APP . '/src/routes_admin.php';
+require MHW_APP . '/src/routes_blog.php';   // 9Y · il Blog (amministrazione e pagine pubbliche)
 $r->dispatch($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/');
