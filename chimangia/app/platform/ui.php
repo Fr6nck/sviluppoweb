@@ -102,6 +102,7 @@ function ui_head(string $title, string $bodyClass, array $o = []): void
         . (!empty($o['manifest']) ? '<link rel="manifest" href="' . e((string) $o['manifest']) . '">' : '')
         . '<link rel="preload" href="' . $p . 'assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="' . $p . 'assets/css/app.css?v=' . $v . '">'
+        . '<script src="' . $p . 'assets/js/vt.js?v=' . $v . '"></script>'
         . (!empty($o['css']) ? '<link rel="stylesheet" href="' . e((string) $o['css']) . '?v=' . $v . '">' : '')
         . '<script src="' . $p . 'assets/js/app.js?v=' . $v . '" defer></script>'
         . (!empty($o['js']) ? '<script src="' . e((string) $o['js']) . '?v=' . $v . '" defer></script>' : '')
