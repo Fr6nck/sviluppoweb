@@ -8,29 +8,130 @@
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || d).querySelectorAll(sel)); };
   d.documentElement.classList.add('js');
 
-  /* ---------- Menu laterale su schermi piccoli ---------- */
-  var side = $('#side');
-  var toggle = $('.nav-toggle');
-  if (side && toggle) {
-    var setOpen = function (open) {
-      side.classList.toggle('open', open);
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
-    toggle.addEventListener('click', function () { setOpen(!side.classList.contains('open')); });
-    side.addEventListener('click', function (e) { if (e.target === side) { setOpen(false); } });
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.classList.contains('open')) { setOpen(false); toggle.focus(); } });
+  var root = d.documentElement;
+
+  /* ---------- Barra in alto: il titolo compatto compare quando quello grande esce dallo schermo ---------- */
+  var big = $('[data-title]');
+  if (big && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      root.classList.toggle('scrolled', !entries[0].isIntersecting);
+    }, { rootMargin: '-64px 0px 0px 0px' }).observe(big);
   }
 
-  /* ---------- Conferma prima delle azioni delicate ---------- */
+  /* ---------- Foglio dal basso («Altro»): senza script si apre con l'ancora #altro ---------- */
+  var lastOpener = null;
+  var openSheet = function (sheet, opener) {
+    lastOpener = opener || null;
+    sheet.classList.remove('closing');
+    sheet.classList.add('open');
+    root.classList.add('sheet-open');
+    var close = $('.bsheet-close', sheet);
+    if (close) { close.focus(); }
+  };
+  var closeSheet = function (sheet) {
+    if (!sheet.classList.contains('open')) { return; }
+    sheet.classList.add('closing');
+    setTimeout(function () { sheet.classList.remove('open', 'closing'); root.classList.remove('sheet-open'); }, 210);
+    if (lastOpener) { lastOpener.focus(); }
+  };
+  $$('[data-sheet]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var sheet = d.getElementById(a.getAttribute('data-sheet'));
+      if (!sheet) { return; }
+      e.preventDefault();
+      openSheet(sheet, a);
+    });
+  });
+  $$('.bsheet').forEach(function (sheet) {
+    $$('.bsheet-backdrop, .bsheet-close', sheet).forEach(function (x) {
+      x.addEventListener('click', function (e) { e.preventDefault(); closeSheet(sheet); });
+    });
+    if (location.hash === '#' + sheet.id) {
+      history.replaceState(null, '', location.pathname + location.search);
+      openSheet(sheet, null);
+    }
+  });
+  d.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { $$('.bsheet.open').forEach(closeSheet); }
+  });
+
+  /* ---------- Avvisi a comparsa: quelli brevi spariscono da soli ---------- */
+  var dismiss = function (t) {
+    t.classList.add('out');
+    setTimeout(function () { t.hidden = true; }, 260);
+  };
+  $$('.toast').forEach(function (t, i) {
+    var x = $('.toast-x', t);
+    if (x) { x.hidden = false; x.addEventListener('click', function () { dismiss(t); }); }
+    if (!t.hasAttribute('data-keep')) {
+      var timer = setTimeout(function () { dismiss(t); }, 4500 + i * 900);
+      t.addEventListener('mouseenter', function () { clearTimeout(timer); });
+      t.addEventListener('focusin', function () { clearTimeout(timer); });
+    }
+  });
+
+  /* ---------- Conferma prima delle azioni delicate, in una finestra dell'app ---------- */
+  var dlg = null;
+  var askConfirm = function (text, okLabel, danger, onOk) {
+    if (!window.HTMLDialogElement) { if (window.confirm(text)) { onOk(); } return; }
+    if (!dlg) {
+      dlg = d.createElement('dialog');
+      dlg.className = 'confirm';
+      dlg.setAttribute('aria-labelledby', 'confirm-t');
+      var title = d.createElement('p'); title.className = 'confirm-title'; title.id = 'confirm-t'; title.textContent = 'Sei sicuro?';
+      var body = d.createElement('p'); body.className = 'confirm-text';
+      var actions = d.createElement('div'); actions.className = 'confirm-actions';
+      var no = d.createElement('button'); no.type = 'button'; no.className = 'btn btn-line'; no.setAttribute('data-no', ''); no.textContent = 'Annulla';
+      var yes = d.createElement('button'); yes.type = 'button'; yes.setAttribute('data-yes', '');
+      actions.appendChild(no); actions.appendChild(yes);
+      dlg.appendChild(title); dlg.appendChild(body); dlg.appendChild(actions);
+      d.body.appendChild(dlg);
+      no.addEventListener('click', function () { dlg.close(); });
+      yes.addEventListener('click', function () { dlg.close(); if (dlg.onOk) { var fn = dlg.onOk; dlg.onOk = null; fn(); } });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) { dlg.close(); } });
+    }
+    $('.confirm-text', dlg).textContent = text;
+    var yesBtn = $('[data-yes]', dlg);
+    yesBtn.textContent = okLabel || 'Conferma';
+    yesBtn.className = 'btn ' + (danger ? 'btn-danger-solid' : 'btn-dark');
+    dlg.onOk = onOk;
+    dlg.showModal();
+    $('[data-no]', dlg).focus();
+  };
+
   d.addEventListener('submit', function (e) {
     var form = e.target;
+    var sub = e.submitter || null;
     var msg = form.getAttribute && form.getAttribute('data-confirm');
-    if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
+    if (msg && form.getAttribute('data-confirmed') !== '1') {
+      e.preventDefault();
+      var label = sub ? sub.textContent.replace(/\s+/g, ' ').trim() : '';
+      askConfirm(msg, label, !!(sub && /btn-danger/.test(sub.className)), function () {
+        form.setAttribute('data-confirmed', '1');
+        if (form.requestSubmit) { form.requestSubmit(sub || undefined); } else { form.submit(); }
+      });
+      return;
+    }
+    form.removeAttribute('data-confirmed');
     // Evita il doppio invio.
     if (form.hasAttribute && form.hasAttribute('data-once')) {
       if (form.getAttribute('data-sent') === '1') { e.preventDefault(); return; }
       form.setAttribute('data-sent', '1');
     }
+    // Il pulsante mostra che sta lavorando (dopo l'invio, così il suo valore resta nel modulo).
+    if (sub && sub.classList.contains('btn')) {
+      setTimeout(function () {
+        if (e.defaultPrevented) { return; }
+        sub.classList.add('is-busy');
+        sub.setAttribute('aria-busy', 'true');
+        setTimeout(function () { sub.classList.remove('is-busy'); sub.removeAttribute('aria-busy'); }, 6000);
+      }, 0);
+    }
+  });
+  // Tornando indietro con il browser, i pulsanti non restano «in attesa».
+  window.addEventListener('pageshow', function () {
+    $$('.is-busy').forEach(function (b) { b.classList.remove('is-busy'); b.removeAttribute('aria-busy'); });
+    $$('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
 
   /* ---------- Invio automatico al cambio (filtri, selettori) ---------- */

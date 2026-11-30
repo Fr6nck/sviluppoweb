@@ -92,7 +92,9 @@ function ui_head(string $title, string $bodyClass, array $o = []): void
     $v = CM_VERSION;
     echo '<!doctype html><html lang="it"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-        . '<meta name="theme-color" content="#13294B">'
+        . '<meta name="theme-color" content="#FFFFFF">'
+        . '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
+        . '<meta name="apple-mobile-web-app-title" content="' . e((string) ($o['app_title'] ?? 'ChiMangia')) . '">'
         . (empty($o['indexable']) ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="description" content="' . e((string) ($o['description'] ?? '')) . '">')
         . '<title>' . e($title) . ' · ' . e((string) ($o['site'] ?? 'ChiMangia')) . '</title>'
         . '<link rel="icon" href="' . $p . 'assets/img/favicon.svg" type="image/svg+xml">'
@@ -100,13 +102,23 @@ function ui_head(string $title, string $bodyClass, array $o = []): void
         . (!empty($o['manifest']) ? '<link rel="manifest" href="' . e((string) $o['manifest']) . '">' : '')
         . '<link rel="preload" href="' . $p . 'assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="' . $p . 'assets/css/app.css?v=' . $v . '">'
+        . (!empty($o['css']) ? '<link rel="stylesheet" href="' . e((string) $o['css']) . '?v=' . $v . '">' : '')
         . '<script src="' . $p . 'assets/js/app.js?v=' . $v . '" defer></script>'
+        . (!empty($o['js']) ? '<script src="' . e((string) $o['js']) . '?v=' . $v . '" defer></script>' : '')
         . '</head><body class="pf ' . e($bodyClass) . '">'
         . '<a class="skip" href="#contenuto">Vai al contenuto</a>';
 }
 
+/** Iniziali in un cerchio colorato: il colore dipende dal nome, sempre lo stesso per la stessa persona. */
+function ui_avatar(string $name, string $class = ''): string
+{
+    $parts = preg_split('/\s+/u', trim($name)) ?: [];
+    $ini = mb_strtoupper(mb_substr((string) ($parts[0] ?? ''), 0, 1) . (count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : ''));
+    return '<span class="avatar avatar-' . (crc32(mb_strtolower(trim($name))) % 4) . ($class !== '' ? ' ' . e($class) : '') . '" aria-hidden="true">' . e($ini !== '' ? $ini : '?') . '</span>';
+}
+
 /* =====================================================================
- * Pannello con menu laterale (gestione del locale e super admin)
+ * Pannelli: menu laterale su computer; barra in basso e foglio «Altro» su telefono
  * ===================================================================== */
 
 /**
@@ -150,6 +162,31 @@ function super_nav(): array
     ];
 }
 
+/** Nome corto per la barra in basso. */
+function ui_tab_label(string $label): string
+{
+    return [
+        'Menù e pasti' => 'Menù', 'Prospetti e stampe' => 'Stampe', 'Il mio profilo' => 'Profilo', 'Riepilogo mensile' => 'Riepilogo',
+        'Funzioni e permessi' => 'Funzioni', 'Registrazioni' => 'Nuovi',
+    ][$label] ?? $label;
+}
+
+/** Le voci della barra in basso: le prime quattro disponibili, nell'ordine di uso quotidiano. */
+function ui_tabs_pick(array $nav, array $priority): array
+{
+    $byHref = [];
+    foreach ($nav as $it) {
+        $byHref[$it[0]] = $it;
+    }
+    $tabs = [];
+    foreach ($priority as $href) {
+        if (isset($byHref[$href]) && count($tabs) < 4) {
+            $tabs[] = $byHref[$href];
+        }
+    }
+    return $tabs;
+}
+
 function ui_nav_html(array $items, string $active): string
 {
     $html = '';
@@ -165,8 +202,24 @@ function ui_nav_html(array $items, string $active): string
     return $html . ($group !== null ? '</ul>' : '');
 }
 
+/** Elenco a righe (foglio «Altro»): icona, nome, contatore, freccia. */
+function ui_rows_nav_html(array $items, string $active): string
+{
+    $html = '';
+    $group = null;
+    foreach ($items as [$href, $label, $ic, $count, $g]) {
+        if ($g !== $group) {
+            $html .= ($group !== null ? '</ul>' : '') . ($g !== '' ? '<p class="rows-group">' . e($g) . '</p>' : '') . '<ul class="rows">';
+            $group = $g;
+        }
+        $html .= '<li><a class="row-link" href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '><span class="row-ico">' . icon($ic) . '</span>'
+            . '<span class="row-text">' . e($label) . '</span>' . ($count > 0 ? '<span class="count">' . $count . '</span>' : '') . icon('chev-right', 18) . '</a></li>';
+    }
+    return $html . ($group !== null ? '</ul>' : '');
+}
+
 /**
- * Apre una pagina del pannello. $o: eyebrow, actions (HTML), wide (bool).
+ * Apre una pagina del pannello del locale. $o: eyebrow, lead, actions (HTML), back (href), back_label, narrow (bool).
  * Il titolo accetta il corsivo tra *asterischi*.
  */
 function ui_staff_start(string $title, string $active = '', array $o = []): void
@@ -192,11 +245,22 @@ function ui_staff_start(string $title, string $active = '', array $o = []): void
     if (!empty($notice['text']) && (empty($notice['until']) || $notice['until'] >= today())) {
         $banners .= '<div class="banner">' . icon('bell') . '<span>' . e((string) $notice['text']) . '</span></div>';
     }
+    $nav = staff_nav($me);
+    // Campanella: quello che aspetta lo staff (prima le richieste, poi le registrazioni).
+    $waiting = 0;
+    $bellHref = '';
+    foreach ($nav as [$href, , , $count]) {
+        if (in_array($href, ['richieste.php', 'registrazioni.php'], true) && $count > 0) {
+            $waiting += $count;
+            $bellHref = $bellHref !== '' ? $bellHref : $href;
+        }
+    }
     ui_shell([
-        'class' => 'pf-staff', 'title' => $title, 'site' => $v['name'], 'active' => $active, 'nav' => staff_nav($me),
+        'class' => 'pf-staff', 'title' => $title, 'site' => $v['name'], 'active' => $active, 'nav' => $nav,
+        'tabs' => ui_tabs_pick($nav, ['index.php', 'cucina.php', 'menu.php', 'ospiti.php', 'richieste.php', 'registrazioni.php', 'stampe.php', 'profilo.php']),
         'brand_sub' => $v['name'], 'brand_note' => feature('hotel', $v) ? 'Ospiti, camere e pasti' : 'Ospiti e pasti',
         'who' => $me['name'], 'role' => (int) $me['is_owner'] === 1 ? 'Titolare' : (pf_roles()[$me['role']] ?? ''),
-        'banners' => $banners,
+        'banners' => $banners, 'bell' => $waiting > 0 ? [$bellHref, $waiting] : null, 'manifest' => 'manifest.php', 'app_title' => (string) $v['name'],
     ] + $o);
 }
 
@@ -204,57 +268,108 @@ function ui_super_start(string $title, string $active = '', array $o = []): void
 {
     $u = current_user();
     $m = pf_maintenance();
+    $nav = super_nav();
     ui_shell([
-        'class' => 'pf-staff pf-super', 'title' => $title, 'site' => 'Super admin', 'active' => $active, 'nav' => super_nav(),
+        'class' => 'pf-staff pf-super', 'title' => $title, 'site' => 'Super admin', 'active' => $active, 'nav' => $nav,
+        'tabs' => ui_tabs_pick($nav, ['index.php', 'funzioni.php', 'sistema.php', 'backup.php']),
         'brand_sub' => 'Super admin', 'brand_note' => 'Accesso riservato al fornitore',
         'who' => $u['name'] ?? '', 'role' => 'Fornitore',
         'banners' => $m['on'] ? '<div class="banner banner-zaff">' . icon('wrench') . '<span>La piattaforma è in manutenzione: locali e ospiti vedono un avviso.</span><a class="btn btn-small btn-dark" href="sistema.php">Gestisci</a></div>' : '',
     ] + $o);
 }
 
+/**
+ * Struttura comune dei pannelli.
+ * $o: class, title, site, active, nav, tabs, brand_sub, brand_note, who, role, banners, bell ([href, numero] o null),
+ * back, back_label, home, eyebrow, lead, actions, narrow, logout (azione del modulo di uscita), css, js, manifest, app_title.
+ */
 function ui_shell(array $o): void
 {
-    ui_head((string) $o['title'] === '' ? 'Pannello' : strip_tags(str_replace('*', '', (string) $o['title'])), (string) $o['class'], ['site' => $o['site'] ?? 'ChiMangia']);
-    echo '<div class="shell"><aside class="side" id="side"><div class="side-panel">'
-        . '<a class="side-brand" href="index.php">' . pf_logo(28, true) . '<span>ChiMangia</span></a>'
+    $plain = strip_tags(str_replace('*', '', (string) $o['title']));
+    $logout = (string) ($o['logout'] ?? 'logout.php');
+    $home = (string) ($o['home'] ?? 'index.php');
+    ui_head($plain === '' ? 'Pannello' : $plain, (string) $o['class'], ['site' => $o['site'] ?? 'ChiMangia', 'css' => $o['css'] ?? '', 'js' => $o['js'] ?? '', 'manifest' => $o['manifest'] ?? '', 'app_title' => $o['app_title'] ?? 'ChiMangia']);
+    $who = (string) $o['who'];
+    $start = !empty($o['back'])
+        ? '<a class="appbar-back" href="' . e((string) $o['back']) . '">' . icon('chev-left', 22) . '<span>' . e((string) ($o['back_label'] ?? 'Indietro')) . '</span></a>'
+        : '<a class="appbar-brand" href="' . e($home) . '" aria-label="ChiMangia, pagina iniziale">' . pf_logo(22) . '<span>ChiMangia</span></a>';
+    $bell = !empty($o['bell'])
+        ? '<a class="icon-btn" href="' . e((string) $o['bell'][0]) . '" aria-label="Da gestire: ' . (int) $o['bell'][1] . '">' . icon('bell', 22) . '<span class="dot">' . (int) $o['bell'][1] . '</span></a>' : '';
+    $GLOBALS['pf_shell'] = $o;
+    echo '<div class="shell"><aside class="side" aria-label="Menu del pannello"><div class="side-panel">'
+        . '<a class="side-brand" href="' . e($home) . '">' . pf_logo(28, true) . '<span>ChiMangia</span></a>'
         . '<p class="side-venue"><em>' . e((string) $o['brand_sub']) . '</em><small>' . e((string) $o['brand_note']) . '</small></p>'
-        . '<nav class="side-nav" aria-label="Sezioni">' . ui_nav_html($o['nav'], (string) $o['active']) . '</nav>'
-        . '<div class="side-foot"><p class="who">' . e((string) $o['who']) . '<small>' . e((string) $o['role']) . '</small></p>'
-        . '<form method="post" action="logout.php">' . csrf_field() . '<button type="submit" class="btn btn-small btn-ghost">' . icon('logout', 16) . 'Esci</button></form></div>'
+        . '<nav class="side-nav" aria-label="Sezioni">' . ui_nav_html((array) $o['nav'], (string) $o['active']) . '</nav>'
+        . '<div class="side-foot">' . ui_avatar($who) . '<p class="who">' . e($who) . '<small>' . e((string) $o['role']) . '</small></p>'
+        . '<form method="post" action="' . e($logout) . '">' . csrf_field() . '<button type="submit" class="icon-btn icon-btn-light" aria-label="Esci" title="Esci">' . icon('logout', 20) . '</button></form></div>'
         . '</div></aside>'
-        . '<div class="main-col"><header class="topbar"><a class="side-brand" href="index.php">' . pf_logo(26) . '<span>ChiMangia</span></a>'
-        . '<button type="button" class="nav-toggle" aria-expanded="false" aria-controls="side">' . icon('menu') . '<span>Menu</span></button></header>'
+        . '<div class="main-col"><header class="appbar"><div class="appbar-start">' . $start . '</div>'
+        . '<p class="appbar-title" aria-hidden="true">' . e($plain) . '</p>'
+        . '<div class="appbar-end">' . $bell . '<a class="avatar-btn" href="#altro" data-sheet="altro" aria-label="Menu e account">' . ui_avatar($who) . '</a></div></header>'
         . (string) ($o['banners'] ?? '')
         . '<main id="contenuto" class="main' . (!empty($o['narrow']) ? ' main-narrow' : '') . '" tabindex="-1">'
         . '<div class="page-head"><div>' . (!empty($o['eyebrow']) ? '<p class="eyebrow">' . e((string) $o['eyebrow']) . '</p>' : '')
-        . '<h1>' . ui_title((string) $o['title']) . '</h1>' . (!empty($o['lead']) ? '<p class="lead">' . e((string) $o['lead']) . '</p>' : '') . '</div>'
+        . '<h1 data-title>' . ui_title((string) $o['title']) . '</h1>' . (!empty($o['lead']) ? '<p class="lead">' . e((string) $o['lead']) . '</p>' : '') . '</div>'
         . (!empty($o['actions']) ? '<div class="page-actions">' . $o['actions'] . '</div>' : '') . '</div>'
         . pf_flash_html();
 }
 
 function ui_shell_end(): void
 {
-    echo '</main></div></div></body></html>';
+    $o = $GLOBALS['pf_shell'] ?? [];
+    echo '</main></div></div>';
+    if ($o) {
+        $active = (string) $o['active'];
+        $tabs = (array) ($o['tabs'] ?? []);
+        $tabHrefs = array_column($tabs, 0);
+        $elsewhere = 0;
+        foreach ((array) $o['nav'] as $it) {
+            if (!in_array($it[0], $tabHrefs, true)) {
+                $elsewhere += (int) $it[3];
+            }
+        }
+        echo '<nav class="tabbar" aria-label="Sezioni principali">';
+        foreach ($tabs as [$href, $label, $ic, $count]) {
+            echo '<a href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '><span class="tab-ico">' . icon($ic, 22)
+                . ($count > 0 ? '<span class="dot">' . (int) $count . '</span>' : '') . '</span><span>' . e(ui_tab_label($label)) . '</span></a>';
+        }
+        echo '<a href="#altro" data-sheet="altro"' . (!in_array($active, $tabHrefs, true) ? ' aria-current="page"' : '') . '><span class="tab-ico">' . icon('menu', 22)
+            . ($elsewhere > 0 ? '<span class="dot">' . $elsewhere . '</span>' : '') . '</span><span>Altro</span></a></nav>';
+        $who = (string) $o['who'];
+        echo '<div class="bsheet" id="altro" role="dialog" aria-modal="true" aria-labelledby="altro-t"><a class="bsheet-backdrop" href="#" tabindex="-1" aria-hidden="true"></a>'
+            . '<div class="bsheet-panel"><span class="bsheet-handle" aria-hidden="true"></span>'
+            . '<div class="bsheet-head">' . ui_avatar($who, 'avatar-lg') . '<div class="grow"><p class="bsheet-title" id="altro-t">' . e($who) . '</p><p class="small muted">' . e((string) $o['role'] . ' · ' . $o['brand_sub']) . '</p></div>'
+            . '<a class="icon-btn bsheet-close" href="#" aria-label="Chiudi">' . icon('x', 22) . '</a></div>'
+            . '<nav aria-label="Tutte le sezioni">' . ui_rows_nav_html((array) $o['nav'], $active) . '</nav>'
+            . '<form method="post" action="' . e((string) ($o['logout'] ?? 'logout.php')) . '" class="bsheet-logout">' . csrf_field()
+            . '<button type="submit" class="btn btn-line btn-block">' . icon('logout', 18) . 'Esci</button></form></div></div>';
+    }
+    echo '</body></html>';
 }
 
 /* =====================================================================
  * Area ospiti (pensata per il telefono)
  * ===================================================================== */
 
-/** $o: eyebrow, back (href), nav (bool, default true). $venue serve quando l'ospite non è ancora entrato. */
+/** $o: eyebrow, lead (HTML), back (href), back_label, nav (bool, default true). $venue serve quando l'ospite non è ancora entrato. */
 function ui_guest_start(string $title, string $active = '', array $o = [], ?array $venue = null): void
 {
     $me = guest_current();
     $venue ??= $me['venue'] ?? null;
     $name = (string) ($venue['name'] ?? 'ChiMangia');
-    ui_head(strip_tags(str_replace('*', '', $title)), 'pf-guest', ['site' => $name, 'manifest' => $venue ? 'manifest.php?l=' . rawurlencode((string) $venue['slug']) : '']);
+    $plain = strip_tags(str_replace('*', '', $title));
+    ui_head($plain, 'pf-guest', ['site' => $name, 'app_title' => $name, 'manifest' => $venue ? 'manifest.php?l=' . rawurlencode((string) $venue['slug']) : '']);
     $bell = '';
     if ($me && feature('notifiche', $venue)) {
         $n = notices_unread((int) $me['id']);
         $bell = '<a class="g-bell" href="notifiche.php" aria-label="Avvisi' . ($n > 0 ? ' (' . $n . ' nuovi)' : '') . '">' . icon('bell', 22) . ($n > 0 ? '<span class="dot">' . $n . '</span>' : '') . '</a>';
     }
-    echo '<div class="g-shell"><header class="g-head">'
-        . '<div class="g-top">' . (!empty($o['back']) ? '<a class="g-back" href="' . e((string) $o['back']) . '">' . icon('back', 18) . e((string) ($o['back_label'] ?? 'Indietro')) . '</a>' : '<span class="g-venue">' . e($name) . '</span>') . $bell . '</div>'
+    $back = !empty($o['back']) ? '<a class="g-back" href="' . e((string) $o['back']) . '">' . icon('chev-left', 22) . '<span>' . e((string) ($o['back_label'] ?? 'Indietro')) . '</span></a>' : '';
+    // Barra compatta in alto: compare quando l'intestazione grande esce dallo schermo.
+    echo '<header class="appbar g-appbar" aria-hidden="true"><div class="appbar-start">' . ($back !== '' ? str_replace('class="g-back"', 'class="g-back" tabindex="-1"', $back) : '<span class="g-appbar-venue">' . e($name) . '</span>') . '</div>'
+        . '<p class="appbar-title">' . e($plain) . '</p><div class="appbar-end">' . str_replace('class="g-bell"', 'class="g-bell" tabindex="-1"', $bell) . '</div></header>';
+    echo '<div class="g-shell"><header class="g-head" data-title>'
+        . '<div class="g-top">' . ($back !== '' ? $back : '<span class="g-venue">' . e($name) . '</span>') . $bell . '</div>'
         . (!empty($o['eyebrow']) ? '<p class="g-hello">' . e((string) $o['eyebrow']) . '</p>' : '')
         . '<h1>' . ui_title($title) . '</h1>'
         . (!empty($o['lead']) ? '<p class="g-lead">' . $o['lead'] . '</p>' : '')
@@ -264,18 +379,18 @@ function ui_guest_start(string $title, string $active = '', array $o = [], ?arra
 
 function ui_guest_end(): void
 {
-    echo '</main>';
+    echo '</main><p class="g-foot">Prenotazioni con <a href="' . e(pf_prefix()) . '">ChiMangia</a></p></div>';
     $active = $GLOBALS['pf_guest_nav'] ?? null;
     if ($active !== null) {
         $me = guest_current();
         $items = [['index.php', 'Home', 'home'], ['pasti.php', feature('hotel', $me['venue']) ? 'Notti e pasti' : 'I miei pasti', 'calendar'], ['menu.php', 'Menù', 'utensils'], ['profilo.php', 'Profilo', 'user']];
-        echo '<nav class="g-nav" aria-label="Menu principale">';
+        echo '<nav class="tabbar g-nav" aria-label="Menu principale">';
         foreach ($items as [$href, $label, $ic]) {
-            echo '<a href="' . $href . '"' . ($href === $active ? ' aria-current="page"' : '') . '>' . icon($ic, 22) . '<span>' . e($label) . '</span></a>';
+            echo '<a href="' . $href . '"' . ($href === $active ? ' aria-current="page"' : '') . '><span class="tab-ico">' . icon($ic, 22) . '</span><span>' . e($label) . '</span></a>';
         }
         echo '</nav>';
     }
-    echo '<p class="g-foot">Prenotazioni con <a href="' . e(pf_prefix()) . '">ChiMangia</a></p></div></body></html>';
+    echo '</body></html>';
 }
 
 /* =====================================================================

@@ -87,20 +87,35 @@ if ($welcome) {
 }
 if ($me['status'] === 'attesa') {
     echo '<div class="info-line">' . icon('clock') . '<span>In attesa di conferma dalla reception: le tue prenotazioni arrivano in cucina dopo la conferma.</span></div>';
-} else {
-    echo '<div class="info-line ok">' . icon('check') . '<span>Registrazione confermata dalla reception</span></div>';
 }
+
+// Striscia dei giorni, come il calendario di un'app: tocca un giorno per andare alla sua riga.
+$label = day_it($from, 'short') . ' – ' . day_it($to, 'short');
+echo '<nav class="g-week" aria-label="Giorni della settimana"><div class="g-week-head">'
+    . ($w > 0 ? '<a class="round" href="pasti.php?w=' . ($w - 1) . '" aria-label="Settimana precedente">' . icon('chev-left', 18) . '</a>' : '<span class="round-gap"></span>')
+    . '<span class="g-week-label">' . e($label) . '</span>'
+    . ($w < $pages - 1 ? '<a class="round" href="pasti.php?w=' . ($w + 1) . '" aria-label="Settimana successiva">' . icon('chev-right', 18) . '</a>' : '<span class="round-gap"></span>')
+    . '</div><div class="g-strip">';
+foreach ($days as $day) {
+    $ts = (int) strtotime($day);
+    $dots = '';
+    $said = [];
+    foreach ($meals as $meal) {
+        $b = $mine[$day . '|' . $meal] ?? null;
+        $on = booking_active($b);
+        $cls = !meal_served($venue, $day, $meal) ? 'off' : ($on ? ($b['status'] === 'confermato' ? 'on ok' : 'on') : '');
+        $dots .= '<i' . ($cls !== '' ? ' class="' . $cls . '"' : '') . '></i>';
+        $said[] = PF_MEALS[$meal] . ' ' . (!meal_served($venue, $day, $meal) ? 'chiuso' : ($on ? 'prenotato' : 'non prenotato'));
+    }
+    $night = $hotel && isset($nights[$day]) && $nights[$day]['status'] !== 'disdetta';
+    echo '<a class="g-daychip' . ($day === today() ? ' is-today' : '') . '" href="#d-' . e($day) . '" aria-label="' . e(day_it($day) . ': ' . implode(', ', $said) . ($night ? ', notte' : '')) . '">'
+        . '<span class="dc-dow">' . e($day === today() ? 'oggi' : PF_DAYS_SHORT[(int) date('N', $ts)]) . '</span>'
+        . '<span class="dc-num">' . (int) date('j', $ts) . '</span><span class="dc-dots" aria-hidden="true">' . $dots . ($night ? '<i class="night"></i>' : '') . '</span></a>';
+}
+echo '</div></nav>';
 if ($cut) {
     echo '<div class="info-line">' . icon('clock') . '<span>Puoi cambiare ' . implode(' e ', $cut) . '. Dopo, la modifica va approvata dalla reception.</span></div>';
 }
-
-// Navigazione tra le settimane.
-$label = day_it($from, 'short') . ' – ' . day_it($to, 'short');
-echo '<div class="row-between g-pager">'
-    . ($w > 0 ? '<a class="round" href="pasti.php?w=' . ($w - 1) . '" aria-label="Settimana precedente">' . icon('chev-left', 18) . '</a>' : '<span class="round-gap"></span>')
-    . '<span class="day-nav-label">' . e($label) . '</span>'
-    . ($w < $pages - 1 ? '<a class="round" href="pasti.php?w=' . ($w + 1) . '" aria-label="Settimana successiva">' . icon('chev-right', 18) . '</a>' : '<span class="round-gap"></span>')
-    . '</div>';
 
 echo '<form method="post" action="pasti.php" class="stack-s" data-meals data-once>' . csrf_field() . '<input type="hidden" name="w" value="' . $w . '">';
 
@@ -143,7 +158,7 @@ echo '<button type="button" class="btn btn-small btn-line" data-check="none">Nes
 foreach ($days as $day) {
     $ts = (int) strtotime($day);
     $head = $day === today() ? 'oggi' : ($day === day_add(today(), 1) ? 'domani' : PF_DAYS[(int) date('N', $ts)]);
-    echo '<div class="meal-day' . (count($meals) === 1 ? ' one' : '') . '"><div class="meal-date"><b>' . e($head) . '</b>' . e(day_it($day, 'short')) . '</div>';
+    echo '<div class="meal-day' . (count($meals) === 1 ? ' one' : '') . ($day === today() ? ' is-today' : '') . '" id="d-' . e($day) . '"><div class="meal-date"><b>' . e($head) . '</b>' . e(day_it($day, 'short')) . '</div>';
     $info = '';
     foreach ($meals as $meal) {
         $name = PF_MEALS[$meal];
@@ -185,5 +200,6 @@ foreach ($days as $day) {
 }
 echo '</div></section>';
 
-echo '<button type="submit" class="btn btn-dark btn-big btn-block"><span>Invia richiesta (<span data-meal-count>' . $checked . '</span>&nbsp;pasti)</span></button></form>';
+// Il pulsante resta in vista mentre si scorrono i giorni.
+echo '<div class="action-bar"><button type="submit" class="btn btn-dark btn-big btn-block"><span>Invia richiesta (<span data-meal-count>' . $checked . '</span>&nbsp;pasti)</span></button></div></form>';
 ui_guest_end();

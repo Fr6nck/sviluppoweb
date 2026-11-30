@@ -251,7 +251,7 @@ if ($canScelta) {
     echo $pick('extras', 'Per finire', 'Voci facoltative per l\'ospite') . $pick('drinks', 'Da bere', 'Una a scelta') . '</div>';
 }
 
-echo '</div><aside class="stack"><section class="card card-cream"><div class="card-head"><h2>Impostazioni di questo pasto</h2></div><div class="form">'
+echo '</div><aside class="stack menu-aside"><section class="card card-cream"><div class="card-head"><h2>Impostazioni di questo pasto</h2></div><div class="form">'
     . ui_field('cutoff', 'Gli ospiti rispondono entro le', $menu && $menu['cutoff'] ? hm((string) $menu['cutoff']) : (string) $s['cutoff_' . $meal], ['type' => 'time', 'required' => true,
         'hint' => !empty($s['auto_cancel']) ? 'Chi non risponde viene disdetto in automatico.' : 'Dopo quest\'ora le modifiche vanno approvate da te.'])
     . ($dishPrices && feature('prezzi', $v) ? ui_switch('show_prices', 'Mostra i prezzi agli ospiti', (bool) ($menu['show_prices'] ?? false)) : '')
@@ -271,5 +271,9 @@ if ($menu && $status !== 'bozza') {
         . '<div class="list-line small"><div class="row-between"><span>Confermati</span><strong>' . $k['confirmed'] . '</strong></div><div class="row-between"><span>Con variante</span><strong>' . $k['variants'] . '</strong></div>'
         . '<div class="row-between"><span>Senza risposta</span><strong>' . $k['waiting'] . '</strong></div></div></div></section>';
 }
-echo '</aside></form>';
+// Su telefono i pulsanti principali restano in vista in fondo allo schermo mentre si scrivono i piatti.
+echo '</aside><div class="action-bar only-phone">'
+    . ($status !== 'pubblicato' ? '<button type="submit" name="azione" value="salva" class="btn btn-line">Bozza</button>' : '')
+    . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark">' . ($status === 'pubblicato' ? 'Salva le modifiche' : 'Pubblica' . ($waiting ? ' e avvisa ' . $waiting : '')) . '</button>'
+    . '</div></form>';
 ui_shell_end();

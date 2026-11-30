@@ -17,6 +17,9 @@ foreach (['sanitize', 'icons', 'media', 'render', 'leads', 'forms', 'editor'] as
     }
 }
 
+// Struttura comune dei pannelli (icone, menu, avvisi a comparsa): si carica senza avviare la piattaforma.
+require_once CM_APP . '/platform/core.php';
+
 require_installed('../');
 
 if ((string) setting('db_version', '') !== CM_VERSION) {
@@ -52,129 +55,123 @@ function flash_html(): string
 
 /* ---------- Menu ---------- */
 
-/** Voci del menu laterale: [file, etichetta, ruolo minimo, gruppo]. */
+/** Voci del menu: [file, etichetta, ruolo minimo, gruppo, icona]. */
 function admin_menu(): array
 {
     return [
-        ['index.php', 'Cruscotto', 'editor', ''],
-        ['piattaforma.php', 'Clienti e piattaforma', 'admin', 'Piattaforma'],
-        ['sezione.php?s=header', 'Intestazione', 'editor', 'Contenuti'],
-        ['sezione.php?s=hero', 'Apertura', 'editor', 'Contenuti'],
-        ['sezione.php?s=problema', 'Il problema', 'editor', 'Contenuti'],
-        ['sezione.php?s=come_funziona', 'Come funziona', 'editor', 'Contenuti'],
-        ['sezione.php?s=giornata', 'Una giornata', 'editor', 'Contenuti'],
-        ['sezione.php?s=funzioni', 'Funzioni', 'editor', 'Contenuti'],
-        ['sezione.php?s=per_chi', 'Per chi è', 'editor', 'Contenuti'],
-        ['prezzi.php', 'Prezzi', 'editor', 'Contenuti'],
-        ['faq.php', 'Domande frequenti', 'editor', 'Contenuti'],
-        ['sezione.php?s=contatti', 'Sezione contatti', 'editor', 'Contenuti'],
-        ['azienda.php', 'Dati aziendali', 'editor', 'Contenuti'],
-        ['seo.php', 'SEO', 'editor', 'Contenuti'],
-        ['legali.php?p=privacy', 'Privacy', 'editor', 'Contenuti'],
-        ['legali.php?p=cookie', 'Cookie', 'editor', 'Contenuti'],
-        ['richieste.php', 'Richieste', 'editor', 'Gestione'],
-        ['media.php', 'Media', 'editor', 'Gestione'],
-        ['storico.php', 'Storico e ripristino', 'editor', 'Gestione'],
-        ['registro.php', 'Registro azioni', 'admin', 'Gestione'],
-        ['utenti.php', 'Utenti', 'admin', 'Impostazioni'],
-        ['impostazioni.php', 'Email e generali', 'admin', 'Impostazioni'],
-        ['backup.php', 'Backup', 'admin', 'Impostazioni'],
-        ['profilo.php', 'Il mio profilo', 'editor', 'Account'],
+        ['index.php', 'Cruscotto', 'editor', '', 'home'],
+        ['piattaforma.php', 'Clienti e piattaforma', 'admin', 'Piattaforma', 'shield'],
+        ['sezione.php?s=header', 'Intestazione', 'editor', 'Contenuti', 'menu'],
+        ['sezione.php?s=hero', 'Apertura', 'editor', 'Contenuti', 'sun'],
+        ['sezione.php?s=problema', 'Il problema', 'editor', 'Contenuti', 'alert'],
+        ['sezione.php?s=come_funziona', 'Come funziona', 'editor', 'Contenuti', 'info'],
+        ['sezione.php?s=giornata', 'Una giornata', 'editor', 'Contenuti', 'clock'],
+        ['sezione.php?s=funzioni', 'Funzioni', 'editor', 'Contenuti', 'toggle'],
+        ['sezione.php?s=per_chi', 'Per chi è', 'editor', 'Contenuti', 'utensils'],
+        ['prezzi.php', 'Prezzi', 'editor', 'Contenuti', 'card'],
+        ['faq.php', 'Domande frequenti', 'editor', 'Contenuti', 'message'],
+        ['sezione.php?s=contatti', 'Sezione contatti', 'editor', 'Contenuti', 'phone'],
+        ['azienda.php', 'Dati aziendali', 'editor', 'Contenuti', 'building'],
+        ['seo.php', 'SEO', 'editor', 'Contenuti', 'search'],
+        ['legali.php?p=privacy', 'Privacy', 'editor', 'Contenuti', 'eye'],
+        ['legali.php?p=cookie', 'Cookie', 'editor', 'Contenuti', 'list'],
+        ['richieste.php', 'Richieste', 'editor', 'Gestione', 'inbox'],
+        ['media.php', 'Media', 'editor', 'Gestione', 'camera'],
+        ['storico.php', 'Storico e ripristino', 'editor', 'Gestione', 'refresh'],
+        ['registro.php', 'Registro azioni', 'admin', 'Gestione', 'history'],
+        ['utenti.php', 'Utenti', 'admin', 'Impostazioni', 'users'],
+        ['impostazioni.php', 'Email e generali', 'admin', 'Impostazioni', 'settings'],
+        ['backup.php', 'Backup', 'admin', 'Impostazioni', 'database'],
+        ['profilo.php', 'Il mio profilo', 'editor', 'Account', 'user'],
     ];
 }
 
-function admin_menu_html(string $active, array $user): string
+/**
+ * Voci per la struttura comune dei pannelli: [href, etichetta, icona, contatore, gruppo].
+ * Solo le pagine che esistono e che il ruolo può aprire.
+ */
+function admin_nav(array $user): array
 {
-    $html = '';
-    $group = null;
     $newLeads = function_exists('leads_count_new') ? leads_count_new() : 0;
-    foreach (admin_menu() as [$href, $label, $role, $g]) {
-        $file = strtok($href, '?');
+    $nav = [];
+    foreach (admin_menu() as [$href, $label, $role, $group, $ic]) {
+        $file = (string) strtok($href, '?');
         if (!is_file(CM_ROOT . '/admin/' . $file)) {
             continue; // pagina non ancora disponibile
         }
-        if ($role === 'admin' && $user['role'] !== 'admin') {
+        if ($role === 'admin' && ($user['role'] ?? '') !== 'admin') {
             continue;
         }
-        if ($g !== $group) {
-            if ($group !== null) {
-                $html .= '</ul>';
-            }
-            $html .= ($g !== '' ? '<p class="nav-group">' . e($g) . '</p>' : '') . '<ul>';
-            $group = $g;
-        }
-        $isActive = $href === $active;
-        $badge = ($href === 'richieste.php' && $newLeads > 0)
-            ? ' <span class="badge" aria-label="' . $newLeads . ' nuove">' . $newLeads . '</span>' : '';
-        $html .= '<li><a href="' . e($href) . '"' . ($isActive ? ' aria-current="page"' : '') . '>' . e($label) . $badge . '</a></li>';
+        $nav[] = [$href, $label, $ic, $href === 'richieste.php' ? $newLeads : 0, $group];
     }
-    return $html . '</ul>';
+    return $nav;
 }
 
 /* ---------- Impaginazione ---------- */
 
-function admin_head(string $title): void
+/** Collegamento al sito pubblico, in una nuova scheda (azione standard delle pagine del pannello). */
+function admin_site_link(): string
 {
-    echo '<!doctype html><html lang="it"><head><meta charset="utf-8">'
-        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<meta name="robots" content="noindex, nofollow">'
-        . '<title>' . e($title) . ' · Pannello ChiMangia</title>'
-        . '<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">'
-        . '<link rel="stylesheet" href="../assets/css/admin.css?v=' . CM_VERSION . '">'
-        . '<script src="../assets/js/admin.js?v=' . CM_VERSION . '" defer></script>'
-        . '</head>';
+    return '<a class="btn btn-small btn-line" href="../" target="_blank" rel="noopener">' . icon('external', 16) . 'Vedi il sito<span class="sr-only"> (si apre in una nuova scheda)</span></a>';
 }
 
-function admin_header(string $title, string $active = ''): void
+/**
+ * Apre una pagina del pannello del sito con la struttura comune dei pannelli.
+ * $o: eyebrow, lead, actions (HTML, prima di «Vedi il sito»), back (href), back_label, narrow.
+ */
+function admin_header(string $title, string $active = '', array $o = []): void
 {
-    $u = current_user();
-    admin_head($title);
-    echo '<body class="admin">';
-    echo '<a class="skip" href="#contenuto">Vai al contenuto</a>';
-    echo '<header class="topbar">'
-        . '<button type="button" class="menu-toggle" aria-expanded="false" aria-controls="sidebar"><span aria-hidden="true">☰</span> Menu</button>'
-        . '<a class="brand" href="index.php">' . logo_svg(30) . '<span>ChiMangia</span><small>Pannello</small></a>'
-        . '<a class="topbar-site" href="../" target="_blank" rel="noopener">Vedi il sito<span class="sr-only"> (si apre in una nuova scheda)</span></a>'
-        . '</header>';
-    echo '<div class="layout">';
-    echo '<nav id="sidebar" class="sidebar" aria-label="Menu del pannello">' . admin_menu_html($active, $u ?? ['role' => 'editor'])
-        . '<form method="post" action="logout.php" class="logout">' . csrf_field()
-        . '<p class="who">' . e($u['name'] ?? '') . '<br><small>' . e(CM_ROLES[$u['role'] ?? 'editor'] ?? '') . '</small></p>'
-        . '<button type="submit" class="btn btn-line btn-small">Esci</button></form>'
-        . '</nav>';
-    echo '<main id="contenuto" class="main" tabindex="-1">';
-    echo '<h1>' . e($title) . '</h1>';
-    echo flash_html();
+    $u = current_user() ?? ['name' => '', 'role' => 'editor'];
+    $nav = admin_nav($u);
+    $newLeads = 0;
+    foreach ($nav as $it) {
+        if ($it[0] === 'richieste.php') {
+            $newLeads = (int) $it[3];
+        }
+    }
+    $banners = setting('maintenance', false)
+        ? '<div class="banner banner-zaff">' . icon('wrench') . '<span>Modalità manutenzione attiva: il pubblico vede la pagina d\'attesa.</span>'
+            . (($u['role'] ?? '') === 'admin' ? '<a class="btn btn-small btn-dark" href="impostazioni.php">Gestisci</a>' : '') . '</div>'
+        : '';
+    ui_shell([
+        'class' => 'pf-staff pf-admin', 'title' => $title, 'site' => 'Pannello del sito', 'active' => $active, 'nav' => $nav,
+        'tabs' => ui_tabs_pick($nav, ['index.php', 'richieste.php', 'sezione.php?s=hero', 'media.php', 'prezzi.php', 'profilo.php']),
+        'brand_sub' => 'Sito web', 'brand_note' => 'Pannello dei contenuti',
+        'who' => (string) ($u['name'] ?? ''), 'role' => CM_ROLES[$u['role'] ?? 'editor'] ?? '',
+        'banners' => $banners, 'bell' => $newLeads > 0 ? ['richieste.php', $newLeads] : null,
+        'logout' => 'logout.php', 'css' => '../assets/css/admin.css', 'js' => '../assets/js/admin.js', 'app_title' => 'ChiMangia',
+        'actions' => (string) ($o['actions'] ?? '') . admin_site_link(),
+    ] + array_intersect_key($o, array_flip(['eyebrow', 'lead', 'back', 'back_label', 'narrow'])));
 }
 
 function admin_footer(): void
 {
-    echo '</main></div></body></html>';
+    ui_shell_end();
 }
 
-/** Pagina semplice per accesso, recupero password ed errori. */
+/** Pagina semplice per accesso, recupero password ed errori: foto a sinistra, come l'accesso dei locali. */
 function admin_auth_page_start(string $title): void
 {
-    admin_head($title);
-    echo '<body class="admin auth"><main class="auth-box" id="contenuto">'
-        . '<a class="brand brand-auth" href="../">' . logo_svg(40) . '<span>ChiMangia</span></a>'
-        . '<h1>' . e($title) . '</h1>' . flash_html();
+    ui_auth_start($title, [
+        'eyebrow' => 'Pannello del sito', 'photo' => 'sera', 'css' => '../assets/css/admin.css', 'js' => '../assets/js/admin.js',
+        'quote' => 'I contenuti del sito, *senza toccare il codice.*',
+    ]);
 }
 
 function admin_auth_page_end(): void
 {
-    echo '</main></body></html>';
+    ui_auth_end();
 }
 
 function admin_message_page(string $title, string $text): never
 {
     if (current_user()) {
         admin_header($title);
-        echo '<p>' . e($text) . '</p><p><a class="btn btn-line" href="index.php">Torna al cruscotto</a></p>';
+        echo '<section class="card stack-s"><p class="lead">' . e($text) . '</p><div><a class="btn btn-line" href="index.php">' . icon('back', 16) . 'Torna al cruscotto</a></div></section>';
         admin_footer();
     } else {
         admin_auth_page_start($title);
-        echo '<p>' . e($text) . '</p><p><a href="login.php">Vai all\'accesso</a></p>';
+        echo '<p class="lead">' . e($text) . '</p><p><a class="btn btn-line" href="login.php">Vai all\'accesso</a></p>';
         admin_auth_page_end();
     }
     exit;

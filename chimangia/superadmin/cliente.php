@@ -180,7 +180,8 @@ $enter = '<form method="post" action="cliente.php" class="inline-form">' . csrf_
     . '<button type="submit" class="btn btn-dark">' . icon('eye', 18) . 'Entra nel pannello</button></form>';
 ui_super_start($v['name'], 'index.php', [
     'eyebrow' => 'Configurazione del cliente',
-    'actions' => '<a class="btn btn-line" href="index.php">' . icon('back', 18) . 'Clienti</a>' . $enter,
+    'back' => 'index.php', 'back_label' => 'Clienti',
+    'actions' => $enter,
 ]);
 $quick = static fn (string $az, string $label, string $class = 'btn btn-small btn-line', string $confirm = ''): string
     => ui_post_btn('cliente.php', ['id' => $id, 'azione' => $az], $label, $class, $confirm);

@@ -384,6 +384,9 @@ function cm_migrate(): void
     if (version_compare($from, '5.0.0', '<')) {
         migrate_signup_links();
     }
+    if (version_compare($from, '5.1.0', '<')) {
+        migrate_per_chi_photos();
+    }
     foreach (default_settings() as $name => $value) {
         q('INSERT IGNORE INTO ' . t('settings') . ' (name, value) VALUES (?, ?)', [$name, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
     }
@@ -639,4 +642,37 @@ function migrate_signup_links(): void
         }
         return $d;
     });
+}
+
+/**
+ * 5.1.0: le schede di "Per chi è" mostrano una fotografia al passaggio del mouse.
+ * Ogni scheda senza il campo prende la foto predefinita della scheda con lo stesso titolo
+ * (oppure della stessa posizione); le schede che hanno già il campo non vengono toccate.
+ */
+function migrate_per_chi_photos(): void
+{
+    $defaults = default_content()['per_chi']['cards'] ?? [];
+    $byTitle = [];
+    foreach ($defaults as $c) {
+        $byTitle[mb_strtolower(trim((string) $c['title']))] = (string) ($c['photo'] ?? '');
+    }
+    $row = q_one('SELECT draft, published FROM ' . t('content') . " WHERE area = 'per_chi'");
+    if (!$row) {
+        return;
+    }
+    $out = [];
+    foreach (['draft', 'published'] as $col) {
+        $d = json_decode((string) $row[$col], true);
+        if (is_array($d) && is_array($d['cards'] ?? null)) {
+            foreach (array_values($d['cards']) as $i => $card) {
+                if (!is_array($card) || array_key_exists('photo', $card)) {
+                    continue;
+                }
+                $key = mb_strtolower(trim((string) ($card['title'] ?? '')));
+                $d['cards'][array_keys($d['cards'])[$i]]['photo'] = $byTitle[$key] ?? (string) ($defaults[$i]['photo'] ?? '');
+            }
+        }
+        $out[$col] = is_array($d) ? content_encode($d) : (string) $row[$col];
+    }
+    q('UPDATE ' . t('content') . " SET draft = ?, published = ? WHERE area = 'per_chi'", [$out['draft'], $out['published']]);
 }

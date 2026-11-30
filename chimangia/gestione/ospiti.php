@@ -98,7 +98,7 @@ echo '<section class="card">';
 if ($rows) {
     echo '<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>Ospite</th><th>Cellulare</th>' . ($companies ? '<th>Società</th>' : '') . (can('note', $me) ? '<th>Diete e note</th>' : '') . '<th>Stato</th><th>Ultimo accesso</th></tr></thead><tbody>';
     foreach ($rows as $r) {
-        echo '<tr><td data-th="Ospite"><a href="ospite.php?id=' . (int) $r['id'] . '"><strong>' . e(guest_name($r)) . '</strong></a></td>'
+        echo '<tr><td data-th="Ospite"><a class="person-link" href="ospite.php?id=' . (int) $r['id'] . '">' . ui_avatar(guest_name($r)) . '<strong>' . e(guest_name($r)) . '</strong></a></td>'
             . '<td data-th="Cellulare" class="nowrap">' . e(phone_show((string) $r['phone'])) . '</td>'
             . ($companies ? '<td data-th="Società">' . e((string) ($r['company'] ?? '—')) . '</td>' : '')
             . (can('note', $me) ? '<td data-th="Diete e note"><div class="tags">' . (ui_guest_tags(guest_tags($r)) ?: '<span class="muted">—</span>') . '</div></td>' : '')

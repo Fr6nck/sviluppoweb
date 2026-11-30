@@ -130,6 +130,7 @@ function section_schema(string $area): ?array
                 ['type' => 'repeater', 'key' => 'cards', 'label' => 'Scheda', 'add' => 'Aggiungi una scheda', 'max' => 12, 'fields' => [
                     f('title', 'Titolo', 'text', ['rec' => 32]),
                     f('text', 'Descrizione', 'textarea', ['rec' => 90]),
+                    f('photo', 'Foto al passaggio del mouse', 'photo', ['hint' => 'Compare con un velo blu quando si passa sopra la scheda (solo su computer).']),
                 ]],
             ]],
         ]],
@@ -316,13 +317,11 @@ function editor_status_html(string $area): string
         return '';
     }
     $pending = json_decode((string) $row['draft'], true) != json_decode((string) $row['published'], true);
-    $html = '<p class="hint">Ultima pubblicazione: ' . e(data_it($row['published_at'])) . '.';
     if ($pending) {
-        $html .= '</p><div class="notice notice-warn" role="status">Ci sono modifiche salvate in bozza e non ancora pubblicate (salvate il ' . e(data_it($row['draft_updated_at'])) . ').</div>';
-    } else {
-        $html .= ' La bozza coincide con la versione pubblicata.</p>';
+        return '<p class="status-line status-draft" role="status">' . icon('edit', 18) . '<span>Modifiche in bozza, non ancora pubblicate (salvate il ' . e(data_it($row['draft_updated_at']))
+            . '). Ultima pubblicazione: ' . e(data_it($row['published_at'])) . '.</span></p>';
     }
-    return $html;
+    return '<p class="status-line live">' . icon('check', 18) . '<span>Tutto pubblicato. Ultima pubblicazione: ' . e(data_it($row['published_at'])) . '.</span></p>';
 }
 
 /* =====================================================================
@@ -405,11 +404,12 @@ function repeater_item_html(array $def, string $itemId, array $item, array $erro
     $html = '<li class="item' . ($hidden ? ' item-hidden' : '') . '">'
         . '<div class="item-head">'
         . '<span class="drag-handle" title="Trascina per riordinare" aria-hidden="true">⠿</span>'
-        . '<p class="item-title">' . e($def['label']) . ' <span data-pos>?</span>' . ($titleText !== '' ? ': ' . e(str_limit($titleText, 50)) : '') . '</p>'
-        . '<button type="button" class="btn btn-line btn-small btn-icon" data-move="up" aria-label="Sposta in su">↑</button>'
-        . '<button type="button" class="btn btn-line btn-small btn-icon" data-move="down" aria-label="Sposta in giù">↓</button>'
-        . '<button type="button" class="btn btn-danger btn-small" data-remove="Eliminare questo elemento? L\'eliminazione diventa definitiva quando salvi.">Elimina</button>'
-        . '</div>';
+        . '<p class="item-title">' . e($def['label']) . ' <span data-pos>?</span>' . ($titleText !== '' ? '<span class="item-sub">' . e(str_limit($titleText, 50)) . '</span>' : '') . '</p>'
+        . '<span class="item-tools">'
+        . '<button type="button" class="round" data-move="up" aria-label="Sposta in su">' . icon('chev-left', 18) . '</button>'
+        . '<button type="button" class="round" data-move="down" aria-label="Sposta in giù">' . icon('chev-right', 18) . '</button>'
+        . '<button type="button" class="round round-danger" data-remove="Eliminare questo elemento? L\'eliminazione diventa definitiva quando salvi." aria-label="Elimina">' . icon('trash', 18) . '</button>'
+        . '</span></div>';
     foreach ($def['fields'] as $fd) {
         $html .= editor_field_html($fd, $base . '[' . $fd['key'] . ']', $idBase . '-' . $fd['key'], $item[$fd['key']] ?? '', $errors[$def['key'] . '.' . $itemId . '.' . $fd['key']] ?? '');
     }
@@ -432,7 +432,7 @@ function repeater_html(array $def, array $items, array $errors): string
         $blank[$fd['key']] = $fd['type'] === 'switch' ? true : '';
     }
     $html .= '<template id="tpl-' . e($def['key']) . '">' . repeater_item_html($def, '__N__', $blank, []) . '</template>'
-        . '<button type="button" class="btn btn-line" data-add="' . e($listId) . '" data-template="tpl-' . e($def['key']) . '">+ ' . e($def['add'] ?? 'Aggiungi') . '</button>';
+        . '<button type="button" class="btn btn-line" data-add="' . e($listId) . '" data-template="tpl-' . e($def['key']) . '">' . icon('plus', 18) . e($def['add'] ?? 'Aggiungi') . '</button>';
     return $html;
 }
 
@@ -441,7 +441,7 @@ function editor_groups_html(array $schema, array $data, array $errors): string
 {
     $html = '';
     foreach ($schema['groups'] as [$legend, $items]) {
-        $html .= '<fieldset><legend>' . e($legend) . '</legend>';
+        $html .= '<fieldset class="group"><legend>' . e($legend) . '</legend>';
         foreach ($items as $def) {
             if ($def['type'] === 'repeater') {
                 $html .= repeater_html($def, is_array($data[$def['key']] ?? null) ? $data[$def['key']] : [], $errors);

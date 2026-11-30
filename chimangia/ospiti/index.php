@@ -170,20 +170,80 @@ foreach ($rows as $r) {
     }
 }
 
-ui_guest_start('Ciao *' . $me['first_name'] . '*', 'index.php', ['eyebrow' => 'Bentornato']);
+// Suggerimento "aggiungi alla schermata Home": si nasconde con un tocco e resta nascosto.
+if (get_param('suggerimento') === 'no') {
+    $_SESSION['tip_hidden'] = 1;
+    redirect('index.php');
+}
+
+// Il prossimo pasto: il primo di oggi o di domani non ancora passato (pranzo fino alle 15, cena fino alle 22:30).
+$next = null;
+foreach ([today(), $tomorrow] as $day) {
+    foreach ($meals as $meal) {
+        if (!meal_served($venue, $day, $meal)) {
+            continue;
+        }
+        if ($day === today() && time() > strtotime($day . ($meal === 'pranzo' ? ' 15:00' : ' 22:30'))) {
+            continue;
+        }
+        $next = [$day, $meal];
+        break 2;
+    }
+}
+
+$company = $me['company_id'] ? (string) q_value('SELECT name FROM ' . t('companies') . ' WHERE id = ? AND venue_id = ?', [$me['company_id'], $venue['id']]) : '';
+$who = '<span class="g-who">' . ui_avatar(guest_name($me), 'avatar-g') . '<span>' . ($company !== '' ? e($company) . '<br>' : '')
+    . ($me['status'] === 'attesa' ? 'In attesa di conferma' : 'Registrazione confermata') . '</span></span>';
+ui_guest_start('Ciao *' . $me['first_name'] . '*', 'index.php', ['eyebrow' => 'Bentornato', 'lead' => $who]);
 
 if ($me['status'] === 'attesa') {
     echo '<div class="info-line">' . icon('clock') . '<span>In attesa di conferma dalla reception. Puoi già segnare i pasti: arrivano in cucina appena la registrazione viene confermata.</span></div>';
-} else {
-    echo '<div class="info-line ok">' . icon('check') . '<span>Registrazione confermata dalla reception</span></div>';
 }
 
+/* ---------- Il prossimo pasto ---------- */
+$heroKey = '';
+if ($next) {
+    [$day, $meal] = $next;
+    $heroKey = $day . '|' . $meal;
+    $b = $mine[$heroKey] ?? null;
+    [$label, $tone, $toChoose] = g_state($venue, $b, $day, $meal, $pending);
+    $menu = menu_get((int) $venue['id'], $day, $meal);
+    $published = $menu && $menu['status'] !== 'bozza';
+    $open = meal_open($venue, $day, $meal, $menu);
+    $choice = $b && $b['status'] === 'confermato' ? choices_text(choices_decode((string) $b['choices'])) : '';
+    $menuHref = 'menu.php?g=' . $day . '&p=' . $meal;
+    if ($toChoose) {
+        [$cta, $href] = ['Scegli i piatti', $menuHref];
+    } elseif ($b && $b['status'] === 'confermato' && $open && $published) {
+        [$cta, $href] = ['Cambia la scelta', $menuHref];
+    } elseif ($published) {
+        [$cta, $href] = ['Guarda il menù', $menuHref];
+    } elseif (!booking_active($b) && $open) {
+        [$cta, $href] = ['Prenota', 'pasti.php#d-' . $day];
+    } else {
+        [$cta, $href] = ['I miei pasti', 'pasti.php#d-' . $day];
+    }
+    $sub = $toChoose
+        ? 'Rispondi entro le ' . date('H:i', meal_cutoff($venue, $day, $meal, $menu))
+        : ($choice !== '' ? $choice : (booking_active($b) && !$published ? 'Il menù non è ancora uscito' : ''));
+    echo '<section class="g-hero" aria-labelledby="hero-t"><p class="g-hero-kicker">' . icon('utensils', 16) . 'Il prossimo pasto</p>'
+        . '<h2 id="hero-t">' . e(g_meal_title($day, $meal)) . '</h2>'
+        . '<div class="row">' . ui_tag($toChoose ? 'Menù pronto' : $label, $toChoose ? 'diet' : ($tone === 'ok' ? 'ok' : '')) . '</div>'
+        . ($sub !== '' ? '<p class="g-hero-sub">' . e($sub) . '</p>' : '')
+        . '<a class="btn btn-dark btn-big btn-block" href="' . e($href) . '">' . e($cta) . icon('arrow', 20) . '</a></section>';
+}
+
+/* ---------- Da fare: menù usciti a cui rispondere ---------- */
 foreach ($todo as $x) {
+    if ($x['day'] . '|' . $x['meal'] === $heroKey) {
+        continue;
+    }
     echo '<a class="g-item todo" href="menu.php?g=' . e($x['day']) . '&amp;p=' . e($x['meal']) . '"><span class="g-ico">' . icon('utensils', 22) . '</span>'
         . '<span class="grow"><strong>' . e('È pronto il menù: ' . mb_strtolower(g_meal_title($x['day'], $x['meal']))) . '</strong>'
         . '<small>Scegli i piatti entro le ' . e($x['limit']) . '</small></span>' . icon('chev-right', 20) . '</a>';
 }
 
+/* ---------- Oggi e domani ---------- */
 echo '<section class="card stack-s"><div class="card-head"><h2>Oggi e domani</h2><a href="pasti.php">Tutti i giorni</a></div><div class="list-line">';
 $any = false;
 foreach ([today(), $tomorrow] as $day) {
@@ -196,9 +256,10 @@ foreach ([today(), $tomorrow] as $day) {
         [$label, $tone, $toChoose] = g_state($venue, $b, $day, $meal, $pending);
         $label = $toChoose ? 'Scegli i piatti' : $label;
         $menu = menu_get((int) $venue['id'], $day, $meal);
-        $href = $menu && $menu['status'] !== 'bozza' ? 'menu.php?g=' . $day . '&p=' . $meal : 'pasti.php';
+        $href = $menu && $menu['status'] !== 'bozza' ? 'menu.php?g=' . $day . '&p=' . $meal : 'pasti.php#d-' . $day;
         $choice = $b && $b['status'] === 'confermato' ? choices_text(choices_decode((string) $b['choices'])) : '';
-        echo '<a class="g-item" href="' . e($href) . '"><span class="grow"><strong>' . e(g_meal_title($day, $meal)) . '</strong>'
+        echo '<a class="g-item" href="' . e($href) . '"><span class="g-meal-ico' . (booking_active($b) ? ' on' : '') . '" aria-hidden="true">' . icon($meal === 'pranzo' ? 'sun' : 'moon', 20) . '</span>'
+            . '<span class="grow"><strong>' . e(g_meal_title($day, $meal)) . '</strong>'
             . ($choice !== '' ? '<small>' . e($choice) . '</small>' : '') . '</span>' . ui_tag($label, $tone) . '</a>';
     }
 }
@@ -207,6 +268,7 @@ if (!$any) {
 }
 echo '</div></section>';
 
+/* ---------- Ultimi avvisi ---------- */
 if (feature('notifiche', $venue)) {
     $notices = q('SELECT * FROM ' . t('notices') . ' WHERE guest_id = ? ORDER BY id DESC LIMIT 3', [$me['id']])->fetchAll();
     if ($notices) {
@@ -219,6 +281,10 @@ if (feature('notifiche', $venue)) {
     }
 }
 
-echo '<a class="btn btn-dark btn-big btn-block" href="pasti.php">' . icon('calendar', 20) . e(feature('hotel', $venue) ? 'Segna notti e pasti' : 'Segna i tuoi pasti') . '</a>';
-echo '<p class="small muted g-tip">' . icon('info', 16) . ' Aggiungi questa pagina alla schermata Home del telefono: la apri come un\'app, senza scaricare nulla.</p>';
+echo '<a class="btn btn-line btn-big btn-block" href="pasti.php">' . icon('calendar', 20) . e(feature('hotel', $venue) ? 'Segna notti e pasti' : 'Segna i tuoi pasti') . '</a>';
+if (empty($_SESSION['tip_hidden'])) {
+    echo '<aside class="g-tip-card" aria-label="Suggerimento"><span class="g-tip-ico" aria-hidden="true">' . icon('download', 20) . '</span>'
+        . '<p><strong>Tienilo a portata di mano</strong><br>Aggiungi questa pagina alla schermata Home del telefono: la apri come un\'app, senza scaricare nulla.</p>'
+        . '<a class="icon-btn g-tip-x" href="index.php?suggerimento=no" aria-label="Nascondi il suggerimento">' . icon('x', 18) . '</a></aside>';
+}
 ui_guest_end();

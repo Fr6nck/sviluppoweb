@@ -64,7 +64,7 @@ function registrations_table(array $me, array $rows, string $back): string
         . (can('note', $me) ? '<th>Diete</th>' : '') . ($canRooms ? '<th>Camera</th>' : '') . '<th><span class="sr-only">Azioni</span></th></tr></thead><tbody>';
     foreach ($rows as $r) {
         $id = (int) $r['id'];
-        $h .= '<tr><td data-th="Ospite"><strong>' . e(guest_name($r)) . '</strong><span class="sub">' . e(phone_show((string) $r['phone'])) . '</span>';
+        $h .= '<tr><td data-th="Ospite"><div class="person-cell">' . ui_avatar(guest_name($r)) . '<div><strong>' . e(guest_name($r)) . '</strong><span class="sub">' . e(phone_show((string) $r['phone'])) . '</span>';
         if (feature('societa', $v) && $r['company']) {
             $h .= '<span class="sub">' . icon('building', 14) . ' ' . e((string) $r['company']) . '</span>';
             if ($r['similar'] && can('societa', $me)) {
@@ -74,7 +74,7 @@ function registrations_table(array $me, array $rows, string $back): string
                 $h .= '<span class="sub">Nuova società</span>';
             }
         }
-        $h .= '</td><td data-th="Chiede">';
+        $h .= '</div></div></td><td data-th="Chiede">';
         $bits = [];
         if ($hotel && $r['nights']['count']) {
             $n = $r['nights'];
@@ -111,7 +111,7 @@ function request_card(array $r, string $back): string
 {
     $kind = request_kinds()[(string) $r['kind']] ?? 'Richiesta';
     return '<div class="req-item"><p class="req-kind">' . e($kind) . ($r['company'] ? ' · ' . e((string) $r['company']) : '') . '</p>'
-        . '<p><strong>' . e(guest_name($r)) . '</strong> ' . e(request_text($r)) . '</p>'
+        . '<div class="person-cell">' . ui_avatar(guest_name($r), 'avatar-sm') . '<p><strong>' . e(guest_name($r)) . '</strong> ' . e(request_text($r)) . '</p></div>'
         . '<form method="post" action="richieste.php" class="stack-s">' . csrf_field() . '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><input type="hidden" name="back" value="' . e($back) . '">'
         . '<label class="sr-only" for="nota' . (int) $r['id'] . '">Nota interna (solo staff)</label>'
         . '<input type="text" id="nota' . (int) $r['id'] . '" name="nota" maxlength="255" placeholder="Nota interna, es. supplemento (solo staff)">'

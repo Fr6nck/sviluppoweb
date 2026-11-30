@@ -451,7 +451,12 @@ function render_per_chi(RenderCtx $x): string
     }
     $items = '';
     foreach (array_values($s['cards']) as $i => $card) {
-        $items .= '<li class="tile"><span class="tile-label" aria-hidden="true">' . sprintf('%02d', $i + 1) . '</span>'
+        // Fotografia che compare, sotto un velo blu, al passaggio del mouse (decorativa).
+        $photo = (string) ($card['photo'] ?? '');
+        $media = isset(photo_library()[$photo])
+            ? '<div class="tile-media" aria-hidden="true">' . str_replace('alt=" "', 'alt=""', photo_picture($photo, ' ', $x->prefix, '(min-width: 1100px) 30vw, (min-width: 700px) 50vw, 100vw')) . '</div>'
+            : '';
+        $items .= '<li class="tile' . ($media !== '' ? ' has-media' : '') . '">' . $media . '<span class="tile-label" aria-hidden="true">' . sprintf('%02d', $i + 1) . '</span>'
             . '<h3 class="title-medium">' . e($card['title']) . '</h3><p>' . $x->t($card['text']) . '</p></li>';
     }
     return '<section id="per-chi" class="edge section" aria-labelledby="pc-title">'

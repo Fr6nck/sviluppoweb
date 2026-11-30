@@ -67,8 +67,8 @@ echo '<div class="grid-2"><section class="card"><div class="card-head"><h2>Chi p
 foreach ($rows as $r) {
     $rid = (int) $r['id'];
     $owner = (int) $r['is_owner'] === 1;
-    $head = '<span><strong>' . e((string) $r['name']) . '</strong> ' . ui_tag($owner ? 'Titolare' : ($roles[$r['role']] ?? ''), $owner ? 'diet' : '') . (!(int) $r['active'] ? ' ' . ui_tag('Spento', 'err') : '')
-        . '<span class="sub">' . e((string) $r['email']) . ' · ultimo accesso: ' . e($r['last_login_at'] ? data_it((string) $r['last_login_at']) : 'mai') . '</span></span>';
+    $head = '<span class="person-cell">' . ui_avatar((string) $r['name']) . '<span><strong>' . e((string) $r['name']) . '</strong> ' . ui_tag($owner ? 'Titolare' : ($roles[$r['role']] ?? ''), $owner ? 'diet' : '') . (!(int) $r['active'] ? ' ' . ui_tag('Spento', 'err') : '')
+        . '<span class="sub">' . e((string) $r['email']) . ' · ultimo accesso: ' . e($r['last_login_at'] ? data_it((string) $r['last_login_at']) : 'mai') . '</span></span></span>';
     if ($owner) {
         echo '<div class="row-between">' . $head . '<span class="muted small">Ha sempre tutti i permessi</span></div>';
         continue;

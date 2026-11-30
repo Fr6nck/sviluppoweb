@@ -86,10 +86,31 @@ ui_guest_start('Il tuo *profilo*', 'profilo.php', ['eyebrow' => g_hello($me)]);
 if ($error !== '') {
     echo '<div class="notice notice-error" role="alert">' . e($error) . '</div>';
 }
+$dietsNow = guest_diets($me);
+$dietsPreview = $dietsNow ? implode(', ', $dietsNow) : ((string) $me['needs'] !== '' ? (string) $me['needs'] : 'Nessuna indicata');
+/** Riga di impostazioni che si apre sul posto: icona, titolo, anteprima, freccia. */
+$row = static function (string $ic, string $title, string $preview, bool $open, string $body): string {
+    return '<details class="set-row"' . ($open ? ' open' : '') . '><summary><span class="row-ico">' . icon($ic) . '</span>'
+        . '<span class="row-text">' . e($title) . '<small>' . e($preview) . '</small></span>' . icon('chev-right', 18) . '</summary>'
+        . '<div class="set-body">' . $body . '</div></details>';
+};
 ?>
-<form method="post" action="profilo.php" class="card stack-s" novalidate>
+<section class="g-profile">
+  <?= ui_avatar(guest_name($me), 'avatar-lg') ?>
+  <div>
+    <p class="g-profile-name"><?= e(guest_name($me)) ?></p>
+    <p class="small muted"><?= e(phone_show((string) $me['phone'])) ?><?= $company !== '' ? ' · ' . e($company) : '' ?></p>
+    <p class="small muted"><?= e((string) $venue['name']) ?> · <?= $me['status'] === 'attesa' ? 'in attesa di conferma' : 'registrazione confermata' ?></p>
+  </div>
+</section>
+
+<p class="rows-group">Account</p>
+<div class="set-group">
+<?php
+ob_start();
+?>
+<form method="post" action="profilo.php" class="stack-s" novalidate>
   <?= csrf_field() ?><input type="hidden" name="azione" value="dati">
-  <h2>I tuoi dati</h2>
   <div class="form-grid g-two">
     <?= ui_field('first_name', 'Nome', $v['first_name'], ['required' => true, 'autocomplete' => 'given-name', 'attrs' => 'maxlength="80"']) ?>
     <?= ui_field('last_name', 'Cognome', $v['last_name'], ['required' => true, 'autocomplete' => 'family-name', 'attrs' => 'maxlength="80"']) ?>
@@ -99,10 +120,13 @@ if ($error !== '') {
   <?= $withCompany ? g_company_field($venue, $v['company']) : '' ?>
   <button type="submit" class="btn btn-dark btn-block">Salva i dati</button>
 </form>
+<?php
+echo $row('user', 'I tuoi dati', (string) $me['email'] !== '' ? (string) $me['email'] : 'Nome, email' . ($withCompany ? ', società' : ''), $form === 'dati', (string) ob_get_clean());
 
-<form method="post" action="profilo.php" class="card stack-s" novalidate>
+ob_start();
+?>
+<form method="post" action="profilo.php" class="stack-s" novalidate>
   <?= csrf_field() ?><input type="hidden" name="azione" value="diete">
-  <h2>Diete e intolleranze</h2>
   <?= $dietList ? ui_chips('diets[]', array_combine($dietList, $dietList), $v['diets']) : '' ?>
   <?= ui_field('needs', 'Altre esigenze (facoltativo)', $v['needs'], ['type' => 'textarea', 'rows' => 2, 'placeholder' => 'Es. allergia alla frutta secca', 'attrs' => 'maxlength="500"']) ?>
   <?php if ($me['consent_at'] === null): ?>
@@ -112,28 +136,36 @@ if ($error !== '') {
   <?php endif; ?>
   <button type="submit" class="btn btn-dark btn-block">Salva diete ed esigenze</button>
 </form>
+<?php
+echo $row('alert', 'Diete e intolleranze', $dietsPreview, $form === 'diete', (string) ob_get_clean());
 
-<form method="post" action="profilo.php" class="card stack-s" novalidate>
+ob_start();
+?>
+<form method="post" action="profilo.php" class="stack-s" novalidate>
   <?= csrf_field() ?><input type="hidden" name="azione" value="password">
-  <h2>Password</h2>
   <?= ui_field('current', 'Password attuale', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password']) ?>
   <?= ui_field('password', 'Nuova password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password', 'hint' => 'Almeno 6 caratteri.']) ?>
-  <button type="submit" class="btn btn-line btn-block">Cambia la password</button>
+  <button type="submit" class="btn btn-dark btn-block">Cambia la password</button>
 </form>
+<?php
+echo $row('key', 'Password', 'Cambiala quando vuoi', $form === 'password', (string) ob_get_clean());
+?>
+</div>
 
-<section class="card card-cream stack-s">
-  <h2><?= e((string) $venue['name']) ?></h2>
-  <?php if ((string) $venue['address'] !== ''): ?><p class="small"><?= e((string) $venue['address']) ?></p><?php endif; ?>
-  <?php if ((string) $venue['phone'] !== ''): ?>
-  <a class="btn btn-line btn-block" href="tel:<?= e((string) $venue['phone']) ?>"><?= icon('phone', 18) ?>Chiama la reception: <?= e(phone_show((string) $venue['phone'])) ?></a>
-  <?php else: ?>
-  <p class="small muted">Per modifiche fuori orario o per il cellulare rivolgiti alla reception.</p>
-  <?php endif; ?>
-</section>
+<p class="rows-group">Il locale</p>
+<div class="set-group">
+<?php
+$venueBody = ((string) $venue['address'] !== '' ? '<p class="small">' . e((string) $venue['address']) . '</p>' : '')
+    . ((string) $venue['phone'] !== ''
+        ? '<a class="btn btn-line btn-block" href="tel:' . e((string) $venue['phone']) . '">' . icon('phone', 18) . 'Chiama la reception: ' . e(phone_show((string) $venue['phone'])) . '</a>'
+        : '<p class="small muted">Per modifiche fuori orario o per il cellulare rivolgiti alla reception.</p>');
+echo $row('building', (string) $venue['name'], (string) $venue['phone'] !== '' ? 'Indirizzo e telefono della reception' : 'Contatti', false, $venueBody);
+?>
+</div>
 
-<form method="post" action="esci.php">
+<form method="post" action="esci.php" class="set-group set-exit">
   <?= csrf_field() ?>
-  <button type="submit" class="btn btn-line btn-danger btn-block"><?= icon('logout', 18) ?>Esci</button>
+  <button type="submit" class="row-link"><span class="row-ico"><?= icon('logout') ?></span><span class="row-text">Esci</span></button>
 </form>
 <?php
 ui_guest_end();

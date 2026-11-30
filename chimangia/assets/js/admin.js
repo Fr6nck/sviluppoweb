@@ -2,26 +2,39 @@
 (function () {
   'use strict';
 
-  /* ---------- Menu laterale a scomparsa su mobile ---------- */
-  var toggle = document.querySelector('.menu-toggle');
-  var sidebar = document.getElementById('sidebar');
-  if (toggle && sidebar) {
-    toggle.addEventListener('click', function () {
-      var open = sidebar.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) {
-        var first = sidebar.querySelector('a');
-        if (first) first.focus();
-      }
-    });
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && sidebar.classList.contains('open')) {
-        sidebar.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.focus();
-      }
-    });
+  /* ---------- Conferma in una finestra dell'app (stessa grafica di app.css: dialog.confirm) ---------- */
+  var cmDialog = null;
+  function cmConfirm(text, okLabel, danger, onOk) {
+    if (!window.HTMLDialogElement) { if (window.confirm(text)) { onOk(); } return; }
+    if (!cmDialog) {
+      cmDialog = document.createElement('dialog');
+      cmDialog.className = 'confirm';
+      cmDialog.setAttribute('aria-labelledby', 'cm-confirm-t');
+      var title = document.createElement('p'); title.className = 'confirm-title'; title.id = 'cm-confirm-t'; title.textContent = 'Sei sicuro?';
+      var body = document.createElement('p'); body.className = 'confirm-text';
+      var actions = document.createElement('div'); actions.className = 'confirm-actions';
+      var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-line'; no.textContent = 'Annulla';
+      var yes = document.createElement('button'); yes.type = 'button';
+      actions.appendChild(no); actions.appendChild(yes);
+      cmDialog.appendChild(title); cmDialog.appendChild(body); cmDialog.appendChild(actions);
+      document.body.appendChild(cmDialog);
+      no.addEventListener('click', function () { cmDialog.close(); });
+      yes.addEventListener('click', function () {
+        cmDialog.close();
+        var fn = cmDialog.cmOk; cmDialog.cmOk = null;
+        if (fn) { fn(); }
+      });
+      cmDialog.addEventListener('click', function (ev) { if (ev.target === cmDialog) { cmDialog.close(); } });
+      cmDialog.cmNo = no; cmDialog.cmYes = yes; cmDialog.cmBody = body;
+    }
+    cmDialog.cmBody.textContent = text;
+    cmDialog.cmYes.textContent = okLabel || 'Conferma';
+    cmDialog.cmYes.className = 'btn ' + (danger ? 'btn-danger-solid' : 'btn-dark');
+    cmDialog.cmOk = onOk;
+    cmDialog.showModal();
+    cmDialog.cmNo.focus();
   }
+  window.cmConfirm = cmConfirm;
 
   /* ---------- Caratteri consigliati (non bloccante) ---------- */
   function updateCount(input) {
@@ -60,12 +73,21 @@
   });
   window.cmMarkDirty = function () { dirty = true; };
 
-  /* ---------- Conferme ---------- */
+  /* ---------- Conferme sui pulsanti ---------- */
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.getAttribute('data-confirm'))) {
-      ev.preventDefault();
-    }
+    if (!el || el.tagName === 'FORM') { return; }   // i moduli con data-confirm li gestisce app.js
+    ev.preventDefault();
+    var label = el.textContent.replace(/\s+/g, ' ').trim();
+    cmConfirm(el.getAttribute('data-confirm'), label, /btn-danger/.test(el.className), function () {
+      if (el.form && el.form.requestSubmit && (el.type === 'submit' || el.tagName === 'BUTTON')) {
+        el.form.requestSubmit(el);
+      } else if (el.form) {
+        el.form.submit();
+      } else if (el.href) {
+        window.location.href = el.href;
+      }
+    });
   });
 
   /* ---------- Editor semplice: grassetto, corsivo, link, elenchi ---------- */
@@ -190,15 +212,16 @@
       if (!btn || !list.contains(btn)) return;
       var item = btn.closest('.item');
       if (btn.hasAttribute('data-remove')) {
-        if (!window.confirm(btn.getAttribute('data-remove') || 'Eliminare questo elemento?')) return;
-        var next = item.nextElementSibling || item.previousElementSibling;
-        item.remove();
-        renumber(list);
-        if (window.cmMarkDirty) window.cmMarkDirty();
-        announce(list, 'Elemento eliminato.');
-        var addBtn = list.parentNode.querySelector('[data-add]');
-        if (next) { var f = next.querySelector('input, textarea, select, button'); if (f) f.focus(); }
-        else if (addBtn) addBtn.focus();
+        cmConfirm(btn.getAttribute('data-remove') || 'Eliminare questo elemento?', 'Elimina', true, function () {
+          var next = item.nextElementSibling || item.previousElementSibling;
+          item.remove();
+          renumber(list);
+          if (window.cmMarkDirty) window.cmMarkDirty();
+          announce(list, 'Elemento eliminato.');
+          var addBtn = list.parentNode.querySelector('[data-add]');
+          if (next) { var f = next.querySelector('input, textarea, select, button'); if (f) f.focus(); }
+          else if (addBtn) addBtn.focus();
+        });
         return;
       }
       var dir = btn.getAttribute('data-move');

@@ -136,12 +136,22 @@ function pf_flash_html(): string
 {
     $items = $_SESSION['flash'] ?? [];
     unset($_SESSION['flash']);
-    $out = '';
+    if (!$items) {
+        return '';
+    }
+    // Avvisi a comparsa, come in un'app. Restano finché non si chiudono gli errori e i messaggi
+    // con qualcosa da copiare (password, collegamenti) o lunghi; gli altri spariscono da soli.
+    $icons = ['ok' => 'check', 'error' => 'alert', 'warn' => 'alert', 'info' => 'info'];
+    $out = '<div class="toasts" aria-live="polite">';
     foreach ($items as $f) {
         $type = in_array($f['type'] ?? '', ['ok', 'error', 'info', 'warn'], true) ? $f['type'] : 'info';
-        $out .= '<div class="notice notice-' . $type . '" role="' . ($type === 'error' ? 'alert' : 'status') . '">' . e($f['text'] ?? '') . '</div>';
+        $text = (string) ($f['text'] ?? '');
+        $keep = $type === 'error' || $type === 'warn' || mb_strlen($text) > 90 || preg_match('/password|https?:\/\//i', $text);
+        $out .= '<div class="toast toast-' . $type . '" role="' . ($type === 'error' ? 'alert' : 'status') . '"' . ($keep ? ' data-keep' : '') . '>'
+            . icon($icons[$type], 20) . '<span class="toast-text">' . e($text) . '</span>'
+            . '<button type="button" class="toast-x" aria-label="Chiudi" hidden>' . icon('x', 18) . '</button></div>';
     }
-    return $out;
+    return $out . '</div>';
 }
 
 /** Controllo CSRF per tutte le azioni della piattaforma. */

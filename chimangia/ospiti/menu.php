@@ -34,8 +34,11 @@ if ($day === '' && $meal === '') {
         echo '<section class="card stack-s"><div class="list-line">';
         foreach ($rows as $r) {
             [$label, $tone] = g_state($venue, $mine[$r['day'] . '|' . $r['meal']] ?? null, (string) $r['day'], (string) $r['meal'], $pending);
-            echo '<a class="g-item" href="menu.php?g=' . e((string) $r['day']) . '&amp;p=' . e((string) $r['meal']) . '"><span class="g-ico">' . icon('utensils', 22) . '</span>'
-                . '<span class="grow"><strong>' . e(g_meal_title((string) $r['day'], (string) $r['meal'])) . '</strong><small>' . e($label) . '</small></span>' . icon('chev-right', 20) . '</a>';
+            $ts = (int) strtotime((string) $r['day']);
+            echo '<a class="g-item" href="menu.php?g=' . e((string) $r['day']) . '&amp;p=' . e((string) $r['meal']) . '">'
+                . '<span class="g-date" aria-hidden="true"><b>' . (int) date('j', $ts) . '</b>' . e(mb_substr(PF_MONTHS[(int) date('n', $ts)], 0, 3)) . '</span>'
+                . '<span class="grow"><strong>' . e(g_meal_title((string) $r['day'], (string) $r['meal'])) . '</strong><small>' . e($label) . '</small></span>'
+                . ($tone === 'zaff' ? '<span class="g-pill">Scegli</span>' : '') . icon('chev-right', 20) . '</a>';
         }
         echo '</div></section>';
     }
@@ -149,36 +152,48 @@ $summary = static function () use ($b, $active, $saved, $stateLabel, $stateTone,
         return '';
     }
     $choice = choices_text($saved);
-    $html = '<section class="card card-white stack-s"><div class="row">' . ui_tag($stateLabel, $stateTone) . '</div>';
-    if ($b['status'] === 'confermato') {
-        if (!empty($saved['formula']['name'])) {
-            $html .= '<p class="small muted">Formula ' . e((string) $saved['formula']['name']) . '</p>';
-        }
+    $ok = $b['status'] === 'confermato';
+    $html = '<section class="g-status' . ($ok ? ' is-ok' : ($b['status'] === 'scaduto' ? ' is-off' : '')) . '">'
+        . '<span class="g-status-ico" aria-hidden="true">' . icon($ok ? 'check' : ($b['status'] === 'scaduto' ? 'x' : 'clock'), 22) . '</span>'
+        . '<div class="g-status-body"><p class="g-status-title">' . e($stateLabel) . '</p>';
+    if ($ok) {
         if ($choice !== '') {
-            $html .= '<p><strong>' . e($choice) . '</strong></p>';
+            $html .= '<p class="g-status-choice">' . e($choice) . '</p>';
         }
-        if ((string) $b['variant'] !== '') {
-            $html .= '<p class="small">Variante richiesta: ' . e((string) $b['variant']) . '</p>';
+        $meta = [];
+        if (!empty($saved['formula']['name'])) {
+            $meta[] = 'Formula ' . (string) $saved['formula']['name'];
         }
         if ($pricesOn && $b['amount'] !== null && (float) $b['amount'] > 0) {
-            $html .= '<p class="small muted">Totale: ' . e(g_price((float) $b['amount'])) . '</p>';
+            $meta[] = 'Totale ' . g_price((float) $b['amount']);
+        }
+        if ($meta) {
+            $html .= '<p class="small muted">' . e(implode(' · ', $meta)) . '</p>';
+        }
+        if ((string) $b['variant'] !== '') {
+            $html .= '<p class="g-status-variant">' . icon('edit', 16) . '<span>Variante: ' . e((string) $b['variant']) . '</span></p>';
         }
     }
-    return $html . '</section>';
+    return $html . '</div></section>';
 };
 
 /* ---------- Sola lettura: orario passato o menù chiuso ---------- */
 if (!$open) {
-    echo '<div class="info-line">' . icon('clock') . '<span>L\'orario per rispondere è passato. Per cambiare chiama la reception'
-        . ((string) $venue['phone'] !== '' ? ': <a href="tel:' . e((string) $venue['phone']) . '">' . e(phone_show((string) $venue['phone'])) . '</a>' : '') . '.</span></div>';
     echo $summary();
+    echo '<div class="info-line">' . icon('clock') . '<span>Le risposte sono chiuse alle ' . e($limit) . '. Per cambiare chiama la reception'
+        . ((string) $venue['phone'] !== '' ? ': <a href="tel:' . e((string) $venue['phone']) . '">' . e(phone_show((string) $venue['phone'])) . '</a>' : '') . '.</span></div>';
     echo '<section class="card stack-s"><h2>Il menù</h2>';
     if ($menu['mode'] === 'foto' && (string) $menu['photo'] !== '') {
         echo '<img class="photo-preview" src="../uploads/' . e((string) $menu['photo']) . '" alt="Foto del menù: ' . e(mb_strtolower(g_meal_title($day, $meal))) . '">';
     } elseif ($courses) {
-        echo '<div class="list-line">';
+        echo '<div class="g-menu-read">';
         foreach ($courses as $course) {
-            echo '<div><p class="req-kind">' . e(PF_COURSES[$course]) . '</p><p>' . e(implode(' · ', array_map(static fn ($x) => (string) $x['name'], $data['courses'][$course]))) . '</p></div>';
+            echo '<div><p class="req-kind">' . e(PF_COURSES[$course]) . '</p><ul>';
+            foreach ($data['courses'][$course] as $x) {
+                $mineDish = (string) ($saved['dishes'][$course]['id'] ?? '') === (string) $x['id'] && $active;
+                echo '<li' . ($mineDish ? ' class="is-mine"' : '') . '>' . e((string) $x['name']) . ($mineDish ? ' <span class="sr-only">(la tua scelta)</span>' . icon('check', 16) : '') . '</li>';
+            }
+            echo '</ul></div>';
         }
         echo '</div>';
     } else {
@@ -199,7 +214,7 @@ if (!$open) {
 /* ---------- Scelta ---------- */
 if ($b && $b['status'] === 'confermato') {
     echo $summary();
-    echo '<p class="small muted">Puoi cambiare la scelta fino alle ' . e($limit) . '.</p>';
+    echo '<p class="small muted g-center">Puoi cambiare la scelta fino alle ' . e($limit) . '.</p>';
 }
 
 $price = static fn (float $v): string => $v > 0 ? g_price($v) : '';
@@ -285,20 +300,19 @@ if ($menu['mode'] === 'foto') {
     if ($data['extras']) {
         echo '<section class="card stack-s"><div class="card-head"><h2>Per finire</h2><span>Facoltativo</span></div>' . $chips('extras[]', $data['extras'], $sel['extras'], 'checkbox') . '</section>';
     }
-    if ($pricesOn && $anyPrice) {
-        echo '<div class="total-bar"><span>Totale</span><strong data-total>' . ($b && $b['amount'] !== null ? e(g_price((float) $b['amount'])) : '—') . '</strong></div>';
-    }
 }
+$showTotal = $menu['mode'] !== 'foto' && $pricesOn && $anyPrice;
 
-echo '<button type="submit" name="azione" value="conferma" class="btn btn-dark btn-big btn-block">' . icon('check', 20) . 'Confermo ' . e($word) . '</button>';
-echo '<div class="row g-actions">';
-if ($canVariant) {
-    echo '<button type="button" class="btn btn-line grow" data-show="var-box" aria-controls="var-box">Chiedo una variante</button>';
+if ($canVariant || ($active && !$locked)) {
+    echo '<div class="g-more">';
+    if ($canVariant) {
+        echo '<button type="button" class="btn btn-line grow" data-show="var-box" aria-controls="var-box">' . icon('edit', 18) . 'Chiedo una variante</button>';
+    }
+    if ($active && !$locked) {
+        echo '<button type="submit" name="azione" value="disdici" class="btn btn-line btn-danger grow" formnovalidate>' . icon('x', 18) . 'Disdico ' . e($word) . '</button>';
+    }
+    echo '</div>';
 }
-if ($active && !$locked) {
-    echo '<button type="submit" name="azione" value="disdici" class="btn btn-line btn-danger grow" formnovalidate>Disdico ' . e($word) . '</button>';
-}
-echo '</div>';
 if ($canVariant) {
     echo '<div class="card card-cream stack-s" id="var-box"' . ($sel['variant'] === '' ? ' hidden' : '') . '>'
         . '<label class="label" for="variante">Che variante vorresti?</label>'
@@ -306,5 +320,9 @@ if ($canVariant) {
         . '<p class="hint">La richiesta va approvata. Riceverai un avviso con la risposta. Se poi confermi senza variante, la richiesta viene annullata.</p>'
         . '<button type="submit" name="azione" value="variante" class="btn btn-dark btn-block">Invia la variante</button></div>';
 }
+// Totale e conferma restano in vista mentre si scelgono i piatti.
+echo '<div class="action-bar g-confirm">'
+    . ($showTotal ? '<div class="ab-total"><span>Totale</span><strong data-total>' . ($b && $b['amount'] !== null ? e(g_price((float) $b['amount'])) : '—') . '</strong></div>' : '')
+    . '<button type="submit" name="azione" value="conferma" class="btn btn-dark btn-big">' . icon('check', 20) . 'Confermo ' . e($word) . '</button></div>';
 echo '</form>';
 ui_guest_end();

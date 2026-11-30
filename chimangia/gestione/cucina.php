@@ -73,7 +73,7 @@ foreach ($k['groups'] as $g) {
     }
     echo '<div class="list-line">';
     foreach ($g['people'] as $p) {
-        echo '<div class="person"><div class="person-top"><span class="person-name">' . e($p['name']) . '</span>' . ($p['formula'] !== '' ? ui_tag($p['formula']) : '')
+        echo '<div class="person"><div class="person-top">' . ui_avatar($p['name'], 'avatar-sm') . '<span class="person-name">' . e($p['name']) . '</span>' . ($p['formula'] !== '' ? ui_tag($p['formula']) : '')
             . ($p['status'] === 'prenotato' && $status === 'pubblicato' ? ui_tag('Non ha ancora risposto', 'zaff') : '') . '</div>';
         if ($showNotes && $p['tags']) {
             echo '<div class="tags">' . ui_guest_tags($p['tags']) . '</div>';

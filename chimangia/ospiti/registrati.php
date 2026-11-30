@@ -72,25 +72,34 @@ if ($error !== '') {
     echo '<div class="notice notice-error" role="alert">' . e($error) . '</div>';
 }
 ?>
-<form method="post" action="registrati.php" class="form" novalidate data-once>
+<form method="post" action="registrati.php" class="stack-s" novalidate data-once>
   <?= spam_guard_fields() ?>
-  <div class="form-grid g-two">
-    <?= ui_field('first_name', 'Nome', $d['first_name'], ['required' => true, 'autocomplete' => 'given-name', 'attrs' => 'maxlength="80"']) ?>
-    <?= ui_field('last_name', 'Cognome', $d['last_name'], ['required' => true, 'autocomplete' => 'family-name', 'attrs' => 'maxlength="80"']) ?>
-  </div>
-  <?= ui_field('phone', 'Cellulare', $d['phone'], ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'placeholder' => '333 123 4567', 'hint' => 'È il numero con cui entrerai. Il locale lo usa anche per avvisarti del menù.']) ?>
-  <?= ui_field('email', 'Email', $d['email'], ['type' => 'email', 'autocomplete' => 'email', 'placeholder' => 'nome@email.it', 'hint' => 'Facoltativa: serve per recuperare la password.']) ?>
-  <?= ui_field('password', 'Password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password', 'hint' => 'Almeno 6 caratteri.']) ?>
-  <?= $withCompany ? g_company_field($venue, $d['company']) : '' ?>
-  <?php if ($dietList): ?>
-  <div class="field">
-    <span class="label" id="diete-l">Diete o intolleranze</span>
-    <?= ui_chips('diets[]', array_combine($dietList, $dietList), $d['diets']) ?>
-  </div>
-  <?php endif; ?>
-  <?= ui_field('needs', 'Altre esigenze (facoltativo)', $d['needs'], ['type' => 'textarea', 'rows' => 2, 'placeholder' => 'Es. allergia alla frutta secca', 'attrs' => 'maxlength="500"']) ?>
-  <?= ui_check('consent', 'Acconsento che ' . e((string) $venue['name']) . ' usi i dati su diete e intolleranze solo per preparare i miei pasti. Serve solo se ne hai indicate. <a href="../privacy/" target="_blank" rel="noopener">Informativa privacy</a>', $d['consent']) ?>
-  <?= captcha_field('../', $captchaError) ?>
+  <section class="card stack-s">
+    <div class="card-head"><h2>Chi sei</h2><span>Per entrare</span></div>
+    <div class="form-grid g-two">
+      <?= ui_field('first_name', 'Nome', $d['first_name'], ['required' => true, 'autocomplete' => 'given-name', 'attrs' => 'maxlength="80"']) ?>
+      <?= ui_field('last_name', 'Cognome', $d['last_name'], ['required' => true, 'autocomplete' => 'family-name', 'attrs' => 'maxlength="80"']) ?>
+    </div>
+    <?= ui_field('phone', 'Cellulare', $d['phone'], ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'placeholder' => '333 123 4567', 'hint' => 'È il numero con cui entrerai. Il locale lo usa anche per avvisarti del menù.']) ?>
+    <?= ui_field('email', 'Email', $d['email'], ['type' => 'email', 'autocomplete' => 'email', 'placeholder' => 'nome@email.it', 'hint' => 'Facoltativa: serve per recuperare la password.']) ?>
+    <?= ui_field('password', 'Password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password', 'hint' => 'Almeno 6 caratteri.']) ?>
+  </section>
+  <section class="card stack-s">
+    <div class="card-head"><h2><?= $withCompany ? 'Società e diete' : 'Diete' ?></h2><span>Per la cucina</span></div>
+    <?= $withCompany ? g_company_field($venue, $d['company']) : '' ?>
+    <?php if ($dietList): ?>
+    <div class="field">
+      <span class="label" id="diete-l">Diete o intolleranze</span>
+      <?= ui_chips('diets[]', array_combine($dietList, $dietList), $d['diets']) ?>
+    </div>
+    <?php endif; ?>
+    <?= ui_field('needs', 'Altre esigenze (facoltativo)', $d['needs'], ['type' => 'textarea', 'rows' => 2, 'placeholder' => 'Es. allergia alla frutta secca', 'attrs' => 'maxlength="500"']) ?>
+    <?= ui_check('consent', 'Acconsento che ' . e((string) $venue['name']) . ' usi i dati su diete e intolleranze solo per preparare i miei pasti. Serve solo se ne hai indicate. <a href="../privacy/" target="_blank" rel="noopener">Informativa privacy</a>', $d['consent']) ?>
+  </section>
+  <section class="card stack-s">
+    <div class="card-head"><h2>Ultimo passo</h2><span>Contro lo spam</span></div>
+    <?= captcha_field('../', $captchaError) ?>
+  </section>
   <button type="submit" class="btn btn-dark btn-big btn-block">Continua: <?= feature('hotel', $venue) ? 'notti e pasti' : 'i tuoi pasti' ?><?= icon('arrow', 20) ?></button>
   <p class="small muted g-center">Hai già un account? <a href="index.php?l=<?= e(rawurlencode((string) $venue['slug'])) ?>">Accedi</a></p>
 </form>

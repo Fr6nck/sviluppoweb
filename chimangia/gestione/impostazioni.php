@@ -148,5 +148,5 @@ echo '<section class="card"><div class="card-head"><h2>Messaggi</h2></div><div c
     . (feature('whatsapp', $v) ? ui_field('wa_text', 'Avviso menù su WhatsApp', (string) $s['wa_text'], ['type' => 'textarea', 'rows' => 4, 'hint' => 'Si riempiono da soli: {pasto} {giorno} {orario} {link} {locale}.']) : '')
     . '</div></section></div>';
 
-echo '<div class="row"><button type="submit" class="btn btn-dark btn-big">Salva le impostazioni</button></div></form>';
+echo '<div class="action-bar"><span class="action-note">Le modifiche valgono per i menù nuovi.</span><button type="submit" class="btn btn-dark">Salva le impostazioni</button></div></form>';
 ui_shell_end();

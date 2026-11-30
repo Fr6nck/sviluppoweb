@@ -384,6 +384,20 @@ img.pos-left { object-position: 26% 50%; }
   .tile, .tile:nth-child(n) { flex: 1 1 0; min-width: 0; background: var(--zafferano); }
   .tile:hover, .tile:nth-child(n):hover { flex-grow: 1.55; background: var(--blu); color: var(--bianco); }
 }
+/* Fotografia al passaggio del mouse: compare sotto un velo blu, il testo diventa bianco.
+ * Solo con mouse o trackpad: sui dispositivi touch le schede restano come sono. */
+.tile.has-media { position: relative; overflow: hidden; isolation: isolate; }
+.tile-media { position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none; }
+.tile-media picture, .tile-media img { display: block; width: 100%; height: 100%; }
+.tile-media img { object-fit: cover; scale: 1.06; }
+.tile-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(19, 41, 75, .5) 0%, rgba(19, 41, 75, .66) 42%, rgba(10, 24, 48, .88) 78%, rgba(10, 24, 48, .92) 100%); }
+@media (hover: hover) and (pointer: fine) {
+  .tile.has-media .tile-media { transition: opacity .5s var(--ease); }
+  .tile.has-media .tile-media img { transition: scale .9s var(--ease); }
+  .tile.has-media:hover .tile-media, .tile.has-media:focus-within .tile-media { opacity: 1; }
+  .tile.has-media:hover .tile-media img, .tile.has-media:focus-within .tile-media img { scale: 1; }
+  .tile.has-media:hover, .tile.has-media:focus-within, .tile.has-media:nth-child(n):hover { background: var(--blu); color: var(--bianco); }
+}
 
 /* ---------- Prezzi: pannello blu ---------- */
 .prices { display: flex; flex-direction: column; gap: 28px; }
@@ -590,6 +604,8 @@ img.pos-left { object-position: 26% 50%; }
   .js .how-stage .phone, .js .how-stage .kitchen-card { transform: none !important; }
   .feat-card:hover, .pk-card:hover { transform: none; }
   .tile:hover { flex-grow: 1; }
+  .tile-media img { scale: 1; transition: none !important; }
+  .tile.has-media .tile-media { transition: opacity .15s linear !important; }
   .btn:hover .arr, .btn:focus-visible .arr, .btn:active { transform: none; }
 }
 

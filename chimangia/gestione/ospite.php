@@ -118,9 +118,8 @@ if (is_post()) {
 }
 
 $statusTag = ui_tag(['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso'][$g['status']] ?? '', ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$g['status']] ?? '');
-$actions = '<a class="btn btn-line" href="ospiti.php">' . icon('back', 18) . 'Tutti gli ospiti</a>';
-ui_staff_start(guest_name($g), 'ospiti.php', ['eyebrow' => 'Scheda ospite' . ($g['company'] ? ' · ' . $g['company'] : ''), 'actions' => $actions]);
-echo '<div class="row">' . $statusTag . '<span class="muted small">Registrato il ' . e(data_it((string) $g['created_at'], false)) . ' · ultimo accesso: ' . e($g['last_login_at'] ? data_it((string) $g['last_login_at']) : 'mai') . '</span></div>';
+ui_staff_start(guest_name($g), 'ospiti.php', ['eyebrow' => 'Scheda ospite' . ($g['company'] ? ' · ' . $g['company'] : ''), 'back' => 'ospiti.php', 'back_label' => 'Ospiti']);
+echo '<div class="row">' . ui_avatar(guest_name($g), 'avatar-lg') . $statusTag . '<span class="muted small">Registrato il ' . e(data_it((string) $g['created_at'], false)) . ' · ultimo accesso: ' . e($g['last_login_at'] ? data_it((string) $g['last_login_at']) : 'mai') . '</span></div>';
 
 echo '<div class="grid-2"><div class="stack">';
 

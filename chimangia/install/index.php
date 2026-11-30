@@ -29,7 +29,7 @@ function install_page(string $title, string $body): never
         . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
         . '<title>' . e($title) . ' · Installazione ChiMangia</title>'
         . '<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">'
-        . '<link rel="stylesheet" href="../assets/css/admin.css?v=' . CM_VERSION . '"></head>'
+        . '<link rel="stylesheet" href="../assets/css/install.css?v=' . CM_VERSION . '"></head>'
         . '<body class="admin auth"><main class="auth-box auth-wide" id="contenuto">'
         . '<p class="brand brand-auth">' . logo_svg(40) . '<span>ChiMangia</span></p>'
         . '<h1>' . e($title) . '</h1>' . $body . '</main></body></html>';

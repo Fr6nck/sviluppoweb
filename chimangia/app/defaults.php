@@ -146,10 +146,10 @@ function default_content(): array
             'visible' => true,
             'title' => 'Per *chi è*',
             'cards' => [
-                ['id' => 'w1', 'title' => 'Trattorie e ristoranti', 'text' => 'Con pranzo di lavoro e aziende convenzionate.'],
-                ['id' => 'w2', 'title' => 'Mense aziendali', 'text' => 'Piccole e medie, gestite in proprio.'],
-                ['id' => 'w3', 'title' => 'Convitti e residenze', 'text' => 'Per studenti e lavoratori, con presenze ai pasti ogni giorno.'],
-                ['id' => 'w4', 'title' => 'Strutture con ristorante', 'text' => 'Che ospitano squadre di lavoratori in trasferta.'],
+                ['id' => 'w1', 'title' => 'Trattorie e ristoranti', 'text' => 'Con pranzo di lavoro e aziende convenzionate.', 'photo' => 'esterno'],
+                ['id' => 'w2', 'title' => 'Mense aziendali', 'text' => 'Piccole e medie, gestite in proprio.', 'photo' => 'pranzo'],
+                ['id' => 'w3', 'title' => 'Convitti e residenze', 'text' => 'Per studenti e lavoratori, con presenze ai pasti ogni giorno.', 'photo' => 'camera'],
+                ['id' => 'w4', 'title' => 'Strutture con ristorante', 'text' => 'Che ospitano squadre di lavoratori in trasferta.', 'photo' => 'reception'],
             ],
         ],
 

@@ -42,8 +42,13 @@ function field(string $name, string $label, mixed $value = '', array $o = []): s
 
     $html = '<div class="field' . (isset($o['class']) ? ' ' . e($o['class']) : '') . '">';
 
-    if ($type === 'checkbox' || $type === 'switch') {
-        $html .= '<label class="check' . ($type === 'switch' ? ' switch' : '') . '" for="' . e($id) . '">'
+    if ($type === 'switch') {
+        $html .= '<label class="switch" for="' . e($id) . '"><span class="switch-text"><strong>' . e($label) . '</strong></span>'
+            . '<input type="hidden" name="' . e($name) . '" value="0">'
+            . '<input type="checkbox" value="1"' . $common . ($value ? ' checked' : '') . '>'
+            . '<span class="switch-track" aria-hidden="true"></span></label>';
+    } elseif ($type === 'checkbox') {
+        $html .= '<label class="check" for="' . e($id) . '">'
             . '<input type="hidden" name="' . e($name) . '" value="0">'
             . '<input type="checkbox" value="1"' . $common . ($value ? ' checked' : '') . '>'
             . '<span>' . e($label) . '</span></label>';
@@ -103,9 +108,9 @@ function rich_editor(string $name, string $value, string $id, string $common): s
 /** Pulsanti standard delle pagine di modifica. */
 function edit_actions(string $previewHref = '../anteprima.php'): string
 {
-    return '<div class="actions-bar">'
-        . '<button type="submit" name="azione" value="bozza" class="btn btn-line">Salva bozza</button>'
-        . '<button type="submit" name="azione" value="anteprima" class="btn btn-line" formtarget="_blank">Anteprima<span class="sr-only"> (si apre in una nuova scheda)</span></button>'
-        . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark">Pubblica<span class="arr" aria-hidden="true">→</span></button>'
+    return '<div class="action-bar edit-bar">'
+        . '<button type="submit" name="azione" value="bozza" class="btn btn-line">' . icon('check', 18) . 'Salva bozza</button>'
+        . '<button type="submit" name="azione" value="anteprima" class="btn btn-line" formtarget="_blank">' . icon('eye', 18) . 'Anteprima<span class="sr-only"> (si apre in una nuova scheda)</span></button>'
+        . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark">Pubblica' . icon('arrow', 18) . '</button>'
         . '</div>';
 }

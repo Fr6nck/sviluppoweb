@@ -51,7 +51,7 @@ Il pannello è su `https://tuodominio.it/admin/`.
 | Voce | Cosa si fa |
 | --- | --- |
 | **Cruscotto** | Richieste nuove, ultime 5 richieste, data dell'ultima pubblicazione, bozze in sospeso con *Pubblica tutto*. |
-| **Fotografie** | In *Apertura* scegli la disposizione (slider a tutta larghezza oppure foto a lato del testo) e fino a 6 fotografie: con più di una l'apertura diventa uno slider (con pausa e puntini). In *Il problema* e *Una giornata* scegli tra le fotografie e le illustrazioni del progetto, oppure un'immagine caricata da *Media*. |
+| **Fotografie** | In *Apertura* scegli la disposizione (slider a tutta larghezza oppure foto a lato del testo) e fino a 6 fotografie: con più di una l'apertura diventa uno slider (con pausa e puntini). In *Il problema* e *Una giornata* scegli tra le fotografie e le illustrazioni del progetto, oppure un'immagine caricata da *Media*. In *Per chi è* ogni scheda ha una fotografia che compare sotto un velo blu al passaggio del mouse (sul telefono le schede restano gialle). |
 | **Aspetto** | Colori in proporzione 60 / 30 / 10: bianco e crema, blu notte, zafferano. *Il problema* e *Contatti* hanno una fotografia di sfondo a tutta larghezza (si sceglie nelle rispettive pagine; senza foto il fondo è blu). In *Come funziona* una dimostrazione animata mostra il telefono del cliente e la scheda della cucina: i testi sono in *Apertura*. Le animazioni si spengono da sole per chi ha chiesto "meno movimento" al proprio dispositivo. |
 | **Titoli** | Il testo tra `*asterischi*` esce in corsivo, es. `Come *funziona*`. |
 | **Contenuti** | Una pagina per ogni sezione: testi, pulsanti (testo e destinazione), Mostra/Nascondi. Le schede si aggiungono, eliminano e riordinano trascinando la maniglia ⠿ o con le frecce. Le icone si scelgono dalla libreria del progetto. |
@@ -136,6 +136,14 @@ I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sem
 - **Backup:** copia completa del database (`.sql.gz`) a richiesta e ogni giorno in automatico, con il numero di copie da tenere. Per ripristinare si importa il file da phpMyAdmin.
 - **Registro:** tutto quello che succede nei locali, con filtro.
 - **Esportazione ed eliminazione** dei dati di un locale (JSON), per le richieste sulla privacy.
+
+### Sul telefono, come un'app
+Pannello del locale, super admin, pannello del sito e area ospiti condividono la stessa struttura:
+- **computer:** menu laterale blu e barra in alto in cui compare il titolo della pagina quando si scorre;
+- **telefono e tablet:** barra in alto con logo o freccia indietro, barra delle sezioni in basso (quattro sezioni più *Altro*, che apre tutto il menu e l'uscita) e pulsanti di salvataggio che restano in vista sopra la barra;
+- **avvisi** a comparsa che spariscono da soli (gli errori e i messaggi con password o collegamenti restano finché non si chiudono), **conferme** in una finestra dell'app invece di quella del browser, pulsanti che mostrano l'attesa dopo il tocco, passaggio morbido tra le pagine nei browser che lo supportano.
+
+Il pannello del locale e l'area ospiti si possono aggiungere alla schermata Home del telefono (*Condividi → Aggiungi a Home* su iPhone, *Installa app* su Android): si aprono a tutto schermo, con il nome del locale.
 
 ### Lavori periodici
 Chiusura dei menù all'orario limite, invio delle email in coda, pulizie e backup giornaliero partono da soli a fine richiesta, quando qualcuno usa la piattaforma. Per farli girare anche senza visite si può aggiungere un cron ogni 5 minuti sull'indirizzo indicato in *Super admin → Sistema* (`cron.php?k=…`).
