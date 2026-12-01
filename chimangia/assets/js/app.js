@@ -135,6 +135,12 @@
     $$('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
 
+  /* ---------- Schede scorrevoli su telefono: quella aperta resta in vista ---------- */
+  $$('.tabs-scroll [aria-current]').forEach(function (a) {
+    var box = a.closest('.tabs-scroll');
+    box.scrollLeft += a.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - a.offsetWidth) / 2;
+  });
+
   /* ---------- Invio automatico al cambio (filtri, selettori) ---------- */
   $$('[data-autosubmit]').forEach(function (el) {
     el.addEventListener('change', function () { if (el.form) { el.form.submit(); } });

@@ -77,9 +77,13 @@ Nei testi brevi si possono usare due segnaposto:
 - `{sconto}`: la percentuale dell'offerta di lancio, es. "30%";
 - `{prezzo_da}`: il canone mensile più basso, es. "29 €".
 
-### Ruoli
-- **Amministratore:** tutto, compresi utenti, impostazioni, backup e registro.
-- **Redattore:** contenuti, prezzi, domande frequenti, richieste, media e storico.
+### Ruoli della console
+Dalla 5.3 il pannello del sito e il super admin sono una console sola, con un solo menu e tre ruoli.
+- **Fornitore:** tutto. È l'unico che vede i clienti della piattaforma, i loro dati, il sistema e i backup del database.
+- **Amministratore del sito:** contenuti, utenti (redattori e amministratori del sito), email e impostazioni, backup dei contenuti e registro delle azioni. Non entra nei locali.
+- **Redattore:** contenuti, prezzi, domande frequenti, richieste, immagini e storico.
+
+Con l'aggiornamento alla 5.3 chi era «Amministratore» diventa Fornitore (prima quel ruolo apriva già il super admin: non perde nulla). Se vuoi dare a qualcuno solo il sito, portalo ad «Amministratore del sito» da *Utenti*. Deve restare sempre almeno un Fornitore attivo.
 
 ---
 
@@ -92,7 +96,7 @@ Tre aree, ognuna con il suo accesso e la sua sessione.
 | **Registrazione del locale** | `/registrati/` | Il titolare: crea il locale e parte la prova gratuita. |
 | **Pannello del locale** | `/accedi/` → `/gestione/` | Titolare, reception, cucina (con l'email). |
 | **Area ospiti** | `/ospiti/?l=codice-del-locale` | I clienti del locale, dal telefono. Per registrarsi serve il collegamento (o il codice) del locale; per entrare basta cellulare e password, anche da `/accedi/` o da `/ospiti/` senza codice. |
-| **Super admin** | `/superadmin/` (oppure *Clienti e piattaforma* nel pannello del sito) | Il fornitore: stesso accesso dell'Amministratore di `/admin/`. |
+| **Console del fornitore** | `/superadmin/` e `/admin/` (stesso accesso, stesso menu) | Il fornitore: clienti, sito e sistema. Le pagine dei clienti chiedono il ruolo Fornitore. |
 
 Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i testi e le destinazioni si cambiano in *Intestazione*.
 
@@ -120,7 +124,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | **Prospetti e stampe** | Foglio cucina e camere della settimana, pronti per la stampa o il PDF. | stampe |
 | **Riepilogo mensile** | Pasti, notti e importi per società; CSV per Excel. | prezzi |
 | **Impostazioni** | Dati del locale, pasti serviti, orari limite, giorni di chiusura, prezzi e formule, diete, messaggi. | impostazioni |
-| **Staff** | Accessi di reception e cucina, ruoli, collegamento per la password. | staff |
+| **Staff e permessi** | Accessi di reception e cucina, ruoli, collegamento per la password. Il titolare regola da qui cosa può fare ogni ruolo. | staff |
 | **Abbonamento** | Stato della prova o del piano, clienti del mese, richiesta di attivazione. | titolare |
 
 #### Regole che tengono giusti i numeri (dalla 5.2)
@@ -134,19 +138,24 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 - **Varianti:** la variante chiesta o approvata resta quando l'ospite cambia i piatti; si toglie con la sua casella. *Disdico* chiede conferma.
 - **Diete:** se il locale rinomina o toglie una voce, quella di chi l'aveva resta finché non viene tolta a mano.
 
-I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sempre tutti i permessi; per gli altri ruoli i permessi si regolano locale per locale dal super admin. Ogni controllo è fatto lato server.
+Il menu è diviso in quattro gruppi: **Giornata** (Oggi, Cucina, Menù e pasti, Richieste), **Persone** (Registrazioni, Ospiti, Società, Camere), **Conti** (Riepilogo mensile, Prospetti e stampe) e **Il locale**. Chi ha solo i permessi della cucina parte dalla pagina Cucina e non vede «Oggi». Su telefono il numero delle registrazioni e delle richieste in attesa compare sulla scheda «Oggi», dove sono elencate. La scheda di un ospite è divisa in quattro parti (Pasti, Dati e accesso, Notti, Storico); l'elenco degli ospiti su telefono è una riga per persona; in cucina, oltre i 40 coperti, ogni società si apre con un tocco.
 
-### Super admin (`/superadmin/`)
-- **Clienti:** elenco dei locali con stato, piano, scadenza della prova e clienti del mese; nuovo cliente; scheda con dati, note interne, attivazione, sospensione, proroga della prova.
+I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sempre tutti i permessi; per gli altri ruoli i permessi li regola il titolare da *Staff e permessi* (oppure il fornitore dalla scheda del cliente). Ogni controllo è fatto lato server. Se il locale è sospeso o la prova è finita, il titolare arriva alla pagina dell'abbonamento; gli altri leggono che il servizio è sospeso e che devono avvisare il titolare.
+
+### Console del fornitore (`/superadmin/` e `/admin/`)
+Un solo menu: **Piattaforma** (Clienti, Funzioni e permessi), **Sito** (cruscotto, richieste, i contenuti in un gruppo che si apre, immagini, storico), **Sistema** (Sistema, Backup, Registro, Email e impostazioni, Utenti).
+- **Clienti:** elenco dei locali con stato, piano, scadenza della prova e clienti del mese; nuovo cliente. La ricerca trova anche le persone, in tutti i locali: email o nome di chi lavora in un locale, nome o cellulare di un ospite.
+- **Scheda del cliente**, in cinque parti: *Dati e stato* (dati, note interne, attivazione, sospensione, proroga della prova, utilizzo), *Funzioni e permessi*, *Staff* (cambio dell'email di accesso, passaggio della titolarità, collegamento per la password), *Attività* (ultimi eventi ed email del locale, con l'esito di ogni invio), *Dati e privacy* (esportazione ed eliminazione).
 - **Locale demo:** in *Clienti*, un pulsante crea «Locanda Demo», un albergo con ristorante già pieno di dati di prova: 12 ospiti di 4 società, 6 camere, tre settimane di pasti con importi, i menù di oggi e di domani, due registrazioni da confermare (una con una società doppione da unire) e alcune richieste in attesa. La scheda mostra gli accessi da titolare, reception, cucina e ospite e una password casuale unica per tutti, nuova a ogni generazione. Le email degli accessi finiscono in `@demo.invalid`, quindi non parte nessun messaggio; i cellulari degli ospiti sono `300 000 0001`–`0012`. *Ricrea con le date di oggi* riparte da capo, *Elimina* toglie tutto. La demo resta fuori dai numeri d'insieme.
 - **Funzioni attive:** undici interruttori per locale (modulo Hotel, menù a scelta, menù in foto, varianti, società, formule, prezzi per piatto, riepilogo mensile, avvisi nell'area ospiti, email, WhatsApp).
 - **Permessi dei ruoli:** la tabella permesso × ruolo di ogni locale.
 - **Entra nel pannello:** accesso di assistenza al pannello di un locale, con un collegamento monouso valido un minuto; resta scritto nel registro come «fornitore».
 - **Funzioni e permessi predefiniti** per i locali nuovi, durata della prova, registrazioni aperte o chiuse, avviso a tutti i locali.
 - **Sistema e manutenzione:** controlli (PHP, estensioni, cartelle, email, lavori periodici), modalità manutenzione della piattaforma, coda delle email, registro degli errori.
-- **Backup:** copia completa del database (`.sql.gz`) a richiesta e ogni giorno in automatico, con il numero di copie da tenere. Un backup compare nell'elenco solo quando è completo (viene scritto con un nome provvisorio e rinominato alla fine); se quello automatico non riesce, il motivo compare in *Clienti*, in *Backup* e in *Sistema*, e si riprova dopo tre ore. Le immagini caricate si scaricano a parte, in uno zip. Per ripristinare si importa il file da phpMyAdmin.
-- **Registro:** tutto quello che succede nei locali, con filtro.
-- **Esportazione ed eliminazione** dei dati di un locale (JSON), per le richieste sulla privacy.
+- **Backup:** una pagina sola per il database, le immagini e i contenuti del sito (questi ultimi si ricaricano da lì). Copia completa del database (`.sql.gz`) a richiesta e ogni giorno in automatico, con il numero di copie da tenere. Un backup compare nell'elenco solo quando è completo (viene scritto con un nome provvisorio e rinominato alla fine); se quello automatico non riesce, il motivo compare in *Clienti*, in *Backup* e in *Sistema*, e si riprova dopo tre ore. Le immagini caricate si scaricano a parte, in uno zip. Per ripristinare si importa il file da phpMyAdmin.
+- **Registro:** uno solo, con due fonti: ciò che accade nei locali e ciò che accade nella console (accessi, utenti, sito, azioni del fornitore). A pagine, con ricerca.
+- **Sistema:** oltre ai controlli, i due interruttori di manutenzione uno accanto all'altro (piattaforma e sito pubblico) e l'esito dell'aggiornamento del database.
+- **Esportazione ed eliminazione** dei dati di un locale (JSON), per le richieste sulla privacy. L'esportazione non contiene le note interne del fornitore; l'eliminazione avviene in un'unica operazione (o tutta o niente).
 
 ### Sul telefono, come un'app
 Pannello del locale, super admin, pannello del sito e area ospiti condividono la stessa struttura:
@@ -196,8 +205,11 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
    - la cartella `uploads/`;
    - la cartella dati privata.
 3. Apri il sito o un pannello: se la versione è cambiata, il database viene aggiornato da solo. Le tabelle mancanti vengono create e i contenuti esistenti non vengono toccati.
+4. Controlla *Sistema*: versione e database devono avere lo stesso numero. Se un passo dell'aggiornamento non riesce, il sito resta aperto (alcune pagine possono non funzionare), *Sistema* mostra l'errore e il pulsante *Riprova adesso*, e l'errore finisce anche nel registro degli errori. Un solo aggiornamento alla volta: se due visite arrivano insieme, la seconda aspetta.
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
+
+La 5.3 cambia i ruoli della console: chi era «Amministratore» diventa «Fornitore» (vedi *Ruoli della console*).
 
 La 5.2 aggiunge una colonna alle tabelle dei pasti e delle notti (la società di quel giorno). Ai pasti e alle notti già presenti viene assegnata la società che l'ospite ha al momento dell'aggiornamento: prima non era registrata.
 
