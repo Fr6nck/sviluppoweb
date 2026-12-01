@@ -59,6 +59,43 @@ if (is_post()) {
             pf_flash('ok', $has ? 'Diete ed esigenze aggiornate: la cucina le vede accanto al tuo nome.' : 'Diete ed esigenze cancellate.');
             redirect('profilo.php');
         }
+    } elseif ($form === 'telefono') {
+        $new = phone_normalize(post('phone_new'));
+        $hash = (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$id, $venue['id']]);
+        if ($new === '') {
+            $error = 'Scrivi un numero di cellulare valido.';
+        } elseif ($new === (string) $me['phone']) {
+            $error = 'È già il tuo numero.';
+        } elseif (!password_verify((string) ($_POST['current_tel'] ?? ''), $hash)) {
+            $error = 'La password non è corretta.';
+        } elseif (q_value('SELECT 1 FROM ' . t('guests') . ' WHERE venue_id = ? AND phone = ? AND id <> ?', [$venue['id'], $new, $id])) {
+            $error = 'Con questo numero c\'è già un altro account in questo locale: chiedi alla reception.';
+        } else {
+            q('UPDATE ' . t('guests') . ' SET phone = ?, updated_at = ? WHERE id = ? AND venue_id = ?', [$new, now(), $id, $venue['id']]);
+            login_clear('g:' . $venue['id'] . ':' . $me['phone'], 'g:*:' . $me['phone']);
+            pf_event((int) $venue['id'], 'ospite_cellulare_cambiato', phone_show((string) $me['phone']) . ' → ' . phone_show($new));
+            pf_flash('ok', 'Numero cambiato: da ora entri con ' . phone_show($new) . '.');
+            redirect('profilo.php');
+        }
+    } elseif ($form === 'scarica') {
+        // Copia dei dati che il locale conserva su di te (diritto di accesso e portabilità).
+        pf_event((int) $venue['id'], 'ospite_dati_scaricati', '');
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="i-miei-dati-' . $venue['slug'] . '-' . date('Ymd') . '.json"');
+        echo json_encode(guest_export($venue, $id), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    } elseif ($form === 'elimina') {
+        $hash = (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$id, $venue['id']]);
+        if (!password_verify((string) ($_POST['current_del'] ?? ''), $hash)) {
+            $error = 'La password non è corretta: l\'account non è stato eliminato.';
+        } elseif (post('sicuro') !== '1') {
+            $error = 'Spunta la casella per confermare.';
+        } else {
+            guest_anonymize($venue, $id);
+            guest_logout();
+            pf_flash('ok', 'Il tuo account è stato eliminato. I pasti già consumati restano al locale senza il tuo nome; quelli da domani in poi sono stati disdetti.');
+            redirect('index.php?l=' . rawurlencode((string) $venue['slug']));
+        }
     } elseif ($form === 'password') {
         $new = (string) ($_POST['password'] ?? '');
         $hash = (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$id, $venue['id']]);
@@ -119,7 +156,7 @@ ob_start();
     <?= ui_field('first_name', 'Nome', $v['first_name'], ['required' => true, 'autocomplete' => 'given-name', 'attrs' => 'maxlength="80"']) ?>
     <?= ui_field('last_name', 'Cognome', $v['last_name'], ['required' => true, 'autocomplete' => 'family-name', 'attrs' => 'maxlength="80"']) ?>
   </div>
-  <?= ui_field('phone_show', 'Cellulare', phone_show((string) $me['phone']), ['type' => 'tel', 'attrs' => 'readonly', 'hint' => 'È il numero con cui entri. Per cambiarlo chiedi alla reception.']) ?>
+  <?= ui_field('phone_show', 'Cellulare', phone_show((string) $me['phone']), ['type' => 'tel', 'attrs' => 'readonly', 'hint' => 'È il numero con cui entri: si cambia da «Cellulare», qui sotto.']) ?>
   <?= ui_field('email', 'Email', $v['email'], ['type' => 'email', 'autocomplete' => 'email', 'placeholder' => 'nome@email.it', 'hint' => 'Facoltativa: serve per recuperare la password' . (feature('email', $venue) ? ' e per ricevere gli avvisi.' : '.')]) ?>
   <?php if ($withCompany && $companyLocked) : ?>
     <?= ui_field('company_show', 'Società per cui lavori', $company !== '' ? $company : '—', ['attrs' => 'readonly', 'hint' => 'Per cambiarla chiedi alla reception: decide a chi va il conto dei pasti.']) ?>
@@ -157,6 +194,45 @@ ob_start();
 </form>
 <?php
 echo $row('key', 'Password', 'Cambiala quando vuoi', $form === 'password', (string) ob_get_clean());
+
+ob_start();
+?>
+<form method="post" action="profilo.php" class="stack-s" novalidate>
+  <?= csrf_field() ?><input type="hidden" name="azione" value="telefono">
+  <?= ui_field('phone_new', 'Nuovo numero', $form === 'telefono' ? post('phone_new') : '', ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'attrs' => 'inputmode="tel"']) ?>
+  <?= ui_field('current_tel', 'La tua password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password', 'hint' => 'Vale per ' . $venue['name'] . '. Da quel momento entri con il numero nuovo.']) ?>
+  <button type="submit" class="btn btn-dark btn-block">Cambia il numero</button>
+</form>
+<?php
+echo $row('phone', 'Cellulare', phone_show((string) $me['phone']), $form === 'telefono', (string) ob_get_clean());
+?>
+</div>
+
+<p class="rows-group">I tuoi pasti e i tuoi dati</p>
+<div class="set-group">
+  <a class="row-link" href="storico.php"><span class="row-ico"><?= icon('history') ?></span><span class="row-text">Pasti passati<small>Mese per mese<?= !empty($venue['settings']['guest_totals']) && (string) $venue['settings']['price_mode'] !== 'nessuno' ? ', con il totale' : '' ?></small></span><?= icon('chev-right', 18) ?></a>
+<?php
+ob_start();
+?>
+<p class="small">Un file con tutto quello che <?= e((string) $venue['name']) ?> conserva su di te: dati, diete, pasti, notti, richieste e avvisi.</p>
+<form method="post" action="profilo.php">
+  <?= csrf_field() ?><input type="hidden" name="azione" value="scarica">
+  <button type="submit" class="btn btn-line btn-block"><?= icon('download', 18) ?>Scarica i miei dati</button>
+</form>
+<?php
+echo $row('download', 'Scarica i tuoi dati', 'Una copia in un file', false, (string) ob_get_clean());
+
+ob_start();
+?>
+<p class="small">Cancelliamo nome, cellulare, email, diete e note. I pasti già consumati restano al locale senza il tuo nome, perché li deve contare; quelli da domani in poi vengono disdetti. Non si può annullare.</p>
+<form method="post" action="profilo.php" class="stack-s" novalidate>
+  <?= csrf_field() ?><input type="hidden" name="azione" value="elimina">
+  <?= ui_field('current_del', 'La tua password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password']) ?>
+  <?= ui_check('sicuro', 'Voglio eliminare il mio account') ?>
+  <button type="submit" class="btn btn-danger btn-block">Elimina il mio account</button>
+</form>
+<?php
+echo $row('trash', 'Elimina il tuo account', 'Cancella i tuoi dati personali', $form === 'elimina', (string) ob_get_clean());
 ?>
 </div>
 

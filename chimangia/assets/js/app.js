@@ -135,6 +135,11 @@
     $$('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
 
+  /* ---------- Area ospiti: pagina «senza connessione» quando manca la rete ---------- */
+  if ('serviceWorker' in navigator && d.body.classList.contains('pf-guest') && /\/ospiti\//.test(window.location.pathname)) {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+  }
+
   /* ---------- Piatti già usati: scegliendone uno si riempiono prezzo e allergeni (se vuoti) ---------- */
   d.addEventListener('change', function (e) {
     var input = e.target;

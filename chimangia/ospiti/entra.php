@@ -17,7 +17,7 @@ if (!$row || !pf_token_use('guest_entry', $token)) {
 }
 $g = q_one('SELECT id, venue_id, status FROM ' . t('guests') . ' WHERE id = ?', [(int) $row['subject_id']]);
 $venue = $g ? venue_get((int) $g['venue_id']) : null;
-if (!$g || !$venue || $g['status'] === 'bloccato') {
+if (!$g || !$venue || in_array($g['status'], ['bloccato', 'eliminato'], true)) {
     pf_flash('error', 'Questo accesso non è disponibile. Rivolgiti alla reception.');
     redirect('index.php');
 }

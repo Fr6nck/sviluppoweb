@@ -198,7 +198,7 @@ echo '<div class="kpis">'
       <?php endforeach; ?>
       <?php foreach ($guestHits as $h): ?>
       <div class="row-between"><span><strong><?= e(guest_name($h)) ?></strong> <span class="muted small"><?= e(phone_show((string) $h['phone'])) ?></span></span>
-        <span class="tags"><?= ui_tag(['confermato' => 'Ospite', 'attesa' => 'Ospite da confermare', 'bloccato' => 'Ospite sospeso'][$h['status']] ?? 'Ospite', 'soft') ?><a href="cliente.php?id=<?= (int) $h['venue_id'] ?>"><?= e($h['venue']) ?></a></span></div>
+        <span class="tags"><?= ui_tag(['confermato' => 'Ospite', 'attesa' => 'Ospite da confermare', 'bloccato' => 'Ospite sospeso', 'eliminato' => 'Ospite eliminato'][$h['status']] ?? 'Ospite', 'soft') ?><a href="cliente.php?id=<?= (int) $h['venue_id'] ?>"><?= e($h['venue']) ?></a></span></div>
       <?php endforeach; ?>
     </div>
     <p class="hint">Fino a 20 persone dello staff e 20 ospiti. Per aprire la scheda di un ospite entra nel pannello del suo locale.</p>

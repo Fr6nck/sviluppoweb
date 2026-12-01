@@ -532,3 +532,67 @@ function menu_publish_problem(array $venue, array $menu): ?string
     }
     return null;
 }
+
+/* =====================================================================
+ * Dati personali dell'ospite: copia scaricabile ed eliminazione
+ * ===================================================================== */
+
+/** Tutto quello che il locale conserva sull'ospite, in chiaro (senza password). */
+function guest_export(array $venue, int $guestId): array
+{
+    $g = guest_get((int) $venue['id'], $guestId) ?? [];
+    unset($g['password_hash'], $g['staff_note']);
+    $meals = [];
+    foreach (q('SELECT * FROM ' . t('bookings') . ' WHERE venue_id = ? AND guest_id = ? ORDER BY day, meal DESC', [$venue['id'], $guestId])->fetchAll() as $b) {
+        $meals[] = ['giorno' => $b['day'], 'pasto' => $b['meal'], 'stato' => $b['status'], 'scelte' => choices_text(choices_decode((string) $b['choices'])),
+            'variante' => $b['variant'], 'importo' => $b['amount'] !== null ? (float) $b['amount'] : null];
+    }
+    return [
+        'locale' => $venue['name'], 'esportato_il' => now(),
+        'ospite' => ['nome' => $g['first_name'] ?? '', 'cognome' => $g['last_name'] ?? '', 'cellulare' => $g['phone'] ?? '', 'email' => $g['email'] ?? '',
+            'societa' => $g['company'] ?? null, 'diete' => guest_diets($g), 'esigenze' => $g['needs'] ?? '', 'nota_per_la_cucina' => $g['kitchen_note'] ?? '',
+            'consenso_diete_il' => $g['consent_at'] ?? null, 'registrato_il' => $g['created_at'] ?? null, 'ultimo_accesso' => $g['last_login_at'] ?? null],
+        'pasti' => $meals,
+        'notti' => q('SELECT day AS giorno, status AS stato FROM ' . t('nights') . ' WHERE venue_id = ? AND guest_id = ? ORDER BY day', [$venue['id'], $guestId])->fetchAll(),
+        'richieste' => q('SELECT kind AS tipo, day AS giorno, meal AS pasto, body AS testo, status AS stato, created_at AS inviata_il FROM ' . t('requests') . ' WHERE venue_id = ? AND guest_id = ? ORDER BY id', [$venue['id'], $guestId])->fetchAll(),
+        'avvisi' => q('SELECT title AS titolo, body AS testo, created_at AS il FROM ' . t('notices') . ' WHERE venue_id = ? AND guest_id = ? ORDER BY id', [$venue['id'], $guestId])->fetchAll(),
+    ];
+}
+
+/**
+ * L'ospite elimina il suo account. Nome, contatti, diete e note vengono cancellati; i pasti già consumati restano
+ * (senza nome) perché il locale li ha serviti e li deve contare nel riepilogo del mese; quelli futuri vengono disdetti.
+ */
+function guest_anonymize(array $venue, int $guestId): void
+{
+    $vid = (int) $venue['id'];
+    $g = q_one('SELECT * FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$guestId, $vid]);
+    if (!$g) {
+        return;
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        q(
+            'UPDATE ' . t('guests') . " SET first_name = 'Ospite', last_name = 'eliminato', phone = ?, email = '', password_hash = ?, diets = '', needs = '', kitchen_note = '',
+             staff_note = '', consent_at = NULL, status = 'eliminato', updated_at = ? WHERE id = ?",
+            ['x' . $guestId, password_hash(random_token(16), PASSWORD_DEFAULT), now(), $guestId]
+        );
+        q('UPDATE ' . t('bookings') . " SET status = 'disdetto', updated_at = ? WHERE guest_id = ? AND day > ? AND status IN ('prenotato', 'confermato')", [now(), $guestId, today()]);
+        q('UPDATE ' . t('nights') . " SET status = 'disdetta', updated_at = ? WHERE guest_id = ? AND day > ? AND status <> 'disdetta'", [now(), $guestId, today()]);
+        q('UPDATE ' . t('requests') . " SET status = 'rifiutata', staff_note = 'Account eliminato', handled_at = ? WHERE guest_id = ? AND status = 'attesa'", [now(), $guestId]);
+        q('UPDATE ' . t('requests') . " SET body = '' WHERE guest_id = ? AND kind = 'variante'", [$guestId]);
+        q('UPDATE ' . t('bookings') . " SET variant = '' WHERE guest_id = ?", [$guestId]);
+        q('DELETE FROM ' . t('notices') . ' WHERE guest_id = ?', [$guestId]);
+        q("UPDATE " . t('events') . " SET actor_name = 'Ospite eliminato' WHERE venue_id = ? AND actor = 'ospite' AND actor_id = ?", [$vid, $guestId]);
+        if ((string) $g['email'] !== '') {
+            q('DELETE FROM ' . t('outbox') . ' WHERE to_email = ? AND venue_id = ?', [$g['email'], $vid]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    login_clear('g:' . $vid . ':' . $g['phone'], 'g:*:' . $g['phone']);
+    pf_event($vid, 'ospite_account_eliminato', 'dall\'ospite', 'sistema');
+}

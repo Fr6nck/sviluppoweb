@@ -160,7 +160,7 @@ if (is_post()) {
     redirect($self);
 }
 
-$statusTag = ui_tag(['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso'][$g['status']] ?? '', ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$g['status']] ?? '');
+$statusTag = ui_tag(['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso', 'eliminato' => 'Account eliminato dall\'ospite'][$g['status']] ?? '', ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$g['status']] ?? '');
 // Quattro parti, una alla volta: su telefono la scheda era una pagina sola lunga più di cinquemila pixel.
 $tabs = ['pasti' => 'Pasti', 'dati' => 'Dati e accesso'] + ($hotel ? ['notti' => 'Notti'] : []) + ['storico' => 'Storico'];
 $tab = isset($tabs[get_param('t')]) ? get_param('t') : ($g['status'] === 'attesa' ? 'dati' : 'pasti');

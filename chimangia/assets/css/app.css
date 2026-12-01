@@ -638,6 +638,9 @@ button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: point
 .status-line { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--r-s); background: var(--crema-scura); font-size: 15px; }
 .status-line.live { background: var(--ok-bg); color: var(--ok); }
 .kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpis-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kpis-1 { grid-template-columns: minmax(0, 1fr); }
+.g-month { margin: 2px 0 6px; }
 .kpis-3 .kpi { min-height: 120px; }
 .btn-block.inline-form, .inline-form:has(> .btn-block) { display: flex; width: 100%; }
 @media (max-width: 640px) {

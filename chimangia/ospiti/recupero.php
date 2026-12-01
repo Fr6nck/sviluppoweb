@@ -32,7 +32,7 @@ if ($byEmail && is_post()) {
         $error = 'Troppe richieste. Riprova tra un\'ora oppure chiedi alla reception.';
     } else {
         pf_rate_hit('guest-reset-' . (int) $venue['id']);
-        $g = q_one('SELECT * FROM ' . t('guests') . " WHERE venue_id = ? AND phone = ? AND status <> 'bloccato'", [$venue['id'], $phone]);
+        $g = q_one('SELECT * FROM ' . t('guests') . " WHERE venue_id = ? AND phone = ? AND status NOT IN ('bloccato', 'eliminato')", [$venue['id'], $phone]);
         if ($g && (string) $g['email'] !== '') {
             $token = pf_token_create('guest_reset', (int) $g['id'], 3600);
             pf_mail_queue(

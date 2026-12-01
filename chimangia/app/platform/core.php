@@ -578,7 +578,7 @@ function guest_current(): ?array
         return null;
     }
     $row = q_one('SELECT * FROM ' . t('guests') . ' WHERE id = ?', [(int) $_SESSION['guest_id']]);
-    $venue = $row && $row['status'] !== 'bloccato' ? venue_get((int) $row['venue_id']) : null;
+    $venue = $row && !in_array($row['status'], ['bloccato', 'eliminato'], true) ? venue_get((int) $row['venue_id']) : null;
     if (!$venue) {
         guest_logout();
         return null;
@@ -627,6 +627,9 @@ function guest_find_by_login(string $phone, string $password): array
         if (!password_verify($password, (string) $g['password_hash'])) {
             continue;
         }
+        if ($g['status'] === 'eliminato') {
+            continue;
+        }
         if ($g['status'] === 'bloccato') {
             $blocked = true;
             continue;
@@ -651,7 +654,7 @@ function guest_login(array $venue, string $phone, string $password): ?string
     if (login_locked($key)) {
         return 'Troppi tentativi errati. Riprova tra ' . CM_LOGIN_LOCK_MINUTES . ' minuti oppure chiedi alla reception.';
     }
-    $g = $phone !== '' ? q_one('SELECT * FROM ' . t('guests') . ' WHERE venue_id = ? AND phone = ?', [$venue['id'], $phone]) : null;
+    $g = $phone !== '' ? q_one('SELECT * FROM ' . t('guests') . " WHERE venue_id = ? AND phone = ? AND status <> 'eliminato'", [$venue['id'], $phone]) : null;
     $hash = $g['password_hash'] ?? password_hash(random_token(8), PASSWORD_DEFAULT);
     if (!(password_verify($password, $hash) && $g !== null)) {
         login_record($key, false);

@@ -8,7 +8,7 @@ pf_boot('staff', '../');
 $me = staff_require('conferma');
 $v = $me['venue'];
 $vid = (int) $v['id'];
-$statuses = ['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso'];
+$statuses = ['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso', 'eliminato' => 'Account eliminato'];
 
 $new = ['first_name' => '', 'last_name' => '', 'phone' => '', 'email' => '', 'company' => ''];
 $formError = '';
