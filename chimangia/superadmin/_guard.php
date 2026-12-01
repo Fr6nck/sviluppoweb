@@ -2,7 +2,8 @@
 /**
  * Super admin — controllo d'accesso e funzioni comuni alle pagine del fornitore.
  * Va incluso da ogni pagina subito dopo pf_boot('super'): usa la stessa sessione
- * del pannello del sito (admin/) e lascia passare solo il ruolo Amministratore.
+ * del pannello del sito (admin/) e lascia passare solo il ruolo Fornitore: un amministratore
+ * del sito (contenuti, utenti, email) non vede i dati dei locali.
  */
 declare(strict_types=1);
 
@@ -13,9 +14,9 @@ if ($u === null) {
     $_SESSION['after_login'] = 'piattaforma.php';   // dopo l'accesso si torna qui, passando da admin/piattaforma.php
     redirect('../admin/login.php');
 }
-if ($u['role'] !== 'admin') {
+if (!is_provider($u)) {
     http_response_code(403);
-    ui_plain_page('Accesso non consentito', '<p class="lead">Questa area è riservata al fornitore di ChiMangia.</p>'
+    ui_plain_page('Accesso non consentito', '<p class="lead">Clienti, sistema e backup sono riservati al fornitore di ChiMangia. Il tuo ruolo è «' . e(CM_ROLES[$u['role']] ?? (string) $u['role']) . '»: gestisce il sito, non i locali.</p>'
         . '<p><a class="btn btn-line" href="../admin/">' . icon('back', 16) . 'Torna al pannello del sito</a></p>');
     exit;
 }

@@ -84,9 +84,9 @@ $sum = array_sum(array_column($list, 'size'));
 $ba = backup_auto_status();
 $images = count(array_filter(glob(CM_ROOT . '/uploads/*') ?: [], static fn ($f) => is_file($f) && preg_match('/\.(jpe?g|png|webp|gif|svg|avif)$/i', $f)));
 
-ui_super_start('Backup del *database*', 'backup.php', [
+ui_super_start('*Backup*', 'backup.php', [
     'eyebrow' => $list ? 'Ultimo: ' . date('d/m/Y H:i', $list[0]['time']) : 'Ancora nessun backup',
-    'lead' => 'Ogni backup contiene tutto: sito, locali, ospiti, menù e prenotazioni. I file restano nella cartella dati privata, mai raggiungibile dal web.',
+    'lead' => 'Tutte le copie in una pagina: il database completo (sito, locali, ospiti, menù, prenotazioni), le immagini caricate e i contenuti del sito. I file del database restano nella cartella dati privata, mai raggiungibile dal web.',
     'actions' => ui_post_btn('backup.php', ['azione' => 'crea'], icon('database', 18) . 'Crea un backup adesso', 'btn btn-dark'),
 ]);
 if ($ba['state'] === 'bad') {
@@ -137,10 +137,15 @@ if ($ba['state'] === 'bad') {
       <p class="small muted">Le foto dei menù e le immagini del sito non stanno nel database: il backup qui accanto non le contiene. Scaricale insieme a un backup, soprattutto prima di un aggiornamento.</p>
       <div class="row actions-row"><a class="btn btn-small btn-line" href="backup.php?immagini=1"><?= icon('download', 16) ?>Scarica le immagini (zip)</a></div>
     </section>
-    <section class="card">
-      <div class="card-head"><h2>Solo i contenuti del sito?</h2></div>
-      <p class="small muted">Testi, prezzi e domande frequenti del sito pubblico hanno il loro backup in formato JSON, con il ripristino dal pannello.</p>
-      <div class="row actions-row"><a class="btn btn-small btn-line" href="../admin/backup.php"><?= icon('globe', 16) ?>Backup dei contenuti</a></div>
+    <section class="card" id="contenuti">
+      <div class="card-head"><h2>Contenuti del sito</h2><p>File JSON</p></div>
+      <p class="small muted">Testi, prezzi, domande frequenti e impostazioni del sito pubblico, senza password. È l'unico backup che si ricarica da qui: prima di sostituire i contenuti, lo stato attuale viene salvato nello storico.</p>
+      <div class="row actions-row"><a class="btn btn-small btn-line" href="../admin/backup.php?scarica=1"><?= icon('download', 16) ?>Scarica i contenuti (JSON)</a></div>
+      <form method="post" action="../admin/backup.php" enctype="multipart/form-data" class="form" novalidate data-confirm="Sostituire contenuti e impostazioni del sito con quelli del file? Vengono pubblicati subito.">
+        <?= csrf_field() ?><input type="hidden" name="torna" value="console">
+        <div class="field"><label for="f-backup">Ricarica un file di contenuti (.json)</label><input type="file" id="f-backup" name="backup" accept="application/json,.json" required></div>
+        <div><button type="submit" class="btn btn-small btn-danger">Ricarica i contenuti</button></div>
+      </form>
     </section>
   </div>
 </div>

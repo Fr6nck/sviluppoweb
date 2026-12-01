@@ -10,7 +10,7 @@ $v = $me['venue'];
 $vid = (int) $v['id'];
 
 // Chi vede solo la cucina parte dalla cucina.
-if (!can('conferma', $me) && !can('richieste', $me) && !can('menu', $me) && can('presenti', $me)) {
+if (!staff_sees_today($me)) {
     redirect('cucina.php');
 }
 

@@ -22,9 +22,7 @@ require_once CM_APP . '/platform/core.php';
 
 require_installed('../');
 
-if ((string) setting('db_version', '') !== CM_VERSION) {
-    cm_migrate();
-}
+cm_update_db();
 
 security_headers(admin_csp());
 header('X-Robots-Tag: noindex, nofollow');
@@ -99,7 +97,7 @@ function admin_nav(array $user): array
         if (!is_file(CM_ROOT . '/admin/' . $file)) {
             continue; // pagina non ancora disponibile
         }
-        if ($role === 'admin' && ($user['role'] ?? '') !== 'admin') {
+        if (role_rank($user['role'] ?? '') < role_rank($role)) {
             continue;
         }
         $nav[] = [$href, $label, $ic, $href === 'richieste.php' ? $newLeads : 0, $group];
@@ -122,26 +120,11 @@ function admin_site_link(): string
 function admin_header(string $title, string $active = '', array $o = []): void
 {
     $u = current_user() ?? ['name' => '', 'role' => 'editor'];
-    $nav = admin_nav($u);
-    $newLeads = 0;
-    foreach ($nav as $it) {
-        if ($it[0] === 'richieste.php') {
-            $newLeads = (int) $it[3];
-        }
-    }
-    $banners = setting('maintenance', false)
-        ? '<div class="banner banner-zaff">' . icon('wrench') . '<span>Modalità manutenzione attiva: il pubblico vede la pagina d\'attesa.</span>'
-            . (($u['role'] ?? '') === 'admin' ? '<a class="btn btn-small btn-dark" href="impostazioni.php">Gestisci</a>' : '') . '</div>'
-        : '';
+    // Stessa navigazione del super admin: una console sola, con le voci che il ruolo può aprire.
     ui_shell([
-        'class' => 'pf-staff pf-admin', 'title' => $title, 'site' => 'Pannello del sito', 'active' => $active, 'nav' => $nav,
-        'tabs' => ui_tabs_pick($nav, ['index.php', 'richieste.php', 'sezione.php?s=hero', 'media.php', 'prezzi.php', 'profilo.php']),
-        'brand_sub' => 'Sito web', 'brand_note' => 'Pannello dei contenuti',
-        'who' => (string) ($u['name'] ?? ''), 'role' => CM_ROLES[$u['role'] ?? 'editor'] ?? '',
-        'banners' => $banners, 'bell' => $newLeads > 0 ? ['richieste.php', $newLeads] : null,
-        'logout' => 'logout.php', 'css' => '../assets/css/admin.css', 'js' => '../assets/js/admin.js', 'app_title' => 'ChiMangia',
+        'title' => $title, 'active' => $active, 'css' => '../assets/css/admin.css', 'js' => '../assets/js/admin.js',
         'actions' => (string) ($o['actions'] ?? '') . admin_site_link(),
-    ] + array_intersect_key($o, array_flip(['eyebrow', 'lead', 'back', 'back_label', 'narrow'])));
+    ] + array_intersect_key($o, array_flip(['eyebrow', 'lead', 'back', 'back_label', 'narrow'])) + console_shell($u, 'admin'));
 }
 
 function admin_footer(): void

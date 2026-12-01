@@ -27,6 +27,11 @@ if (preg_match("/define\('CM_VERSION', '([^']+)'\)/", (string) file_get_contents
     $version = $m[1];
 }
 
+if (!preg_match("/const CM_SCHEMA_VERSION = '([^']+)'/", (string) file_get_contents($root . '/app/schema.php'), $sm) || $sm[1] !== $version) {
+    fwrite(STDERR, "CM_VERSION ($version) e CM_SCHEMA_VERSION (" . ($sm[1] ?? '?') . ") non coincidono: allineale prima di creare lo zip.\n");
+    exit(1);
+}
+
 /** Percorsi relativi esclusi (espressioni regolari sul percorso con barre "/"). */
 $exclude = [
     '#^config\.php$#',

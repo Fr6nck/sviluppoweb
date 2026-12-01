@@ -1,5 +1,8 @@
 <?php
-/** Utenti del pannello: creazione, modifica, ruolo, disattivazione. Solo Amministratore. */
+/**
+ * Utenti della console: creazione, modifica, ruolo, disattivazione.
+ * L'amministratore del sito gestisce redattori e amministratori del sito; solo il fornitore crea o modifica un altro fornitore.
+ */
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/admin.php';
@@ -9,11 +12,18 @@ $editId = (int) (is_post() ? post('id') : get_param('id'));
 $isNew = get_param('nuovo') === '1' || (is_post() && $editId === 0);
 $errors = [];
 $form = ['name' => '', 'email' => '', 'role' => 'editor', 'active' => true];
+$provider = is_provider($me);
+// Ruoli che chi sta usando la pagina può assegnare.
+$roleOptions = $provider ? CM_ROLES : array_diff_key(CM_ROLES, ['fornitore' => 1]);
 
 if ($editId > 0) {
     $u = q_one('SELECT * FROM ' . t('users') . ' WHERE id = ?', [$editId]);
     if (!$u) {
         admin_message_page('Utente non trovato', 'L\'utente richiesto non esiste.');
+    }
+    if ($u['role'] === 'fornitore' && !$provider) {
+        http_response_code(403);
+        admin_message_page('Accesso non consentito', 'Gli utenti con il ruolo Fornitore li modifica solo un altro fornitore.');
     }
     $form = ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'active' => (bool) $u['active']];
 }
@@ -23,7 +33,7 @@ if (is_post()) {
     $form = [
         'name' => clean_text(post('name'), 120),
         'email' => mb_strtolower(clean_text(post('email'), 190)),
-        'role' => isset(CM_ROLES[post('role')]) ? post('role') : 'editor',
+        'role' => isset($roleOptions[post('role')]) ? post('role') : 'editor',
         'active' => post('active') === '1',
     ];
     $pass = (string) ($_POST['password'] ?? '');
@@ -40,15 +50,15 @@ if (is_post()) {
             $errors['password'] = $p;
         }
     }
-    if ($editId === (int) $me['id'] && ($form['role'] !== 'admin' || !$form['active'])) {
-        $errors['role'] = 'Non puoi togliere a te stesso il ruolo di Amministratore né disattivarti.';
-        $form['role'] = 'admin';
+    if ($editId === (int) $me['id'] && ($form['role'] !== $me['role'] || !$form['active'])) {
+        $errors['role'] = 'Non puoi cambiare il tuo ruolo né disattivarti: lo fa un altro utente con il tuo stesso ruolo.';
+        $form['role'] = (string) $me['role'];
         $form['active'] = true;
     }
-    if ($editId > 0 && ($form['role'] !== 'admin' || !$form['active'])) {
-        $admins = (int) q_value('SELECT COUNT(*) FROM ' . t('users') . " WHERE role = 'admin' AND active = 1 AND id <> ?", [$editId]);
-        if ($admins === 0) {
-            $errors['role'] = 'Deve restare almeno un Amministratore attivo.';
+    if ($editId > 0 && ($u['role'] ?? '') === 'fornitore' && ($form['role'] !== 'fornitore' || !$form['active'])) {
+        $others = (int) q_value('SELECT COUNT(*) FROM ' . t('users') . " WHERE role = 'fornitore' AND active = 1 AND id <> ?", [$editId]);
+        if ($others === 0) {
+            $errors['role'] = 'Deve restare almeno un Fornitore attivo: è l\'unico ruolo che gestisce i clienti e il sistema.';
         }
     }
 
@@ -73,9 +83,9 @@ if (is_post()) {
     flash('error', 'Controlla i campi evidenziati.');
 }
 
-admin_header($editId > 0 ? 'Modifica *utente*' : ($isNew ? 'Nuovo *utente*' : 'Utenti del *pannello*'), 'utenti.php', $editId > 0 || $isNew
+admin_header($editId > 0 ? 'Modifica *utente*' : ($isNew ? 'Nuovo *utente*' : 'Utenti della *console*'), 'utenti.php', $editId > 0 || $isNew
     ? ['narrow' => true, 'back' => 'utenti.php', 'back_label' => 'Utenti']
-    : ['lead' => 'Chi può modificare i contenuti del sito.', 'actions' => '<a class="btn btn-small btn-dark" href="utenti.php?nuovo=1">' . icon('plus', 16) . 'Nuovo utente</a>']);
+    : ['lead' => 'Chi entra nella console e con quale ruolo. Solo il Fornitore vede i clienti, i loro dati e i backup del database.', 'actions' => '<a class="btn btn-small btn-dark" href="utenti.php?nuovo=1">' . icon('plus', 16) . 'Nuovo utente</a>']);
 
 if ($editId > 0 || $isNew): ?>
   <form method="post" action="utenti.php" class="form panel" novalidate data-dirty-check>
@@ -84,8 +94,9 @@ if ($editId > 0 || $isNew): ?>
     <h2><?= $editId > 0 ? 'Modifica utente' : 'Nuovo utente' ?></h2>
     <?= field('name', 'Nome', $form['name'], ['required' => true, 'error' => $errors['name'] ?? '']) ?>
     <?= field('email', 'Email', $form['email'], ['type' => 'email', 'required' => true, 'error' => $errors['email'] ?? '']) ?>
-    <?= field('role', 'Ruolo', $form['role'], ['type' => 'select', 'options' => CM_ROLES, 'error' => $errors['role'] ?? '',
-        'hint' => 'Amministratore: tutto, compresi utenti e impostazioni. Redattore: contenuti, prezzi, domande frequenti, richieste.']) ?>
+    <?= field('role', 'Ruolo', $form['role'], ['type' => 'select', 'options' => $roleOptions, 'error' => $errors['role'] ?? '',
+        'hint' => ($provider ? 'Fornitore: tutto, compresi i clienti della piattaforma, il sistema e i backup del database. ' : '')
+            . 'Amministratore del sito: contenuti, utenti, email e impostazioni del sito, senza accesso ai locali. Redattore: contenuti, prezzi, domande frequenti, richieste.']) ?>
     <?= field('active', 'Utente attivo (può accedere)', $form['active'], ['type' => 'switch']) ?>
     <?= field('password', $editId > 0 ? 'Nuova password (lascia vuoto per non cambiarla)' : 'Password', '', ['type' => 'password', 'required' => $editId === 0,
         'hint' => 'Almeno 10 caratteri, con lettere e numeri.', 'error' => $errors['password'] ?? '', 'attrs' => 'autocomplete="new-password"']) ?>
@@ -100,10 +111,10 @@ if ($editId > 0 || $isNew): ?>
     <?php foreach ($rows as $r): ?>
       <tr>
         <td data-th="Utente"><span class="person-cell"><?= ui_avatar((string) $r['name']) ?><span><strong><?= e($r['name']) ?></strong><?= (int) $r['id'] === (int) $me['id'] ? ' (tu)' : '' ?><span class="sub"><?= e($r['email']) ?></span></span></span></td>
-        <td data-th="Ruolo"><?= ui_tag(CM_ROLES[$r['role']] ?? $r['role'], $r['role'] === 'admin' ? 'diet' : '') ?></td>
+        <td data-th="Ruolo"><?= ui_tag(CM_ROLES[$r['role']] ?? $r['role'], ['fornitore' => 'zaff', 'admin' => 'diet'][$r['role']] ?? '') ?></td>
         <td data-th="Stato"><?= (int) $r['active'] ? ui_tag('Attivo', 'ok') : ui_tag('Disattivato', 'err') ?></td>
         <td data-th="Ultimo accesso" class="nowrap"><?= e(data_it($r['last_login_at'])) ?></td>
-        <td class="actions"><a class="btn btn-line btn-small" href="utenti.php?id=<?= (int) $r['id'] ?>"><?= icon('edit', 16) ?>Modifica<span class="sr-only"> <?= e($r['name']) ?></span></a></td>
+        <td class="actions"><?php if ($r['role'] !== 'fornitore' || $provider): ?><a class="btn btn-line btn-small" href="utenti.php?id=<?= (int) $r['id'] ?>"><?= icon('edit', 16) ?>Modifica<span class="sr-only"> <?= e($r['name']) ?></span></a><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

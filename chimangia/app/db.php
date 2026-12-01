@@ -92,6 +92,72 @@ function setting_set(string $name, mixed $value): void
     setting('__reset__');
 }
 
+/* ---------- Aggiornamento del database ---------- */
+
+/**
+ * Porta il database alla versione dei file. Si può chiamare a ogni richiesta: finché le versioni
+ * coincidono non fa nulla.
+ *  - Un solo aggiornamento alla volta (le altre richieste aspettano qualche secondo che finisca).
+ *  - Se un passo fallisce l'errore viene scritto nel registro e nelle impostazioni, il sito continua a
+ *    rispondere e si riprova al massimo una volta al minuto: «Sistema» mostra l'errore e il pulsante per riprovare.
+ *  - La versione di arrivo è scritta dentro schema.php: se i file sono a metà caricamento e schema.php è
+ *    ancora quello vecchio, il database non viene segnato come aggiornato.
+ * $force: riprova subito anche dopo un errore recente. Restituisce true se il database è allineato.
+ */
+function cm_update_db(bool $force = false): bool
+{
+    if ((string) setting('db_version', '') === CM_VERSION) {
+        return true;
+    }
+    foreach (['content', 'schema', 'render'] as $lib) {
+        if (is_file(CM_APP . '/' . $lib . '.php')) {
+            require_once CM_APP . '/' . $lib . '.php';
+        }
+    }
+    if ((string) setting('db_version', '') === CM_SCHEMA_VERSION) {
+        return true;       // schema.php è ancora della versione precedente: si aggiorna quando arriva quello nuovo
+    }
+    $fail = setting('db_update_error', null);
+    if (!$force && is_array($fail) && ($fail['to'] ?? '') === CM_SCHEMA_VERSION && time() - (int) ($fail['at'] ?? 0) < 60) {
+        return false;
+    }
+    $pdo = db();
+    $lock = $pdo->quote('cm_update_' . (string) (cfg('db', [])['prefix'] ?? 'cm_'));
+    try {
+        $got = (int) $pdo->query('SELECT GET_LOCK(' . $lock . ', 15)')->fetchColumn() === 1;
+    } catch (Throwable $e) {
+        $got = false;
+    }
+    if (!$got) {
+        return false;       // un'altra richiesta sta aggiornando da più di 15 secondi: questa prosegue senza
+    }
+    try {
+        setting('__reset__');
+        if ((string) setting('db_version', '') === CM_SCHEMA_VERSION) {
+            return true;    // l'ha appena fatto la richiesta che teneva la chiave
+        }
+        cm_migrate();
+        if (is_array(setting('db_update_error', null))) {
+            q('DELETE FROM ' . t('settings') . " WHERE name = 'db_update_error'");
+            setting('__reset__');
+        }
+        return true;
+    } catch (Throwable $e) {
+        log_message('Aggiornamento del database non riuscito: ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+        try {
+            setting_set('db_update_error', ['to' => CM_SCHEMA_VERSION, 'at' => time(), 'msg' => mb_substr($e->getMessage(), 0, 300)]);
+        } catch (Throwable $e2) {
+            // la tabella delle impostazioni non è scrivibile: resta il registro degli errori
+        }
+        return false;
+    } finally {
+        try {
+            $pdo->query('SELECT RELEASE_LOCK(' . $lock . ')')->closeCursor();
+        } catch (Throwable $e) {
+        }
+    }
+}
+
 /* ---------- Registro delle azioni ---------- */
 
 function audit(string $action, string $details = '', ?int $userId = null): void

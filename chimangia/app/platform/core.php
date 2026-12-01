@@ -50,12 +50,7 @@ function pf_boot(string $area, string $prefix = '../', bool $indexable = false):
     $GLOBALS['pf_prefix'] = $prefix;
     require_installed($prefix);
 
-    if ((string) setting('db_version', '') !== CM_VERSION) {
-        require_once CM_APP . '/content.php';
-        require_once CM_APP . '/schema.php';
-        require_once CM_APP . '/render.php';
-        cm_migrate();
-    }
+    cm_update_db();
 
     security_headers(admin_csp());
     if (!$indexable) {

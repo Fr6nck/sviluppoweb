@@ -129,37 +129,119 @@ function ui_avatar(string $name, string $class = ''): string
 function staff_nav(array $me): array
 {
     $v = $me['venue'];
-    $items = [['index.php', 'Oggi', 'sun', 0, '']];
-    $add = static function (bool $ok, string $href, string $label, string $icon, int $count = 0, string $group = '') use (&$items): void {
+    $vid = (int) $v['id'];
+    $items = [];
+    $add = static function (bool $ok, string $href, string $label, string $icon, string $group, int $count = 0) use (&$items): void {
         if ($ok) {
             $items[] = [$href, $label, $icon, $count, $group];
         }
     };
-    $add(can('presenti', $me), 'cucina.php', 'Cucina', 'pot');
-    $add(can('conferma', $me), 'registrazioni.php', 'Registrazioni', 'user-plus', guests_pending_count((int) $v['id']));
-    $add(can('richieste', $me), 'richieste.php', 'Richieste', 'inbox', requests_pending_count((int) $v['id']));
-    $add(can('conferma', $me), 'ospiti.php', 'Ospiti', 'users');
-    $add(can('societa', $me) && feature('societa', $v), 'societa.php', 'Società', 'building');
-    $add(can('camere', $me) && feature('hotel', $v), 'camere.php', 'Camere', 'bed');
-    $add(can('menu', $me), 'menu.php', 'Menù e pasti', 'utensils');
-    $add(can('stampe', $me), 'stampe.php', 'Prospetti e stampe', 'printer');
-    $add(can('prezzi', $me) && feature('riepilogo', $v), 'riepilogo.php', 'Riepilogo mensile', 'chart');
-    $add(can('impostazioni', $me), 'impostazioni.php', 'Impostazioni', 'settings', 0, 'Il locale');
-    $add(can('staff', $me), 'staff.php', 'Staff', 'key', 0, 'Il locale');
-    $add((int) $me['is_owner'] === 1 || $me['role'] === 'admin', 'abbonamento.php', 'Abbonamento', 'card', 0, 'Il locale');
-    $add(true, 'profilo.php', 'Il mio profilo', 'user', 0, 'Il locale');
+    // Quattro gruppi, nell'ordine in cui servono durante la giornata.
+    $add(staff_sees_today($me), 'index.php', 'Oggi', 'sun', 'Giornata');
+    $add(can('presenti', $me), 'cucina.php', 'Cucina', 'pot', 'Giornata');
+    $add(can('menu', $me), 'menu.php', 'Menù e pasti', 'utensils', 'Giornata');
+    $add(can('richieste', $me), 'richieste.php', 'Richieste', 'inbox', 'Giornata', requests_pending_count($vid));
+    $add(can('conferma', $me), 'registrazioni.php', 'Registrazioni', 'user-plus', 'Persone', guests_pending_count($vid));
+    $add(can('conferma', $me), 'ospiti.php', 'Ospiti', 'users', 'Persone');
+    $add(can('societa', $me) && feature('societa', $v), 'societa.php', 'Società', 'building', 'Persone');
+    $add(can('camere', $me) && feature('hotel', $v), 'camere.php', 'Camere', 'bed', 'Persone');
+    $add(can('prezzi', $me) && feature('riepilogo', $v), 'riepilogo.php', 'Riepilogo mensile', 'chart', 'Conti');
+    $add(can('stampe', $me), 'stampe.php', 'Prospetti e stampe', 'printer', 'Conti');
+    $add(can('impostazioni', $me), 'impostazioni.php', 'Impostazioni', 'settings', 'Il locale');
+    $add(can('staff', $me), 'staff.php', 'Staff e permessi', 'key', 'Il locale');
+    $add((int) $me['is_owner'] === 1 || $me['role'] === 'admin', 'abbonamento.php', 'Abbonamento', 'card', 'Il locale');
+    $add(true, 'profilo.php', 'Il mio profilo', 'user', 'Il locale');
     return $items;
 }
 
-function super_nav(): array
+/** Il cruscotto «Oggi» serve a chi gestisce ospiti, richieste o menù: chi vede solo la cucina parte da lì. */
+function staff_sees_today(array $me): bool
 {
+    return can('conferma', $me) || can('richieste', $me) || can('menu', $me) || can('impostazioni', $me) || !can('presenti', $me);
+}
+
+/** Pagina da cui parte chi entra nel pannello del locale. */
+function staff_home(array $me): string
+{
+    return staff_sees_today($me) ? 'index.php' : 'cucina.php';
+}
+
+/**
+ * Navigazione unica della console del fornitore: clienti, sito e sistema in un solo menu,
+ * sia dalle pagine in admin/ sia da quelle in superadmin/. Ogni ruolo vede solo ciò che può aprire.
+ * $area: 'admin' oppure 'super' (decide come scrivere i collegamenti verso l'altra cartella).
+ */
+function console_nav(array $u, string $area): array
+{
+    $A = $area === 'admin' ? '' : '../admin/';
+    $S = $area === 'super' ? '' : '../superadmin/';
+    $prov = is_provider($u);
+    $adm = is_admin($u);
+    if (!function_exists('leads_count_new') && is_file(CM_APP . '/leads.php')) {
+        require_once CM_APP . '/leads.php';
+    }
+    $leads = function_exists('leads_count_new') ? leads_count_new() : 0;
+    $n = [];
+    if ($prov) {
+        $n[] = [$S . 'index.php', 'Clienti', 'building', 0, 'Piattaforma'];
+        $n[] = [$S . 'funzioni.php', 'Funzioni e permessi', 'toggle', 0, 'Piattaforma'];
+    }
+    $n[] = [$A . 'index.php', 'Cruscotto del sito', 'home', 0, 'Sito'];
+    $n[] = [$A . 'richieste.php', 'Richieste dal sito', 'inbox', $leads, 'Sito'];
+    foreach ([
+        ['sezione.php?s=header', 'Intestazione', 'menu'], ['sezione.php?s=hero', 'Apertura', 'sun'], ['sezione.php?s=problema', 'Il problema', 'alert'],
+        ['sezione.php?s=come_funziona', 'Come funziona', 'info'], ['sezione.php?s=giornata', 'Una giornata', 'clock'], ['sezione.php?s=funzioni', 'Funzioni', 'toggle'],
+        ['sezione.php?s=per_chi', 'Per chi è', 'utensils'], ['prezzi.php', 'Prezzi', 'card'], ['faq.php', 'Domande frequenti', 'message'],
+        ['sezione.php?s=contatti', 'Sezione contatti', 'phone'], ['azienda.php', 'Dati aziendali', 'building'], ['seo.php', 'SEO', 'search'],
+        ['legali.php?p=privacy', 'Privacy', 'eye'], ['legali.php?p=cookie', 'Cookie', 'list'],
+    ] as [$href, $label, $ic]) {
+        $n[] = [$A . $href, $label, $ic, 0, '+Contenuti del sito'];      // gruppo richiudibile: quattordici voci in una
+    }
+    $n[] = [$A . 'media.php', 'Immagini', 'camera', 0, ''];
+    $n[] = [$A . 'storico.php', 'Storico e ripristino', 'refresh', 0, ''];
+    if ($prov) {
+        $n[] = [$S . 'sistema.php', 'Sistema', 'wrench', 0, 'Sistema'];
+        $n[] = [$S . 'backup.php', 'Backup', 'database', 0, 'Sistema'];
+        $n[] = [$S . 'registro.php', 'Registro', 'history', 0, 'Sistema'];
+    } elseif ($adm) {
+        $n[] = [$A . 'backup.php', 'Backup dei contenuti', 'database', 0, 'Sistema'];
+        $n[] = [$A . 'registro.php', 'Registro', 'history', 0, 'Sistema'];
+    }
+    if ($adm) {
+        $n[] = [$A . 'impostazioni.php', 'Email e impostazioni', 'settings', 0, 'Sistema'];
+        $n[] = [$A . 'utenti.php', 'Utenti', 'users', 0, 'Sistema'];
+    }
+    $n[] = [$A . 'profilo.php', 'Il mio profilo', 'user', 0, 'Account'];
+    return $n;
+}
+
+/** Opzioni comuni della struttura per tutte le pagine della console (admin/ e superadmin/). */
+function console_shell(array $u, string $area): array
+{
+    $A = $area === 'admin' ? '' : '../admin/';
+    $S = $area === 'super' ? '' : '../superadmin/';
+    $prov = is_provider($u);
+    $nav = console_nav($u, $area);
+    $leads = 0;
+    foreach ($nav as $it) {
+        $leads = $it[0] === $A . 'richieste.php' ? (int) $it[3] : $leads;
+    }
+    $banners = '';
+    if ($prov && pf_maintenance()['on']) {
+        $banners .= '<div class="banner banner-zaff">' . icon('wrench') . '<span>La piattaforma è in manutenzione: locali e ospiti vedono un avviso.</span><a class="btn btn-small btn-dark" href="' . $S . 'sistema.php#manutenzione">Gestisci</a></div>';
+    }
+    if (setting('maintenance', false)) {
+        $banners .= '<div class="banner banner-zaff">' . icon('wrench') . '<span>Il sito pubblico è in manutenzione: i visitatori vedono la pagina d\'attesa.</span>'
+            . (is_admin($u) ? '<a class="btn btn-small btn-dark" href="' . ($prov ? $S . 'sistema.php#manutenzione' : $A . 'impostazioni.php') . '">Gestisci</a>' : '') . '</div>';
+    }
     return [
-        ['index.php', 'Clienti', 'building', 0, ''],
-        ['funzioni.php', 'Funzioni e permessi', 'toggle', 0, ''],
-        ['sistema.php', 'Sistema', 'wrench', 0, ''],
-        ['backup.php', 'Backup', 'database', 0, ''],
-        ['registro.php', 'Registro', 'history', 0, ''],
-        ['../admin/', 'Sito web', 'globe', 0, 'Altro'],
+        'class' => 'pf-staff pf-console ' . ($area === 'super' ? 'pf-super' : 'pf-admin'), 'site' => 'Console ChiMangia', 'nav' => $nav,
+        'tabs' => ui_tabs_pick($nav, [$S . 'index.php', $A . 'index.php', $A . 'richieste.php', $S . 'sistema.php', $A . 'media.php', $A . 'prezzi.php', $A . 'profilo.php']),
+        'brand_sub' => 'Console', 'brand_note' => $prov ? 'Clienti, sito e sistema' : 'Sito web',
+        'home' => $prov ? $S . 'index.php' : $A . 'index.php',
+        'who' => (string) ($u['name'] ?? ''), 'role' => CM_ROLES[$u['role'] ?? 'editor'] ?? '',
+        'banners' => $banners, 'bell' => $leads > 0 ? [$A . 'richieste.php', $leads] : null,
+        'logout' => $A . 'logout.php', 'app_title' => 'ChiMangia',
     ];
 }
 
@@ -168,7 +250,8 @@ function ui_tab_label(string $label): string
 {
     return [
         'Menù e pasti' => 'Menù', 'Prospetti e stampe' => 'Stampe', 'Il mio profilo' => 'Profilo', 'Riepilogo mensile' => 'Riepilogo',
-        'Funzioni e permessi' => 'Funzioni', 'Registrazioni' => 'Nuovi',
+        'Funzioni e permessi' => 'Funzioni', 'Registrazioni' => 'Nuovi', 'Cruscotto del sito' => 'Sito', 'Richieste dal sito' => 'Richieste',
+        'Staff e permessi' => 'Staff', 'Email e impostazioni' => 'Impostazioni',
     ][$label] ?? $label;
 }
 
@@ -188,35 +271,68 @@ function ui_tabs_pick(array $nav, array $priority): array
     return $tabs;
 }
 
+/**
+ * Raccoglie le voci consecutive dello stesso gruppo: [[titolo, richiudibile, voci], ...].
+ * Un gruppo scritto «+Nome» si apre e si chiude (resta aperto quando contiene la pagina corrente).
+ */
+function ui_nav_groups(array $items): array
+{
+    $out = [];
+    $last = null;
+    foreach ($items as $it) {
+        $g = (string) $it[4];
+        if ($g !== $last) {
+            $out[] = [ltrim($g, '+'), str_starts_with($g, '+'), []];
+            $last = $g;
+        }
+        $out[count($out) - 1][2][] = $it;
+    }
+    return $out;
+}
+
 function ui_nav_html(array $items, string $active): string
 {
     $html = '';
-    $group = null;
-    foreach ($items as [$href, $label, $ic, $count, $g]) {
-        if ($g !== $group) {
-            $html .= ($group !== null ? '</ul>' : '') . ($g !== '' ? '<p class="side-group">' . e($g) . '</p>' : '') . '<ul>';
-            $group = $g;
+    foreach (ui_nav_groups($items) as [$title, $fold, $list]) {
+        $links = '';
+        $inside = false;
+        $sum = 0;
+        foreach ($list as [$href, $label, $ic, $count]) {
+            $inside = $inside || $href === $active;
+            $sum += (int) $count;
+            $links .= '<li><a href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '>' . icon($ic) . '<span>' . e($label) . '</span>'
+                . ($count > 0 ? '<span class="count" aria-label="' . $count . ' da gestire">' . $count . '</span>' : '') . '</a></li>';
         }
-        $html .= '<li><a href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '>' . icon($ic) . '<span>' . e($label) . '</span>'
-            . ($count > 0 ? '<span class="count" aria-label="' . $count . ' da gestire">' . $count . '</span>' : '') . '</a></li>';
+        if ($fold) {
+            $html .= '<details class="side-fold"' . ($inside ? ' open' : '') . '><summary>' . icon('edit') . '<span>' . e($title) . '</span>'
+                . ($sum > 0 ? '<span class="count">' . $sum . '</span>' : '') . icon('chev-right', 16) . '</summary><ul>' . $links . '</ul></details>';
+        } else {
+            $html .= ($title !== '' ? '<p class="side-group">' . e($title) . '</p>' : '') . '<ul>' . $links . '</ul>';
+        }
     }
-    return $html . ($group !== null ? '</ul>' : '');
+    return $html;
 }
 
 /** Elenco a righe (foglio «Altro»): icona, nome, contatore, freccia. */
 function ui_rows_nav_html(array $items, string $active): string
 {
     $html = '';
-    $group = null;
-    foreach ($items as [$href, $label, $ic, $count, $g]) {
-        if ($g !== $group) {
-            $html .= ($group !== null ? '</ul>' : '') . ($g !== '' ? '<p class="rows-group">' . e($g) . '</p>' : '') . '<ul class="rows">';
-            $group = $g;
+    foreach (ui_nav_groups($items) as [$title, $fold, $list]) {
+        $links = '';
+        $inside = false;
+        foreach ($list as [$href, $label, $ic, $count]) {
+            $inside = $inside || $href === $active;
+            $links .= '<li><a class="row-link" href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '><span class="row-ico">' . icon($ic) . '</span>'
+                . '<span class="row-text">' . e($label) . '</span>' . ($count > 0 ? '<span class="count">' . $count . '</span>' : '') . icon('chev-right', 18) . '</a></li>';
         }
-        $html .= '<li><a class="row-link" href="' . e($href) . '"' . ($href === $active ? ' aria-current="page"' : '') . '><span class="row-ico">' . icon($ic) . '</span>'
-            . '<span class="row-text">' . e($label) . '</span>' . ($count > 0 ? '<span class="count">' . $count . '</span>' : '') . icon('chev-right', 18) . '</a></li>';
+        if ($fold) {
+            $html .= '<details class="rows-fold"' . ($inside ? ' open' : '') . '><summary class="row-link"><span class="row-ico">' . icon('edit') . '</span><span class="row-text">' . e($title)
+                . '</span><span class="small muted">' . count($list) . ' voci</span>' . icon('chev-right', 18) . '</summary><ul class="rows">' . $links . '</ul></details>';
+        } else {
+            $html .= ($title !== '' ? '<p class="rows-group">' . e($title) . '</p>' : '') . '<ul class="rows">' . $links . '</ul>';
+        }
     }
-    return $html . ($group !== null ? '</ul>' : '');
+    return $html;
 }
 
 /**
@@ -256,9 +372,23 @@ function ui_staff_start(string $title, string $active = '', array $o = []): void
             $bellHref = $bellHref !== '' ? $bellHref : $href;
         }
     }
+    // Barra in basso: le quattro sezioni di ogni giorno. «Oggi» elenca registrazioni e richieste in attesa,
+    // quindi il loro numero compare lì (e non nascosto dentro «Altro»).
+    $tabs = ui_tabs_pick($nav, ['index.php', 'cucina.php', 'menu.php', 'ospiti.php', 'richieste.php', 'registrazioni.php', 'stampe.php', 'profilo.php']);
+    $tabHrefs = array_column($tabs, 0);
+    if (in_array('index.php', $tabHrefs, true)) {
+        foreach ($nav as $k => $it) {
+            if (in_array($it[0], ['richieste.php', 'registrazioni.php'], true) && !in_array($it[0], $tabHrefs, true)) {
+                $nav[$k][5] = true;       // già contato sulla scheda «Oggi»
+            }
+        }
+        foreach ($tabs as $k => $tb) {
+            $tabs[$k][3] = $tb[0] === 'index.php' ? $waiting : $tb[3];
+        }
+    }
     ui_shell([
-        'class' => 'pf-staff', 'title' => $title, 'site' => $v['name'], 'active' => $active, 'nav' => $nav,
-        'tabs' => ui_tabs_pick($nav, ['index.php', 'cucina.php', 'menu.php', 'ospiti.php', 'richieste.php', 'registrazioni.php', 'stampe.php', 'profilo.php']),
+        'class' => 'pf-staff', 'title' => $title, 'site' => $v['name'], 'active' => $active, 'nav' => $nav, 'home' => staff_home($me),
+        'tabs' => $tabs,
         'brand_sub' => $v['name'], 'brand_note' => feature('hotel', $v) ? 'Ospiti, camere e pasti' : 'Ospiti e pasti',
         'who' => $me['name'], 'role' => (int) $me['is_owner'] === 1 ? 'Titolare' : (pf_roles()[$me['role']] ?? ''),
         'banners' => $banners, 'bell' => $waiting > 0 ? [$bellHref, $waiting] : null, 'manifest' => 'manifest.php', 'app_title' => (string) $v['name'],
@@ -267,16 +397,8 @@ function ui_staff_start(string $title, string $active = '', array $o = []): void
 
 function ui_super_start(string $title, string $active = '', array $o = []): void
 {
-    $u = current_user();
-    $m = pf_maintenance();
-    $nav = super_nav();
-    ui_shell([
-        'class' => 'pf-staff pf-super', 'title' => $title, 'site' => 'Super admin', 'active' => $active, 'nav' => $nav,
-        'tabs' => ui_tabs_pick($nav, ['index.php', 'funzioni.php', 'sistema.php', 'backup.php']),
-        'brand_sub' => 'Super admin', 'brand_note' => 'Accesso riservato al fornitore',
-        'who' => $u['name'] ?? '', 'role' => 'Fornitore',
-        'banners' => $m['on'] ? '<div class="banner banner-zaff">' . icon('wrench') . '<span>La piattaforma è in manutenzione: locali e ospiti vedono un avviso.</span><a class="btn btn-small btn-dark" href="sistema.php">Gestisci</a></div>' : '',
-    ] + $o);
+    $u = current_user() ?? ['name' => '', 'role' => 'fornitore'];
+    ui_shell(['title' => $title, 'active' => $active] + console_shell($u, 'super') + $o);
 }
 
 /**
@@ -325,7 +447,7 @@ function ui_shell_end(): void
         $tabHrefs = array_column($tabs, 0);
         $elsewhere = 0;
         foreach ((array) $o['nav'] as $it) {
-            if (!in_array($it[0], $tabHrefs, true)) {
+            if (!in_array($it[0], $tabHrefs, true) && empty($it[5])) {
                 $elsewhere += (int) $it[3];
             }
         }

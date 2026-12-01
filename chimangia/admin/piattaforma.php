@@ -3,5 +3,5 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/admin.php';
-require_role('admin');
+require_role('fornitore');
 redirect('../superadmin/');

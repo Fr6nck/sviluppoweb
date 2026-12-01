@@ -9,7 +9,26 @@ const CM_LOGIN_MAX_FAILS = 5;          // tentativi errati prima del blocco
 const CM_LOGIN_LOCK_MINUTES = 15;      // durata del blocco
 const CM_RESET_TTL = 3600;             // validità del link di recupero (1 ora)
 
-const CM_ROLES = ['admin' => 'Amministratore', 'editor' => 'Redattore'];
+/**
+ * Ruoli della console, dal più ampio:
+ *  - fornitore: tutto, compresi i clienti della piattaforma, il sistema e i backup del database;
+ *  - admin:     amministratore del sito (contenuti, utenti del sito, email e impostazioni), senza accesso ai clienti;
+ *  - editor:    redattore (contenuti, prezzi, domande frequenti, richieste).
+ */
+const CM_ROLES = ['fornitore' => 'Fornitore', 'admin' => 'Amministratore del sito', 'editor' => 'Redattore'];
+const CM_ROLE_RANK = ['editor' => 1, 'admin' => 2, 'fornitore' => 3];
+
+function role_rank(?string $role): int
+{
+    return CM_ROLE_RANK[(string) $role] ?? 0;
+}
+
+/** Chi gestisce la piattaforma: clienti, sistema, backup. */
+function is_provider(?array $u = null): bool
+{
+    $u ??= current_user();
+    return $u !== null && ($u['role'] ?? '') === 'fornitore';
+}
 
 /** Avvia la sessione del pannello con cookie HttpOnly, Secure (su HTTPS) e SameSite=Lax. */
 function session_start_secure(): void
@@ -77,10 +96,11 @@ function current_user(): ?array
     return $user;
 }
 
+/** Amministratore del sito o fornitore. */
 function is_admin(?array $u = null): bool
 {
     $u ??= current_user();
-    return $u !== null && $u['role'] === 'admin';
+    return $u !== null && role_rank($u['role'] ?? '') >= CM_ROLE_RANK['admin'];
 }
 
 /** Rimanda al login se non autenticato. Da chiamare in cima a ogni pagina del pannello. */
@@ -95,11 +115,11 @@ function require_login(): array
     return $u;
 }
 
-/** Controllo del ruolo lato server: 'admin' = solo Amministratore, 'editor' = entrambi. */
+/** Controllo del ruolo lato server: serve almeno il ruolo indicato ('editor', 'admin' oppure 'fornitore'). */
 function require_role(string $role): array
 {
     $u = require_login();
-    if ($role === 'admin' && $u['role'] !== 'admin') {
+    if (role_rank($u['role'] ?? '') < role_rank($role)) {
         http_response_code(403);
         admin_forbidden();
         exit;

@@ -357,6 +357,13 @@ function schema_statements(string $prefix): array
  * Aggiornamento senza perdita di dati: crea le tabelle mancanti, aggiunge le
  * aree di contenuto e le impostazioni nuove. Parte da sola quando cambia CM_VERSION.
  */
+/**
+ * Versione a cui questo file porta il database. È scritta qui, e non presa da CM_VERSION, apposta:
+ * se durante un aggiornamento i file arrivano a metà (bootstrap.php nuovo, schema.php ancora vecchio),
+ * il database non viene segnato con una versione di cui non ha ancora i passi.
+ */
+const CM_SCHEMA_VERSION = '5.3.0';
+
 function cm_migrate(): void
 {
     $prefix = (string) (cfg('db', [])['prefix'] ?? 'cm_');
@@ -392,10 +399,13 @@ function cm_migrate(): void
     if (version_compare($from, '5.2.0', '<')) {
         migrate_company_snapshot();
     }
+    if (version_compare($from, '5.3.0', '<')) {
+        migrate_provider_role();
+    }
     foreach (default_settings() as $name => $value) {
         q('INSERT IGNORE INTO ' . t('settings') . ' (name, value) VALUES (?, ?)', [$name, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
     }
-    setting_set('db_version', CM_VERSION);
+    setting_set('db_version', CM_SCHEMA_VERSION);
     if (function_exists('site_rebuild')) {
         site_rebuild();
     }
@@ -702,4 +712,17 @@ function migrate_company_snapshot(): void
         db()->exec('ALTER TABLE ' . t($table) . ' ADD COLUMN company_id INT UNSIGNED NULL AFTER guest_id');
         db()->exec('UPDATE ' . t($table) . ' x JOIN ' . t('guests') . ' g ON g.id = x.guest_id SET x.company_id = g.company_id');
     }
+}
+
+/**
+ * 5.3.0: il fornitore della piattaforma ha un ruolo suo. Fino alla 5.2 ogni «Amministratore» entrava anche
+ * nel super admin: chi lo era resta fornitore (non perde nulla); da qui in poi «Amministratore del sito»
+ * gestisce solo il sito. Vale una volta sola: se un fornitore c'è già non si tocca niente.
+ */
+function migrate_provider_role(): void
+{
+    if ((int) q_value('SELECT COUNT(*) FROM ' . t('users') . " WHERE role = 'fornitore'") > 0) {
+        return;
+    }
+    q('UPDATE ' . t('users') . " SET role = 'fornitore' WHERE role = 'admin'");
 }

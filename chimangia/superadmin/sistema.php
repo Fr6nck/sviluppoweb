@@ -30,6 +30,29 @@ if (is_post()) {
             pf_event(null, $on ? 'manutenzione_attivata' : 'manutenzione_terminata', clean_text(post('text'), 300));
             audit('piattaforma_manutenzione', $on ? 'attivata' : 'terminata');
             pf_flash($on ? 'warn' : 'ok', $on ? 'Manutenzione attiva: locali e ospiti vedono l\'avviso. Ricordati di spegnerla.' : 'Manutenzione terminata: la piattaforma è di nuovo aperta.');
+            redirect('sistema.php#manutenzione');
+            // no break
+        case 'manutenzione_sito':
+            // Stessa impostazione di «Email e impostazioni»: qui sta accanto a quella della piattaforma.
+            $on = post('sito_on') === '1';
+            $msg = clean_text(post('sito_text'), 300);
+            setting_set('maintenance_message', $msg);
+            setting_set('maintenance', $on);
+            require_once CM_APP . '/render.php';
+            if ($on) {
+                write_file_atomic(maintenance_flag(), $msg);
+            } elseif (is_file(maintenance_flag())) {
+                @unlink(maintenance_flag());
+            }
+            audit('impostazioni', 'Manutenzione del sito ' . ($on ? 'attivata' : 'terminata'));
+            pf_flash($on ? 'warn' : 'ok', $on ? 'Sito pubblico in manutenzione: i visitatori vedono la pagina d\'attesa. Ricordati di spegnerla.' : 'Sito pubblico di nuovo aperto.');
+            redirect('sistema.php#manutenzione');
+            // no break
+        case 'aggiorna_db':
+            $done = cm_update_db(true);
+            audit('piattaforma_db_aggiornato', $done ? 'riuscito' : 'non riuscito');
+            $err = setting('db_update_error', null);
+            pf_flash($done ? 'ok' : 'error', $done ? 'Database aggiornato alla versione ' . CM_VERSION . '.' : 'Aggiornamento non riuscito: ' . (is_array($err) ? (string) $err['msg'] : 'vedi il registro degli errori qui sotto.'));
             redirect('sistema.php');
             // no break
         case 'lavori':
@@ -99,6 +122,14 @@ $tail = log_tail($logFile, 120);
 ui_super_start('Sistema e *manutenzione*', 'sistema.php', [
     'eyebrow' => $bad > 0 ? $bad . ($bad === 1 ? ' problema da risolvere' : ' problemi da risolvere') : ($warn > 0 ? $warn . ($warn === 1 ? ' punto da controllare' : ' punti da controllare') : 'Tutto in ordine'),
 ]);
+$dbErr = setting('db_update_error', null);
+$dbBehind = (string) setting('db_version', '') !== CM_VERSION;
+if ($dbBehind) {
+    echo '<div class="notice notice-error" role="alert" id="aggiornamento"><strong>Il database non è allineato ai file</strong> (database ' . e((string) setting('db_version', '?')) . ', file ' . e(CM_VERSION) . '). '
+        . (is_array($dbErr) ? 'L\'ultimo tentativo, il ' . e(date('d/m/Y \\a\\l\\l\\e H:i', (int) $dbErr['at'])) . ', si è fermato con questo errore: ' . e((string) $dbErr['msg']) . '. ' : '')
+        . 'Il sito resta aperto, ma alcune pagine possono non funzionare finché l\'aggiornamento non è completo. ' . ui_post_btn('sistema.php', ['azione' => 'aggiorna_db'], 'Riprova adesso', 'btn btn-small btn-dark') . '</div>';
+}
+$siteMaint = (bool) setting('maintenance', false);
 ?>
 <div class="grid-2">
   <section class="card card-white">
@@ -111,13 +142,21 @@ ui_super_start('Sistema e *manutenzione*', 'sistema.php', [
   </section>
 
   <div class="stack">
-    <section class="card <?= $m['on'] ? 'card-zaff' : 'card-cream' ?>">
-      <div class="card-head"><h2>Modalità manutenzione</h2><span><?= $m['on'] ? ui_tag('Attiva', 'diet') : ui_tag('Spenta', 'soft') ?></span></div>
+    <section class="card <?= $m['on'] || $siteMaint ? 'card-zaff' : 'card-cream' ?>" id="manutenzione">
+      <div class="card-head"><h2>Modalità manutenzione</h2><span><?= $m['on'] || $siteMaint ? ui_tag(($m['on'] ? 'Piattaforma' : '') . ($m['on'] && $siteMaint ? ' e ' : '') . ($siteMaint ? 'Sito' : ''), 'diet') : ui_tag('Spenta', 'soft') ?></span></div>
+      <p class="small">Sono due interruttori separati: uno chiude i pannelli dei locali e l'area ospiti, l'altro il sito pubblico. Prima di ripristinare un backup accendili tutti e due. La console resta sempre aperta.</p>
       <form method="post" action="sistema.php" class="form">
         <?= csrf_field() ?>
         <input type="hidden" name="azione" value="manutenzione">
         <?= ui_switch('on', 'Piattaforma in manutenzione', $m['on'], 'Locali e ospiti vedono un avviso al posto delle pagine. Il sito pubblico e questo pannello restano aperti.') ?>
         <?= ui_field('text', 'Messaggio mostrato', $m['text'], ['type' => 'textarea', 'rows' => 3, 'attrs' => 'maxlength="300"', 'placeholder' => 'Stiamo aggiornando ChiMangia. Riprova tra qualche minuto: prenotazioni e dati sono al sicuro.', 'hint' => 'Lascia vuoto per usare il messaggio standard.']) ?>
+        <div class="row"><button type="submit" class="btn btn-dark">Salva</button></div>
+      </form>
+      <form method="post" action="sistema.php" class="form" id="manutenzione-sito">
+        <?= csrf_field() ?>
+        <input type="hidden" name="azione" value="manutenzione_sito">
+        <?= ui_switch('sito_on', 'Sito pubblico in manutenzione', $siteMaint, 'I visitatori vedono una pagina d\'attesa; chi è collegato alla console vede il sito.') ?>
+        <?= ui_field('sito_text', 'Messaggio della pagina d\'attesa', (string) setting('maintenance_message', ''), ['type' => 'textarea', 'rows' => 2, 'attrs' => 'maxlength="300"']) ?>
         <div class="row"><button type="submit" class="btn btn-dark">Salva</button></div>
       </form>
     </section>

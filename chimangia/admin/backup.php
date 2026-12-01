@@ -83,8 +83,15 @@ if (is_post()) {
         }
         flash('ok', 'Backup ricaricato e pubblicato. Lo stato precedente è salvato nello storico.'
             . ($missing ? ' Attenzione: ' . $missing . ' immagini citate nel backup non sono presenti in questa installazione (vanno ricaricate dalla pagina Media).' : ''));
-        redirect('backup.php');
+        redirect(post('torna') === 'console' && is_provider($me) ? '../superadmin/backup.php#contenuti' : 'backup.php');
     }
+    if (post('torna') === 'console' && is_provider($me)) {
+        flash('error', $error);
+        redirect('../superadmin/backup.php#contenuti');
+    }
+}
+if (is_provider($me) && !is_post()) {
+    redirect('../superadmin/backup.php#contenuti');       // per il fornitore la pagina dei backup è una sola
 }
 
 admin_header('Backup dei *contenuti*', 'backup.php', ['narrow' => true, 'lead' => 'Per la copia completa del database (anche dei locali) usa il Backup del super admin.']);

@@ -759,10 +759,7 @@ function serve_cached(string $name, string $prefix): string
     $file = cache_file($name);
     if (!is_file($file)) {
         // Prima visita dopo un aggiornamento dei file: allinea anche il database, poi rigenera.
-        if ((string) setting('db_version', '') !== CM_VERSION) {
-            require_once CM_APP . '/schema.php';
-            cm_migrate();
-        }
+        cm_update_db();
         if (!is_file($file)) {
             site_rebuild();
         }

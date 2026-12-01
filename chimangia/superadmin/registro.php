@@ -6,6 +6,17 @@ require dirname(__DIR__) . '/app/platform/core.php';
 require_once CM_APP . '/platform/maint.php';
 pf_boot('super', '../');
 require __DIR__ . '/_guard.php';
+require_once CM_APP . '/audit.php';
+
+// Due fonti nello stesso registro: ciò che accade nei locali e ciò che accade nella console (accessi, utenti, sito, azioni del fornitore).
+$source = get_param('fonte') === 'console' ? 'console' : 'locali';
+$sourceTabs = ui_seg([['registro.php', 'Locali e piattaforma', $source === 'locali'], ['registro.php?fonte=console', 'Console e sito', $source === 'console']], 'Fonte');
+if ($source === 'console') {
+    ui_super_start('Registro *unico*', 'registro.php', ['lead' => 'Accessi alla console, utenti, pubblicazioni del sito e azioni del fornitore (ingressi nei locali, backup, manutenzione).']);
+    echo '<div class="row-between">' . $sourceTabs . '</div><section class="card card-white">' . audit_table_html('registro.php?fonte=console&', 'registro.php', ['fonte' => 'console']) . '</section>';
+    ui_shell_end();
+    exit;
+}
 
 $venueParam = get_param('locale');
 $text = clean_text(get_param('q'), 80);
@@ -38,7 +49,8 @@ $rows = q(
 $venues = q('SELECT id, name FROM ' . t('venues') . ' ORDER BY name')->fetchAll();
 $qs = static fn (int $p): string => 'registro.php?' . http_build_query(array_filter(['locale' => $venueParam, 'q' => $text, 'p' => $p > 1 ? $p : null], static fn ($x) => $x !== null && $x !== ''));
 
-ui_super_start('Registro della *piattaforma*', 'registro.php', ['eyebrow' => $total . ($total === 1 ? ' evento' : ' eventi'), 'lead' => 'Accessi, registrazioni, cambi di stato, funzioni e permessi: chi ha fatto cosa e quando. Gli eventi restano per circa 13 mesi.']);
+ui_super_start('Registro *unico*', 'registro.php', ['eyebrow' => $total . ($total === 1 ? ' evento' : ' eventi'), 'lead' => 'Accessi, registrazioni, cambi di stato, funzioni e permessi: chi ha fatto cosa e quando. Gli eventi restano per circa 13 mesi.']);
+echo '<div class="row-between">' . $sourceTabs . '</div>';
 ?>
 <section class="card card-white">
   <form method="get" action="registro.php" class="row filters" role="search">
@@ -74,13 +86,7 @@ ui_super_start('Registro della *piattaforma*', 'registro.php', ['eyebrow' => $to
       </tbody>
     </table>
   </div>
-  <nav class="pager" aria-label="Pagine">
-    <span>Pagina <?= $page ?> di <?= $pages ?></span>
-    <span class="row">
-      <?php if ($page > 1): ?><a class="btn btn-small btn-line" href="<?= e($qs($page - 1)) ?>"><?= icon('chev-left', 16) ?>Precedente</a><?php endif; ?>
-      <?php if ($page < $pages): ?><a class="btn btn-small btn-line" href="<?= e($qs($page + 1)) ?>">Successiva<?= icon('chev-right', 16) ?></a><?php endif; ?>
-    </span>
-  </nav>
+  <?= ui_pager($page, $pages, 'registro.php?' . http_build_query(array_filter(['locale' => $venueParam, 'q' => $text], static fn ($x) => $x !== '')) . ($venueParam !== '' || $text !== '' ? '&' : '') . 'p=') ?>
   <?php endif; ?>
 </section>
 <?php

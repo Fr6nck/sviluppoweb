@@ -200,7 +200,7 @@ if (is_post()) {
             $now = now();
             q(
                 'INSERT INTO ' . t('users') . ' (name, email, password_hash, role, active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)',
-                [$v['admin_name'], $v['admin_email'], password_hash($pass, PASSWORD_DEFAULT), 'admin', $now, $now]
+                [$v['admin_name'], $v['admin_email'], password_hash($pass, PASSWORD_DEFAULT), 'fornitore', $now, $now]
             );
             $adminId = (int) db()->lastInsertId();
             content_seed($adminId);
