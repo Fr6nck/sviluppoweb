@@ -73,7 +73,7 @@ $effMode = $pr['mode'];
 $pricesOn = $pr['on'];
 $waitingReg = $me['status'] === 'attesa';     // registrazione non ancora confermata dalla reception
 $open = $menu['status'] === 'pubblicato' && meal_open($venue, $day, $meal, $menu);
-$limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
+$limit = cutoff_hm($venue, $day, $meal, $menu);
 $canVariant = feature('varianti', $venue);
 $error = '';
 
@@ -107,6 +107,8 @@ if (is_post()) {
             pf_flash('ok', $act === 'disdici' ? $Word . ' disdett' . $done . '. La cucina è stata avvisata.' : $Word . ' prenotat' . $done . '.');
         } elseif ($r === 'richiesta') {
             pf_flash('info', 'Richiesta inviata alla reception: fuori orario serve la sua approvazione. Ti avvisiamo della risposta.');
+        } elseif ($r === 'pieno') {
+            pf_flash('error', 'Posti esauriti per ' . $word . ' di ' . day_it($day, 'rel') . '. Se vuoi mangiare lo stesso chiama la reception.');
         } elseif ($r === 'no') {
             pf_flash('error', 'Questa modifica non è consentita.');
         }

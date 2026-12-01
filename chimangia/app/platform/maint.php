@@ -318,7 +318,7 @@ function error_log_file(): string
 
 /* ---------- Dati di un locale ---------- */
 
-const PF_VENUE_TABLES = ['staff', 'companies', 'guests', 'rooms', 'nights', 'menus', 'bookings', 'requests', 'notices', 'events', 'outbox'];
+const PF_VENUE_TABLES = ['staff', 'companies', 'guests', 'rooms', 'nights', 'menus', 'bookings', 'extras', 'requests', 'notices', 'events', 'outbox'];
 
 /** Tutti i dati del locale in un array (senza le password), per l'esportazione in JSON. */
 function venue_export(int $venueId): array

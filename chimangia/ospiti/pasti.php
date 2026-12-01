@@ -32,7 +32,7 @@ $mealLocked = static fn (string $day, string $meal): bool => isset($pending[$day
 
 if (is_post()) {
     pf_csrf_check();
-    $res = ['ok' => 0, 'richiesta' => 0, 'no' => 0];
+    $res = ['ok' => 0, 'richiesta' => 0, 'no' => 0, 'pieno' => 0];
     $inMeal = is_array($_POST['meal'] ?? null) ? $_POST['meal'] : [];
     $inNight = is_array($_POST['night'] ?? null) ? $_POST['night'] : [];
     // Il modulo dice com'era ogni casella quando la pagina è stata mostrata ("had"): si applica solo ciò
@@ -77,6 +77,9 @@ if (is_post()) {
     if ($res['richiesta'] > 0) {
         pf_flash('info', $n($res['richiesta'], 'Una modifica è', 'modifiche sono') . ' fuori orario: l\'abbiamo passata alla reception, che deve approvarla. Ti avvisiamo della risposta.');
     }
+    if ($res['pieno'] > 0) {
+        pf_flash('error', $n($res['pieno'], 'Un pasto non è stato prenotato', 'pasti non sono stati prenotati') . ': i posti sono esauriti. Se vuoi mangiare lo stesso chiama la reception.');
+    }
     if ($res['no'] > 0) {
         pf_flash('error', $n($res['no'], 'Una modifica non è consentita', 'modifiche non sono consentite') . ' (giorno passato o non prenotabile).');
     }
@@ -94,7 +97,7 @@ $welcome = get_param('benvenuto') === '1';
 
 $cut = [];
 foreach ($meals as $meal) {
-    $cut[] = ($meal === 'pranzo' ? 'il pranzo' : 'la cena') . ' entro le <strong>' . e(hm((string) $s['cutoff_' . $meal])) . '</strong>';
+    $cut[] = ($meal === 'pranzo' ? 'il pranzo' : 'la cena') . ' entro le <strong>' . e(cutoff_rule($venue, $meal)) . '</strong>';
 }
 
 ui_guest_start($hotel ? 'Notti e *pasti*' : 'I miei *pasti*', 'pasti.php', ['eyebrow' => $welcome ? 'Passo 2 di 2' : g_hello($me)]);
@@ -190,13 +193,14 @@ foreach ($days as $day) {
         $menu = menu_get((int) $venue['id'], $day, $meal);
         $open = meal_open($venue, $day, $meal, $menu);
         [$label, , $todo] = g_state($venue, $b, $day, $meal, $pending);
-        $small = $locked ? 'in attesa' : (!$open ? 'fuori orario' : ($on ? ($b['status'] === 'confermato' ? 'confermato' : 'prenotato') : ''));
+        $full = !$on && $open && !$locked && meal_full($venue, $day, $meal);
+        $small = $locked ? 'in attesa' : (!$open ? 'fuori orario' : ($on ? ($b['status'] === 'confermato' ? 'confermato' : 'prenotato') : ($full ? 'esaurito' : '')));
         if ($on) {
             $checked++;
         }
         echo ($locked ? '' : '<input type="hidden" name="had[' . e($day) . '][' . $meal . ']" value="' . ($on ? '1' : '0') . '">')
             . '<label class="mealbox' . ($on && $b['status'] === 'confermato' ? ' answered' : '') . (!$open ? ' closed' : '') . '">'
-            . '<input type="checkbox" name="meal[' . e($day) . '][' . $meal . ']" value="1" data-meal="' . $meal . '"' . ($on ? ' checked' : '') . ($locked ? ' disabled' : '') . '>'
+            . '<input type="checkbox" name="meal[' . e($day) . '][' . $meal . ']" value="1" data-meal="' . $meal . '"' . ($on ? ' checked' : '') . ($locked || $full ? ' disabled' : '') . '>'
             . '<span>' . e($name) . ($small !== '' ? '<small>' . e($small) . '</small>' : '') . '</span></label>';
         // Riga di dettaglio sotto il giorno: scelta fatta, menù da guardare, richieste in attesa.
         $link = $menu && $menu['status'] !== 'bozza' ? 'menu.php?g=' . $day . '&amp;p=' . $meal : '';
@@ -208,7 +212,7 @@ foreach ($days as $day) {
                 . ((string) $b['variant'] !== '' ? ' · ' . e(mb_strtolower(explode(' · ', $label)[1] ?? 'variante')) : '')
                 . ($link !== '' && $open ? ' · <a href="' . $link . '">Cambia</a>' : '') . '</span>';
         } elseif ($todo) {
-            $info .= '<span><strong>' . e($name . ': menù pronto, rispondi entro le ' . date('H:i', meal_cutoff($venue, $day, $meal, $menu))) . '</strong> · <a href="' . $link . '">Scegli i piatti</a></span>';
+            $info .= '<span><strong>' . e($name . ': menù pronto, rispondi entro le ' . cutoff_hm($venue, $day, $meal, $menu)) . '</strong> · <a href="' . $link . '">Scegli i piatti</a></span>';
         } elseif ((string) ($b['status'] ?? '') === 'scaduto') {
             $info .= '<span>' . e($name . ': ' . mb_strtolower($label)) . '</span>';
         } elseif ($link !== '') {

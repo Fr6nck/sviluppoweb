@@ -32,6 +32,29 @@ function priced_rows(mixed $src, string $labelKey = 'label'): array
     return array_slice($out, 0, 20);
 }
 
+if (is_post() && in_array(post('azione'), ['chiusura', 'riapri'], true)) {
+    pf_csrf_check();
+    $from = post('dal');
+    $to = post('al') !== '' ? post('al') : $from;
+    if (!valid_day($from) || !valid_day($to) || $to < $from) {
+        pf_flash('error', 'Controlla le date: la fine non può venire prima dell\'inizio.');
+    } elseif (post('azione') === 'riapri') {
+        closure_remove($v, $from, $to);
+        pf_event($vid, 'chiusura_tolta', range_short($from, $to));
+        pf_flash('ok', 'Chiusura tolta: ' . range_short($from, $to) . ' si può di nuovo prenotare. I pasti disdetti per la chiusura non tornano da soli.');
+    } elseif ($to < today()) {
+        pf_flash('error', 'Scegli giorni da oggi in poi.');
+    } elseif ((strtotime($to) - strtotime($from)) / 86400 > 91) {
+        pf_flash('error', 'Una chiusura può durare al massimo tre mesi: dividila in più parti.');
+    } else {
+        $r = closure_add($v, max($from, today()), $to, clean_text(post('nota'), 160));
+        pf_event($vid, 'chiusura_aggiunta', range_short($from, $to) . ' · ' . $r['meals'] . ' pasti disdetti');
+        pf_flash('ok', 'Chiuso ' . range_short(max($from, today()), $to) . '. '
+            . ($r['meals'] ? ($r['meals'] === 1 ? 'Un pasto già prenotato è stato disdetto' : $r['meals'] . ' pasti già prenotati sono stati disdetti') . ' e ' . ($r['guests'] === 1 ? 'l\'ospite è stato avvisato.' : 'gli ' . $r['guests'] . ' ospiti sono stati avvisati.') : 'Non c\'erano pasti prenotati in quei giorni.'));
+    }
+    redirect('impostazioni.php#chiusure');
+}
+
 if (is_post()) {
     pf_csrf_check();
     $name = clean_text(post('name'), 160);
@@ -66,6 +89,12 @@ if (is_post()) {
         'meals' => $meals ?: ['pranzo', 'cena'],
         'cutoff_pranzo' => valid_time(post('cutoff_pranzo')) ? post('cutoff_pranzo') : $s['cutoff_pranzo'],
         'cutoff_cena' => valid_time(post('cutoff_cena')) ? post('cutoff_cena') : $s['cutoff_cena'],
+        'cutoff_days_pranzo' => max(0, min(2, (int) post('cutoff_days_pranzo'))),
+        'cutoff_days_cena' => max(0, min(2, (int) post('cutoff_days_cena'))),
+        'capacity_pranzo' => max(0, min(2000, (int) post('capacity_pranzo'))),
+        'capacity_cena' => max(0, min(2000, (int) post('capacity_cena'))),
+        'reminder_minutes' => in_array((int) post('reminder_minutes'), [0, 30, 60, 120, 180], true) ? (int) post('reminder_minutes') : 60,
+        'guest_totals' => post('guest_totals') === '1',
         'closed_days' => array_values(array_intersect(range(1, 7), array_map('intval', (array) ($_POST['closed_days'] ?? [])))),
         'horizon' => max(1, min(60, (int) post('horizon'))),
         'auto_cancel' => post('auto_cancel') === '1',
@@ -100,6 +129,7 @@ $formulaRow = static function (array $f = []): string {
         . '<button type="button" class="round" data-remove-row aria-label="Togli">' . icon('trash', 18) . '</button></div>';
 };
 
+$dayOpts = ['0' => 'Lo stesso giorno', '1' => 'Il giorno prima', '2' => 'Due giorni prima'];
 ui_staff_start('Le *impostazioni*', 'impostazioni.php', ['lead' => 'Valgono per tutti i menù nuovi. Orario limite e prezzi si possono cambiare anche pasto per pasto.']);
 echo '<form method="post" action="impostazioni.php" class="stack" novalidate>' . csrf_field();
 
@@ -113,11 +143,22 @@ echo '<div class="grid-even"><section class="card"><div class="card-head"><h2>Il
 
 echo '<section class="card"><div class="card-head"><h2>Pasti e orari</h2></div><div class="form">'
     . '<div class="field"><span class="label">Pasti che servi</span>' . ui_chips('meals[]', PF_MEALS, (array) $s['meals']) . '</div>'
-    . '<div class="form-grid">' . ui_field('cutoff_pranzo', 'Pranzo: risposte entro le', (string) $s['cutoff_pranzo'], ['type' => 'time']) . ui_field('cutoff_cena', 'Cena: risposte entro le', (string) $s['cutoff_cena'], ['type' => 'time']) . '</div>'
+    . '<div class="form-grid">' . ui_field('cutoff_pranzo', 'Pranzo: risposte entro le', (string) $s['cutoff_pranzo'], ['type' => 'time'])
+        . ui_field('cutoff_days_pranzo', 'Di quale giorno', (string) cutoff_days($v, 'pranzo'), ['type' => 'select', 'options' => $dayOpts])
+        . ui_field('cutoff_cena', 'Cena: risposte entro le', (string) $s['cutoff_cena'], ['type' => 'time'])
+        . ui_field('cutoff_days_cena', 'Di quale giorno', (string) cutoff_days($v, 'cena'), ['type' => 'select', 'options' => $dayOpts]) . '</div>'
+    . '<p class="hint">Il giorno prima serve a chi fa la spesa o prepara in anticipo: per il pranzo di martedì, le risposte si chiudono lunedì all\'ora scelta.</p>'
+    . '<div class="form-grid">' . ui_field('capacity_pranzo', 'Posti a pranzo', (int) $s['capacity_pranzo'] > 0 ? (string) $s['capacity_pranzo'] : '', ['type' => 'number', 'attrs' => 'min="0" max="2000" inputmode="numeric"', 'placeholder' => 'Nessun limite'])
+        . ui_field('capacity_cena', 'Posti a cena', (int) $s['capacity_cena'] > 0 ? (string) $s['capacity_cena'] : '', ['type' => 'number', 'attrs' => 'min="0" max="2000" inputmode="numeric"', 'placeholder' => 'Nessun limite']) . '</div>'
+    . '<p class="hint">Raggiunti i posti, gli ospiti non possono più prenotare quel pasto; la reception può sempre aggiungere qualcuno.</p>'
     . '<div class="field"><span class="label">Giorni di chiusura</span>' . ui_chips('closed_days[]', array_map('ucfirst', PF_DAYS), array_map('strval', (array) $s['closed_days'])) . '</div>'
     . ui_field('horizon', 'Giorni prenotabili in anticipo', (string) $s['horizon'], ['type' => 'number', 'attrs' => 'min="1" max="60"'])
     . ui_switch('auto_cancel', 'Disdetta automatica', !empty($s['auto_cancel']), 'Chi non risponde al menù entro l\'orario viene disdetto.')
     . ui_switch('auto_confirm', 'Conferma automatica dei nuovi ospiti', !empty($s['auto_confirm']), 'Spenta: ogni registrazione passa dalla reception prima di contare in cucina.')
+    . ui_field('reminder_minutes', 'Promemoria a chi non ha ancora scelto', (string) (int) $s['reminder_minutes'], ['type' => 'select',
+        'options' => ['0' => 'Nessun promemoria', '30' => '30 minuti prima dell\'orario limite', '60' => 'Un\'ora prima', '120' => 'Due ore prima', '180' => 'Tre ore prima'],
+        'hint' => 'Arriva nell\'area ospiti' . (feature('email', $v) ? ' e per email a chi l\'ha indicata' : '') . ', solo a chi ha prenotato e non ha ancora risposto.'])
+    . ui_switch('guest_totals', 'Gli ospiti vedono l\'importo dei loro pasti', !empty($s['guest_totals']), 'Nello storico dell\'area ospiti, con il totale del mese.')
     . '</div></section></div>';
 
 echo '<section class="card"><div class="card-head"><h2>Prezzi</h2><p>Come calcoli il conto dei pasti</p></div><div class="form">'
@@ -149,4 +190,23 @@ echo '<section class="card"><div class="card-head"><h2>Messaggi</h2></div><div c
     . '</div></section></div>';
 
 echo '<div class="action-bar"><span class="action-note">Le modifiche valgono per i menù nuovi.</span><button type="submit" class="btn btn-dark">Salva le impostazioni</button></div></form>';
+
+/* ---------- Chiusure straordinarie: ferie, festività, lavori ---------- */
+$ranges = array_values(array_filter(closed_ranges($v), static fn ($r) => $r[1] >= today()));
+echo '<section class="card" id="chiusure"><div class="card-head"><h2>Chiusure straordinarie</h2><p>Ferie, festività, lavori</p></div><div class="grid-even"><div class="stack-s">';
+if ($ranges) {
+    echo '<div class="list-line">';
+    foreach ($ranges as [$a, $b]) {
+        echo '<div class="row-between"><strong>' . e($a === $b ? day_it($a) : 'dal ' . mb_strtolower(day_it($a)) . ' al ' . mb_strtolower(day_it($b))) . '</strong>'
+            . ui_post_btn('impostazioni.php', ['azione' => 'riapri', 'dal' => $a, 'al' => $b], 'Togli', 'btn btn-small btn-line', 'Togliere questa chiusura? Gli ospiti potranno di nuovo prenotare quei giorni.') . '</div>';
+    }
+    echo '</div>';
+} else {
+    echo '<p class="muted small">Nessuna chiusura in programma. I giorni di chiusura di ogni settimana si scelgono qui sopra, in «Pasti e orari».</p>';
+}
+echo '</div><form method="post" action="impostazioni.php" class="form" data-confirm="Chiudere il locale in questi giorni? I pasti già prenotati vengono disdetti e gli ospiti avvisati.">' . csrf_field()
+    . '<input type="hidden" name="azione" value="chiusura"><div class="form-grid">' . ui_field('dal', 'Dal', today(), ['type' => 'date', 'required' => true, 'attrs' => 'min="' . today() . '"'])
+    . ui_field('al', 'Al (compreso)', today(), ['type' => 'date', 'required' => true, 'attrs' => 'min="' . today() . '"']) . '</div>'
+    . ui_field('nota', 'Nota per gli ospiti', '', ['attrs' => 'maxlength="160"', 'placeholder' => 'Es. Buone feste, riapriamo il 7 gennaio'])
+    . '<div><button type="submit" class="btn btn-dark">Chiudi questi giorni</button></div></form></div></section>';
 ui_shell_end();

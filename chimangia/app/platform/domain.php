@@ -302,7 +302,8 @@ function day_abs(string $day): string
 function meal_served(array $venue, string $day, string $meal): bool
 {
     $s = $venue['settings'];
-    return in_array($meal, (array) $s['meals'], true) && !in_array((int) date('N', (int) strtotime($day)), array_map('intval', (array) $s['closed_days']), true);
+    return in_array($meal, (array) $s['meals'], true) && !in_array((int) date('N', (int) strtotime($day)), array_map('intval', (array) $s['closed_days']), true)
+        && !in_array($day, (array) ($s['closed_dates'] ?? []), true);
 }
 
 function menu_decode(array $row): array
@@ -370,15 +371,45 @@ function menu_photo_price_default(array $venue, string $meal): float
     return $s['price_mode'] === 'formule' ? max(0.0, (float) (((array) $s['formulas'])[0]['price'] ?? 0)) : 0.0;
 }
 
+/** Quanti giorni prima del pasto scade l'orario limite: 0 lo stesso giorno, 1 il giorno prima, 2 due giorni prima. */
+function cutoff_days(array $venue, string $meal): int
+{
+    return max(0, min(2, (int) ($venue['settings']['cutoff_days_' . $meal] ?? 0)));
+}
+
+/** Momento dell'orario limite per un'ora data ("HH:MM"), tenendo conto dei giorni di anticipo del locale. */
+function cutoff_at(array $venue, string $day, string $meal, string $time): int
+{
+    if (!valid_time($time)) {
+        $time = $meal === 'pranzo' ? '10:30' : '16:30';
+    }
+    return (int) strtotime(day_add($day, -cutoff_days($venue, $meal)) . ' ' . $time . ':00');
+}
+
 /** Orario limite per rispondere (timestamp). Se il menù pubblicato ne indica uno, vale quello. */
 function meal_cutoff(array $venue, string $day, string $meal, ?array $menu = null): int
 {
     $menu ??= menu_get((int) $venue['id'], $day, $meal);
     $time = $menu && $menu['cutoff'] && $menu['status'] !== 'bozza' ? hm((string) $menu['cutoff']) : (string) ($venue['settings']['cutoff_' . $meal] ?? '');
-    if (!valid_time($time)) {
-        $time = $meal === 'pranzo' ? '10:30' : '16:30';
-    }
-    return (int) strtotime($day . ' ' . $time . ':00');
+    return cutoff_at($venue, $day, $meal, $time);
+}
+
+/**
+ * Orario limite da scrivere dopo «entro le»: "10:30" se è lo stesso giorno del pasto,
+ * altrimenti con il giorno, "18:00 di oggi" oppure "18:00 di lunedì 7 dicembre".
+ */
+function cutoff_hm(array $venue, string $day, string $meal, ?array $menu = null): string
+{
+    $ts = meal_cutoff($venue, $day, $meal, $menu);
+    $d = date('Y-m-d', $ts);
+    return date('H:i', $ts) . ($d === $day ? '' : ' di ' . day_it($d, 'rel'));
+}
+
+/** Regola generale del locale, senza un giorno preciso: "10:30", "18:00 del giorno prima". */
+function cutoff_rule(array $venue, string $meal): string
+{
+    $n = cutoff_days($venue, $meal);
+    return hm((string) $venue['settings']['cutoff_' . $meal]) . ($n === 1 ? ' del giorno prima' : ($n === 2 ? ' di due giorni prima' : ''));
 }
 
 function meal_open(array $venue, string $day, string $meal, ?array $menu = null): bool
@@ -422,7 +453,7 @@ function menu_publish(array $venue, string $day, string $meal): int
     $was = (string) $menu['status'];
     q('UPDATE ' . t('menus') . " SET status = 'pubblicato', published_at = COALESCE(published_at, ?), closed_at = NULL, updated_at = ? WHERE id = ?", [now(), now(), $menu['id']]);
     $menu = menu_get((int) $venue['id'], $day, $meal, true);
-    $limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
+    $limit = cutoff_hm($venue, $day, $meal, $menu);
     $mealOf = $meal === 'pranzo' ? 'del pranzo' : 'della cena';
     $href = 'menu.php?g=' . $day . '&p=' . $meal;
     if ($was === 'chiuso') {
@@ -488,7 +519,7 @@ function menu_reconcile(array $venue, array $menu): array
     }
     $data = $menu['data'];
     $open = $menu['status'] === 'pubblicato' && meal_open($venue, $day, $meal, $menu);
-    $limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
+    $limit = cutoff_hm($venue, $day, $meal, $menu);
     $rows = q(
         'SELECT g.*, b.id AS booking_id, b.choices, b.amount FROM ' . t('bookings') . ' b JOIN ' . t('guests') . " g ON g.id = b.guest_id
          WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status = 'confermato' AND b.choices <> ''",
@@ -548,7 +579,8 @@ function menu_reconcile(array $venue, array $menu): array
 function menus_close_due(?int $venueId): void
 {
     $sql = 'SELECT * FROM ' . t('menus') . " WHERE status = 'pubblicato' AND day <= ?" . ($venueId !== null ? ' AND venue_id = ?' : '');
-    $rows = q($sql, $venueId !== null ? [today(), $venueId] : [today()])->fetchAll();
+    $until = day_add(today(), 2);      // con l'orario limite il giorno prima, si chiudono anche i menù dei giorni dopo
+    $rows = q($sql, $venueId !== null ? [$until, $venueId] : [$until])->fetchAll();
     foreach ($rows as $m) {
         $venue = venue_get((int) $m['venue_id']);
         if (!$venue || time() < meal_cutoff($venue, (string) $m['day'], (string) $m['meal'], $m)) {
@@ -625,7 +657,8 @@ function booking_active(?array $b): bool
 
 /**
  * Segna o toglie la presenza a un pasto.
- * Esiti: 'ok' fatto · 'same' nessun cambiamento · 'richiesta' serve l'approvazione (orario scaduto) · 'no' non consentito.
+ * Esiti: 'ok' fatto · 'same' nessun cambiamento · 'richiesta' serve l'approvazione (orario scaduto) · 'no' non consentito
+ * · 'pieno' posti esauriti (solo per l'ospite: la reception può sempre aggiungere).
  */
 function booking_toggle(array $venue, array $guest, string $day, string $meal, bool $on, bool $byStaff = false): string
 {
@@ -641,6 +674,9 @@ function booking_toggle(array $venue, array $guest, string $day, string $meal, b
     if (!$byStaff) {
         if ($day < today() || $day > day_add(today(), (int) $venue['settings']['horizon']) || !meal_served($venue, $day, $meal)) {
             return 'no';
+        }
+        if ($on && $open && meal_full($venue, $day, $meal)) {
+            return 'pieno';
         }
         if (!$open) {
             $kind = $on ? 'aggiunta' : 'disdetta';
@@ -831,6 +867,9 @@ function booking_answer(array $venue, array $guest, array $menu, array $in, stri
     }
     $variant = feature('varianti', $venue) ? clean_text($variant, 500) : '';
     $prev = booking_get((int) $guest['id'], $day, $meal);
+    if (!$byStaff && !booking_active($prev) && meal_full($venue, $day, $meal)) {
+        return 'Posti esauriti per questo pasto. Se vuoi mangiare lo stesso chiama la reception.';
+    }
     $had = $prev && booking_active($prev) && (string) $prev['variant'] !== '' && in_array($prev['variant_status'], ['attesa', 'approvata'], true);
     // Resta la variante di prima se non ne arriva una nuova (o arriva identica) e nessuno ha chiesto di toglierla.
     $keep = $had && !$dropVariant && ($variant === '' || $variant === (string) $prev['variant']);
@@ -916,6 +955,11 @@ function kitchen_data(array $venue, string $day, string $meal): array
             'nochoice' => $r['status'] === 'confermato' && !$c['dishes'], 'source' => (string) $r['source'],
         ];
     }
+    // Coperti senza registrazione (visitatori, esterni): contano nei coperti, senza piatti scelti.
+    $extras = extras_list((int) $venue['id'], $day, $meal);
+    $count['extra'] = array_sum(array_map(static fn ($x) => (int) $x['qty'], $extras));
+    $count['total'] += $count['extra'];
+    $count['confirmed'] += $count['extra'];
     $order = array_merge(array_values(PF_COURSES), ['Bevande', 'Per finire']);
     $sorted = [];
     foreach ($order as $section) {
@@ -924,7 +968,7 @@ function kitchen_data(array $venue, string $day, string $meal): array
             $sorted[$section] = $totals[$section];
         }
     }
-    return ['totals' => $sorted, 'groups' => array_values($groups), 'count' => $count];
+    return ['totals' => $sorted, 'groups' => array_values($groups), 'count' => $count, 'extras' => $extras];
 }
 
 /* =====================================================================
@@ -1159,7 +1203,7 @@ function day_stats(array $venue, string $day): array
              JOIN ' . t('guests') . ' g ON g.id = b.guest_id WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND ' . PF_GUEST_COUNTED,
             [$id, $day, $meal]
         );
-        return ['ok' => (int) ($r['ok'] ?? 0), 'wait' => (int) ($r['wait'] ?? 0)];
+        return ['ok' => (int) ($r['ok'] ?? 0) + extras_count($id, $day, $meal), 'wait' => (int) ($r['wait'] ?? 0)];
     };
     $night = q_one(
         'SELECT COUNT(*) AS guests, COUNT(DISTINCT n.room_id) AS rooms, COUNT(DISTINCT n.company_id) AS companies FROM ' . t('nights') . ' n
@@ -1223,6 +1267,21 @@ function report_month(int $venueId, string $ym): array
     foreach ($nights as $r) {
         $lines[$line($r)]['notti'] += (int) $r['notti'];     // anche chi dorme soltanto, senza pasti
     }
+    $extras = q(
+        'SELECT company_id, SUM(qty * (meal = \'pranzo\')) AS pranzi, SUM(qty * (meal = \'cena\')) AS cene, SUM(qty) AS pasti,
+                COALESCE(SUM(qty * amount), 0) AS totale, SUM(qty * (amount IS NULL)) AS senza
+         FROM ' . t('extras') . ' WHERE venue_id = ? AND day BETWEEN ? AND ? GROUP BY company_id',
+        [$venueId, $from, $to]
+    )->fetchAll();
+    foreach ($extras as $r) {
+        $cid = isset($names[(int) ($r['company_id'] ?? 0)]) ? (int) $r['company_id'] : 0;
+        $k = $cid . '|extra';
+        $lines[$k] ??= ['company_id' => $cid, 'id' => 0, 'name' => 'Coperti senza registrazione', 'sort' => "\u{10FFFF}", 'pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'senza' => 0];
+        foreach (['pranzi', 'cene', 'pasti', 'senza'] as $f) {
+            $lines[$k][$f] += (int) $r[$f];
+        }
+        $lines[$k]['totale'] += (float) $r['totale'];
+    }
     $companies = [];
     $grand = ['pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'senza' => 0, 'ospiti' => 0];
     $people = [];
@@ -1234,7 +1293,9 @@ function report_month(int $venueId, string $ym): array
             $companies[$key][$f] += $g[$f];
             $grand[$f] += $g[$f];
         }
-        $people[$g['id']] = true;
+        if ($g['id'] > 0) {
+            $people[$g['id']] = true;
+        }
     }
     $grand['ospiti'] = count($people);
     foreach ($companies as &$c) {

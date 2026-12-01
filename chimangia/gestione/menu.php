@@ -155,7 +155,7 @@ if (is_post()) {
     $was = (string) ($menu['status'] ?? 'nuovo');
     // Cosa impedisce di pubblicare (o di tenere pubblicato) questo menù.
     $dishes = array_sum(array_map('count', $data['courses']));
-    $limit = strtotime($day . ' ' . ($cutoff ?? (string) $s['cutoff_' . $meal] . ':00'));
+    $limit = cutoff_at($v, $day, $meal, $cutoff !== null ? hm($cutoff) : (string) $s['cutoff_' . $meal]);
     $problem = match (true) {
         $day < today() && $was !== 'chiuso' => 'Non si può pubblicare il menù di un giorno passato.',
         $mode === 'scelta' && $dishes === 0 => 'Aggiungi almeno un piatto prima di pubblicare.',
@@ -188,7 +188,7 @@ if (is_post()) {
             $n = menu_publish($v, $day, $meal);
             pf_event($vid, $reopen ? 'menu_riaperto' : 'menu_pubblicato', PF_MEALS[$meal] . ' ' . $day);
             pf_flash('ok', $reopen
-                ? 'Risposte riaperte fino alle ' . date('H:i', (int) $limit) . ($n ? ': ' . ($n === 1 ? 'un pasto disdetto per mancata risposta è tornato prenotato' : $n . ' pasti disdetti per mancata risposta sono tornati prenotati') . ' e gli ospiti sono stati avvisati.' : '.') . $note
+                ? 'Risposte riaperte fino alle ' . cutoff_hm($v, $day, $meal, $menu) . ($n ? ': ' . ($n === 1 ? 'un pasto disdetto per mancata risposta è tornato prenotato' : $n . ' pasti disdetti per mancata risposta sono tornati prenotati') . ' e gli ospiti sono stati avvisati.' : '.') . $note
                 : 'Menù pubblicato' . ($n ? ': ' . $n . ($n === 1 ? ' ospite avvisato.' : ' ospiti avvisati.') : '. Chi prenota questo pasto lo trova nella sua area.'));
         }
     } else {
@@ -222,8 +222,8 @@ foreach ((array) $s['meals'] as $m) {
 echo ui_seg($tabs, 'Pasto') . '</div>';
 
 echo '<p class="status-line' . ($status === 'pubblicato' ? ' live' : '') . '">' . match ($status) {
-    'pubblicato' => icon('check', 18) . '<span>Pubblicato: gli ospiti rispondono entro le <strong>' . date('H:i', $cutoffTs) . '</strong>.</span>',
-    'chiuso' => icon('clock', 18) . '<span>Risposte chiuse alle ' . date('H:i', $cutoffTs) . '. Per riaprirle sposta l\'orario più avanti e pubblica di nuovo.</span>',
+    'pubblicato' => icon('check', 18) . '<span>Pubblicato: gli ospiti rispondono entro le <strong>' . e(cutoff_hm($v, $day, $meal, $menu)) . '</strong>.</span>',
+    'chiuso' => icon('clock', 18) . '<span>Risposte chiuse alle ' . e(cutoff_hm($v, $day, $meal, $menu)) . '. Per riaprirle sposta l\'orario più avanti e pubblica di nuovo.</span>',
     'bozza' => icon('edit', 18) . '<span>Bozza: gli ospiti non la vedono finché non pubblichi.</span>',
     default => icon('info', 18) . '<span>Per questo pasto non c\'è ancora un menù.</span>',
 } . '</p>';
@@ -301,7 +301,8 @@ if ($canScelta) {
 
 echo '</div><aside class="stack menu-aside"><section class="card card-cream"><div class="card-head"><h2>Impostazioni di questo pasto</h2></div><div class="form">'
     . ui_field('cutoff', 'Gli ospiti rispondono entro le', $menu && $menu['cutoff'] ? hm((string) $menu['cutoff']) : (string) $s['cutoff_' . $meal], ['type' => 'time', 'required' => true,
-        'hint' => !empty($s['auto_cancel']) ? 'Chi non risponde viene disdetto in automatico.' : 'Dopo quest\'ora le modifiche vanno approvate da te.'])
+        'hint' => (cutoff_days($v, $meal) ? 'Del ' . mb_strtolower(day_it(day_add($day, -cutoff_days($v, $meal)))) . ' (' . (cutoff_days($v, $meal) === 1 ? 'il giorno prima' : 'due giorni prima') . ': si cambia in Impostazioni). ' : '')
+            . (!empty($s['auto_cancel']) ? 'Chi non risponde viene disdetto in automatico.' : 'Dopo quest\'ora le modifiche vanno approvate da te.')])
     . ($dishPrices && feature('prezzi', $v) ? ui_switch('show_prices', 'Mostra i prezzi agli ospiti', (bool) ($menu['show_prices'] ?? false)) : '')
     . ui_field('note', 'Nota per gli ospiti', (string) ($menu['note'] ?? ''), ['attrs' => 'maxlength="255"', 'placeholder' => 'Es. oggi pesce fresco'])
     . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark btn-block">' . ($status === 'pubblicato' ? 'Salva le modifiche' : 'Pubblica' . ($waiting ? ' e avvisa ' . $waiting . ($waiting === 1 ? ' ospite' : ' ospiti') : '')) . '</button>'

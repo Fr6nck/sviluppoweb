@@ -40,6 +40,9 @@ if ($tipo === 'cucina') {
         if ($c['nochoice']) {
             $bits[] = $c['nochoice'] . ' senza piatti scelti';
         }
+        if ($c['extra']) {
+            $bits[] = $c['extra'] . ' senza registrazione';
+        }
         echo '<section><h2>' . PF_MEALS[$m] . '</h2><p class="sheet-sub">' . e(implode(' · ', $bits)) . '</p>';
         if ($k['totals']) {
             echo '<div class="sheet-totals">';
@@ -50,7 +53,7 @@ if ($tipo === 'cucina') {
             }
             echo '</div>';
         }
-        if ($k['groups']) {
+        if ($k['groups'] || $k['extras']) {
             echo '<table><thead><tr><th>Nome</th><th>Società</th><th>Piatti</th><th>' . ($showNotes ? 'Diete, note, varianti' : 'Varianti') . '</th></tr></thead><tbody>';
             foreach ($k['groups'] as $g) {
                 foreach ($g['people'] as $p) {
@@ -63,6 +66,9 @@ if ($tipo === 'cucina') {
                     }
                     echo '<tr><td>' . e($p['name']) . '</td><td>' . e($g['company']) . ($g['note'] !== '' ? '<br><small>' . e($g['note']) . '</small>' : '') . '</td><td>' . e($p['choice'] !== '' ? $p['choice'] : '—') . '</td><td>' . ($notes ? implode(' · ', $notes) : '—') . '</td></tr>';
                 }
+            }
+            foreach ($k['extras'] as $x) {
+                echo '<tr><td>' . (int) $x['qty'] . ' × ' . e((string) $x['label'] !== '' ? (string) $x['label'] : 'senza registrazione') . '</td><td>' . e((string) ($x['company'] ?? '')) . '</td><td>—</td><td>Senza registrazione</td></tr>';
             }
             echo '</tbody></table>';
         } else {

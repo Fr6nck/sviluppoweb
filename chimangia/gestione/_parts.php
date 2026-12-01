@@ -10,7 +10,7 @@ function wa_message(array $venue, string $day, string $meal): string
     return strtr((string) $venue['settings']['wa_text'], [
         '{pasto}' => $meal === 'pranzo' ? 'del pranzo' : 'della cena',
         '{giorno}' => day_it($day, 'rel'),
-        '{orario}' => date('H:i', meal_cutoff($venue, $day, $meal)),
+        '{orario}' => cutoff_hm($venue, $day, $meal),
         '{link}' => guest_link($venue),
         '{locale}' => (string) $venue['name'],
     ]);

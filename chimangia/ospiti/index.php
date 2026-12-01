@@ -166,7 +166,7 @@ $rows = q(
 foreach ($rows as $r) {
     $menu = menu_get((int) $venue['id'], (string) $r['day'], (string) $r['meal']);
     if ($menu && meal_open($venue, (string) $r['day'], (string) $r['meal'], $menu)) {
-        $todo[] = ['day' => (string) $r['day'], 'meal' => (string) $r['meal'], 'limit' => date('H:i', meal_cutoff($venue, (string) $r['day'], (string) $r['meal'], $menu))];
+        $todo[] = ['day' => (string) $r['day'], 'meal' => (string) $r['meal'], 'limit' => cutoff_hm($venue, (string) $r['day'], (string) $r['meal'], $menu)];
     }
 }
 
@@ -224,7 +224,7 @@ if ($next) {
         [$cta, $href] = ['I miei pasti', 'pasti.php#d-' . $day];
     }
     $sub = $toChoose
-        ? 'Rispondi entro le ' . date('H:i', meal_cutoff($venue, $day, $meal, $menu))
+        ? 'Rispondi entro le ' . cutoff_hm($venue, $day, $meal, $menu)
         : ($choice !== '' ? $choice : (booking_active($b) && !$published ? 'Il menù non è ancora uscito' : ''));
     echo '<section class="g-hero" aria-labelledby="hero-t"><p class="g-hero-kicker">' . icon('utensils', 16) . 'Il prossimo pasto</p>'
         . '<h2 id="hero-t">' . e(g_meal_title($day, $meal)) . '</h2>'

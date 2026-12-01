@@ -151,6 +151,12 @@ function schema_statements(string $prefix): array
             plan VARCHAR(20) NOT NULL DEFAULT 'p40',
             billing VARCHAR(10) NOT NULL DEFAULT 'mensile',
             trial_ends_at DATETIME NULL,
+            paid_until DATE NULL,
+            request_plan VARCHAR(20) NOT NULL DEFAULT '',
+            request_billing VARCHAR(10) NOT NULL DEFAULT '',
+            request_note VARCHAR(1000) NOT NULL DEFAULT '',
+            request_at DATETIME NULL,
+            reminders VARCHAR(500) NOT NULL DEFAULT '',
             email_verified_at DATETIME NULL,
             features TEXT NOT NULL,
             perms TEXT NOT NULL,
@@ -171,6 +177,8 @@ function schema_statements(string $prefix): array
             role VARCHAR(20) NOT NULL DEFAULT 'reception',
             is_owner TINYINT(1) NOT NULL DEFAULT 0,
             active TINYINT(1) NOT NULL DEFAULT 1,
+            notify TINYINT(1) NOT NULL DEFAULT 0,
+            notify_at DATETIME NULL,
             last_login_at DATETIME NULL,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL,
@@ -250,6 +258,7 @@ function schema_statements(string $prefix): array
             note VARCHAR(255) NOT NULL DEFAULT '',
             published_at DATETIME NULL,
             closed_at DATETIME NULL,
+            reminded_at DATETIME NULL,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL,
             UNIQUE KEY uq_meal (venue_id, day, meal),
@@ -292,7 +301,22 @@ function schema_statements(string $prefix): array
             handled_at DATETIME NULL,
             created_at DATETIME NOT NULL,
             KEY idx_venue (venue_id, status, created_at),
-            KEY idx_booking (booking_id)
+            KEY idx_booking (booking_id),
+            KEY idx_guest (guest_id, status)
+        ) $opt",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}extras` (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            venue_id INT UNSIGNED NOT NULL,
+            day DATE NOT NULL,
+            meal VARCHAR(10) NOT NULL,
+            qty SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+            label VARCHAR(120) NOT NULL DEFAULT '',
+            company_id INT UNSIGNED NULL,
+            amount DECIMAL(8,2) NULL,
+            created_by INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            KEY idx_venue_day (venue_id, day, meal)
         ) $opt",
 
         "CREATE TABLE IF NOT EXISTS `{$p}notices` (
@@ -362,7 +386,7 @@ function schema_statements(string $prefix): array
  * se durante un aggiornamento i file arrivano a metà (bootstrap.php nuovo, schema.php ancora vecchio),
  * il database non viene segnato con una versione di cui non ha ancora i passi.
  */
-const CM_SCHEMA_VERSION = '5.3.0';
+const CM_SCHEMA_VERSION = '5.4.0';
 
 function cm_migrate(): void
 {
@@ -401,6 +425,9 @@ function cm_migrate(): void
     }
     if (version_compare($from, '5.3.0', '<')) {
         migrate_provider_role();
+    }
+    if (version_compare($from, '5.4.0', '<')) {
+        migrate_54_columns();
     }
     foreach (default_settings() as $name => $value) {
         q('INSERT IGNORE INTO ' . t('settings') . ' (name, value) VALUES (?, ?)', [$name, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -725,4 +752,43 @@ function migrate_provider_role(): void
         return;
     }
     q('UPDATE ' . t('users') . " SET role = 'fornitore' WHERE role = 'admin'");
+}
+
+/** La tabella ha già quell'indice? */
+function schema_has_index(string $table, string $index): bool
+{
+    return (bool) q('SHOW INDEX FROM ' . t($table) . ' WHERE Key_name = ' . db()->quote($index))->fetch();
+}
+
+/**
+ * 5.4.0: abbonamento pagato fino a, richiesta di attivazione salvata, promemoria già inviati (locali);
+ * riepilogo per email allo staff; promemoria del menù; indice delle richieste per ospite.
+ * La tabella dei coperti senza registrazione la crea già schema_statements().
+ */
+function migrate_54_columns(): void
+{
+    $cols = [
+        'venues' => [
+            'paid_until' => 'DATE NULL AFTER trial_ends_at',
+            'request_plan' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER paid_until",
+            'request_billing' => "VARCHAR(10) NOT NULL DEFAULT '' AFTER request_plan",
+            'request_note' => "VARCHAR(1000) NOT NULL DEFAULT '' AFTER request_billing",
+            'request_at' => 'DATETIME NULL AFTER request_note',
+            'reminders' => "VARCHAR(500) NOT NULL DEFAULT '' AFTER request_at",
+        ],
+        'staff' => ['notify' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER active', 'notify_at' => 'DATETIME NULL AFTER notify'],
+        'menus' => ['reminded_at' => 'DATETIME NULL AFTER closed_at'],
+    ];
+    foreach ($cols as $table => $list) {
+        foreach ($list as $col => $def) {
+            if (!schema_has_column($table, $col)) {
+                db()->exec('ALTER TABLE ' . t($table) . ' ADD COLUMN ' . $col . ' ' . $def);
+            }
+        }
+    }
+    if (!schema_has_index('requests', 'idx_guest')) {
+        db()->exec('ALTER TABLE ' . t('requests') . ' ADD KEY idx_guest (guest_id, status)');
+    }
+    // I menù già usciti prima dell'aggiornamento non devono mandare promemoria in ritardo.
+    q('UPDATE ' . t('menus') . " SET reminded_at = COALESCE(published_at, updated_at) WHERE status <> 'bozza' AND reminded_at IS NULL");
 }

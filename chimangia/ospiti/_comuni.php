@@ -59,7 +59,7 @@ function g_state(array $venue, ?array $b, string $day, string $meal, array $pend
     if ($status === 'prenotato') {
         $menu = menu_get((int) $venue['id'], $day, $meal);
         if ($menu && $menu['status'] === 'pubblicato' && meal_open($venue, $day, $meal, $menu)) {
-            return ['Menù pronto: rispondi entro le ' . date('H:i', meal_cutoff($venue, $day, $meal, $menu)), 'zaff', true];
+            return ['Menù pronto: rispondi entro le ' . cutoff_hm($venue, $day, $meal, $menu), 'zaff', true];
         }
         return ['Prenotato', 'soft', false];
     }

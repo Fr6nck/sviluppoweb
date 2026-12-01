@@ -22,6 +22,7 @@ require_once CM_APP . '/icons.php';
 require_once CM_APP . '/platform/captcha.php';
 require_once CM_APP . '/platform/domain.php';
 require_once CM_APP . '/platform/choice.php';
+require_once CM_APP . '/platform/ops.php';
 require_once CM_APP . '/platform/ui.php';
 
 const PF_STAFF_IDLE = 28800;        // 8 ore: i tablet di cucina e reception restano aperti a lungo
@@ -256,6 +257,13 @@ function pf_default_settings(): array
     return [
         'cutoff_pranzo' => '10:30',
         'cutoff_cena' => '16:30',
+        'cutoff_days_pranzo' => 0,            // 0 = lo stesso giorno, 1 = il giorno prima, 2 = due giorni prima
+        'cutoff_days_cena' => 0,
+        'capacity_pranzo' => 0,               // coperti massimi (0 = nessun limite)
+        'capacity_cena' => 0,
+        'closed_dates' => [],                 // giorni di chiusura straordinaria, AAAA-MM-GG
+        'reminder_minutes' => 60,             // promemoria a chi non ha ancora scelto (0 = spento)
+        'guest_totals' => true,               // l'ospite vede l'importo dei suoi pasti nello storico
         'meals' => ['pranzo', 'cena'],
         'closed_days' => [],                 // 1 = lunedì … 7 = domenica
         'horizon' => 14,                     // giorni prenotabili in anticipo

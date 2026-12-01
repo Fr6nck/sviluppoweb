@@ -8,8 +8,35 @@ pf_boot('staff', '../');
 $me = staff_require('presenti');
 $v = $me['venue'];
 $vid = (int) $v['id'];
-$day = ui_day_param();
-$meal = ui_meal_param($v);
+$day = is_post() && valid_day(post('g')) ? post('g') : ui_day_param();
+$meal = is_post() && isset(PF_MEALS[post('p')]) ? post('p') : ui_meal_param($v);
+$self = 'cucina.php?g=' . $day . '&p=' . $meal;
+$canExtra = can('conferma', $me);
+
+if (is_post()) {
+    pf_csrf_check();
+    if (!$canExtra) {
+        pf_flash('error', 'Il tuo ruolo non può aggiungere coperti.');
+    } elseif (post('azione') === 'extra_aggiungi') {
+        $qty = (int) post('qty');
+        $amount = trim(post('amount')) === '' ? null : to_number(post('amount'));
+        if ($qty < 1 || $qty > 500) {
+            pf_flash('error', 'Indica quanti coperti, da 1 a 500.');
+        } else {
+            extra_add($v, $day, $meal, $qty, post('label'), post('company') !== '' ? (int) post('company') : null, $amount, (int) $me['id']);
+            pf_event($vid, 'coperti_aggiunti', PF_MEALS[$meal] . ' ' . $day . ': ' . $qty . (post('label') !== '' ? ' · ' . clean_text(post('label'), 120) : ''));
+            pf_flash('ok', ($qty === 1 ? 'Un coperto aggiunto' : $qty . ' coperti aggiunti') . ': contano in cucina e nel riepilogo del mese.');
+        }
+    } elseif (post('azione') === 'extra_togli') {
+        $x = q_one('SELECT * FROM ' . t('extras') . ' WHERE id = ? AND venue_id = ?', [(int) post('id'), $vid]);
+        if ($x) {
+            q('DELETE FROM ' . t('extras') . ' WHERE id = ?', [$x['id']]);
+            pf_event($vid, 'coperti_tolti', PF_MEALS[$x['meal']] . ' ' . $x['day'] . ': ' . $x['qty'] . ((string) $x['label'] !== '' ? ' · ' . $x['label'] : ''));
+            pf_flash('ok', 'Coperti tolti.');
+        }
+    }
+    redirect($self . '#esterni');
+}
 $menu = menu_get($vid, $day, $meal);
 $k = kitchen_data($v, $day, $meal);
 $c = $k['count'];
@@ -29,7 +56,7 @@ echo ui_seg($tabs, 'Pasto') . '</div>';
 $mealWord = $meal === 'pranzo' ? 'del pranzo' : 'della cena';
 $status = (string) ($menu['status'] ?? 'nuovo');
 echo '<p class="status-line' . ($status === 'pubblicato' ? ' live' : '') . '">' . match ($status) {
-    'pubblicato' => icon('check', 18) . '<span>Menù pubblicato: le risposte arrivano fino alle <strong>' . date('H:i', meal_cutoff($v, $day, $meal, $menu)) . '</strong>.</span>',
+    'pubblicato' => icon('check', 18) . '<span>Menù pubblicato: le risposte arrivano fino alle <strong>' . cutoff_hm($v, $day, $meal, $menu) . '</strong>.</span>',
     'chiuso' => icon('clock', 18) . '<span>Risposte chiuse: questi sono i numeri definitivi.</span>',
     default => icon('info', 18) . '<span>Menù ' . $mealWord . ' non ancora pubblicato: per ora vedi chi ha prenotato.</span>',
 } . '</p>';
@@ -59,14 +86,46 @@ if ($k['totals']) {
     echo '</div></section>';
 }
 // I totali per piatto coprono solo chi ha scelto: il resto dei coperti va detto, altrimenti i conti non tornano.
-$missing = (string) ($menu['mode'] ?? 'scelta') === 'scelta' && $live ? $c['nochoice'] + $c['waiting'] : 0;
+$missing = (string) ($menu['mode'] ?? 'scelta') === 'scelta' && $live ? $c['nochoice'] + $c['waiting'] + $c['extra'] : 0;
 if ($missing > 0) {
+    $why = array_filter([$c['nochoice'] ? $c['nochoice'] . ($c['nochoice'] === 1 ? ' segnato' : ' segnati') . ' dalla reception' : '', $c['extra'] ? $c['extra'] . ' senza registrazione' : '']);
     echo '<p class="co-note" id="senza-piatti">' . icon('info', 16) . ($missing === 1 ? '1 coperto è' : $missing . ' coperti sono') . ' senza piatti scelti'
-        . ($c['nochoice'] ? ' (' . $c['nochoice'] . ($c['nochoice'] === 1 ? ' segnato' : ' segnati') . ' dalla reception)' : '')
+        . ($why ? ' (' . implode(', ', $why) . ')' : '')
         . ($k['totals'] ? ': non ' . ($missing === 1 ? 'è' : 'sono') . ' nei totali per piatto.' : '.') . '</p>';
 }
 
-if (!$k['groups']) {
+/* ---------- Coperti senza registrazione ---------- */
+if ($k['extras'] || $canExtra) {
+    echo '<section class="card card-cream" id="esterni"><div class="card-head"><h2>Senza registrazione</h2><p>' . ($c['extra'] ? ($c['extra'] === 1 ? '1 coperto' : $c['extra'] . ' coperti') : 'Visitatori, esterni, ospiti di un giorno') . '</p></div>';
+    if ($k['extras']) {
+        echo '<div class="list-line">';
+        foreach ($k['extras'] as $x) {
+            echo '<div class="row-between"><span><strong>' . (int) $x['qty'] . ' × ' . e((string) $x['label'] !== '' ? (string) $x['label'] : 'Coperti') . '</strong>'
+                . ((string) ($x['company'] ?? '') !== '' ? ' <span class="muted small">· ' . e((string) $x['company']) . '</span>' : '')
+                . ($x['amount'] !== null && can('prezzi', $me) ? ' <span class="muted small">· ' . e(euro((float) $x['amount'])) . ' a coperto</span>' : '') . '</span>'
+                . ($canExtra ? ui_post_btn('cucina.php', ['azione' => 'extra_togli', 'id' => $x['id'], 'g' => $day, 'p' => $meal], 'Togli', 'btn btn-small btn-line', 'Togliere questi coperti?') : '') . '</div>';
+        }
+        echo '</div>';
+    }
+    if ($canExtra) {
+        $cos = feature('societa', $v) ? companies_all($vid) : [];
+        $opts = ['' => 'Nessuna'];
+        foreach ($cos as $co) {
+            $opts[(string) $co['id']] = (string) $co['name'];
+        }
+        $def = can('prezzi', $me) ? extra_default_amount($v, $day, $meal) : null;
+        echo '<details' . (!$k['extras'] ? '' : '') . '><summary class="btn btn-small btn-line">' . icon('plus', 16) . 'Aggiungi coperti</summary>'
+            . '<form method="post" action="cucina.php" class="form">' . csrf_field() . '<input type="hidden" name="azione" value="extra_aggiungi"><input type="hidden" name="g" value="' . $day . '"><input type="hidden" name="p" value="' . $meal . '">'
+            . '<div class="form-grid">' . ui_field('qty', 'Quanti', '1', ['type' => 'number', 'required' => true, 'attrs' => 'min="1" max="500" inputmode="numeric"'])
+            . ui_field('label', 'Chi sono', '', ['attrs' => 'maxlength="120"', 'placeholder' => 'Es. visitatori in cantiere'])
+            . ($cos ? ui_field('company', 'Si fattura a', '', ['type' => 'select', 'options' => $opts]) : '')
+            . (can('prezzi', $me) && (string) $v['settings']['price_mode'] !== 'nessuno' ? ui_field('amount', 'Importo a coperto', $def !== null ? number_format($def, 2, ',', '') : '', ['attrs' => 'inputmode="decimal"', 'placeholder' => 'Es. 12,50']) : '')
+            . '</div><p class="hint">Contano nei coperti di cucina e nel riepilogo del mese, sotto la società scelta.</p><div><button type="submit" class="btn btn-dark">Aggiungi</button></div></form></details>';
+    }
+    echo '</section>';
+}
+
+if (!$k['groups'] && !$k['extras']) {
     echo '<section class="card">' . ui_empty('Nessuno ha prenotato questo pasto.', 'utensils') . '</section>';
 }
 $reqByBooking = [];
