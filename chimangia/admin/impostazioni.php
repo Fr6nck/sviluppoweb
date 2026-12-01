@@ -6,6 +6,9 @@ require dirname(__DIR__) . '/app/admin.php';
 
 $me = require_role('admin');
 $errors = [];
+// Server di posta e destinatari li cambia solo il Fornitore: da lì passano i link per reimpostare le password
+// di tutti (fornitore compreso) e le notifiche con i dati dei clienti.
+$mailOwner = is_provider($me);
 
 if (is_post()) {
     csrf_check();
@@ -33,6 +36,13 @@ if (is_post()) {
     }
 
     if ($action === 'salva') {
+        if (!$mailOwner) {
+            foreach (['mail_transport', 'mail_from_email', 'mail_from_name', 'notify_recipients', 'smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_user'] as $k) {
+                $_POST[$k] = (string) setting($k, '');
+            }
+            $_POST['smtp_pass'] = '';
+            unset($_POST['smtp_pass_clear']);
+        }
         $transport = post('mail_transport') === 'smtp' ? 'smtp' : 'mail';
         $from = trim(post('mail_from_email'));
         if ($from !== '' && !filter_var($from, FILTER_VALIDATE_EMAIL)) {
@@ -68,6 +78,12 @@ if (is_post()) {
         $maintMsg = clean_text(post('maintenance_message'), 300);
 
         if (!$errors) {
+            // Cambiano server o utente: la password salvata non deve partire verso il server nuovo.
+            $moved = strtolower(post('smtp_host')) !== (string) setting('smtp_host', '') || clean_text(post('smtp_user'), 190) !== (string) setting('smtp_user', '');
+            $passDropped = $moved && (string) ($_POST['smtp_pass'] ?? '') === '' && (string) setting('smtp_pass', '') !== '';
+            if ($passDropped) {
+                setting_set('smtp_pass', '');
+            }
             setting_set('mail_transport', $transport);
             setting_set('mail_from_email', $from);
             setting_set('mail_from_name', clean_text(post('mail_from_name'), 80));
@@ -95,7 +111,7 @@ if (is_post()) {
                 @unlink(maintenance_flag());
             }
             audit('impostazioni', 'Email: ' . $transport . '; conservazione: ' . $months . ' mesi' . ($wasMaint !== $maint ? '; manutenzione ' . ($maint ? 'attivata' : 'disattivata') : ''));
-            flash('ok', 'Impostazioni salvate.');
+            flash('ok', 'Impostazioni salvate.' . ($passDropped ? ' Hai cambiato server o utente SMTP: la password salvata è stata cancellata, scrivila di nuovo.' : ''));
             redirect('impostazioni.php');
         }
         flash('error', 'Controlla i campi evidenziati.');
@@ -112,6 +128,9 @@ admin_header('Email e *impostazioni*', 'impostazioni.php', ['narrow' => true]);
   <?= csrf_field() ?>
   <input type="hidden" name="azione" value="salva">
 
+  <?php if (!$mailOwner): ?>
+  <p class="notice">Invio delle email e destinatari delle notifiche li cambia il Fornitore. Puoi mandare un'email di prova qui sotto.</p>
+  <?php else: ?>
   <fieldset>
     <legend>Invio delle email</legend>
     <?= field('mail_transport', 'Metodo di invio', $s('mail_transport', 'mail'), ['type' => 'select', 'options' => ['mail' => 'Funzione mail() del server', 'smtp' => 'SMTP (consigliato)'],
@@ -136,7 +155,9 @@ admin_header('Email e *impostazioni*', 'impostazioni.php', ['narrow' => true]);
           'hint' => $hasPass ? 'Una password è già salvata (cifrata) e non viene mostrata. Scrivine una nuova solo per sostituirla.' : 'Nessuna password salvata.']) ?>
     </div>
     <?php if ($hasPass): ?><?= field('smtp_pass_clear', 'Cancella la password salvata', false, ['type' => 'checkbox']) ?><?php endif; ?>
+    <p class="hint">Se cambi server o utente, la password salvata viene cancellata: scrivila di nuovo.</p>
   </fieldset>
+  <?php endif; ?>
 
   <fieldset>
     <legend>Richieste e privacy</legend>

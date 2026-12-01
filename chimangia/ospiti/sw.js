@@ -3,7 +3,7 @@
  * Le pagine non vengono mai salvate in memoria: prenotazioni e menù arrivano sempre dal server. */
 'use strict';
 
-var CACHE = 'cm-ospiti-5.4.0';
+var CACHE = 'cm-ospiti-5.4.1';
 var OFFLINE = 'offline.html';
 
 self.addEventListener('install', function (e) {

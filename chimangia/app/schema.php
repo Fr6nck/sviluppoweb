@@ -386,7 +386,7 @@ function schema_statements(string $prefix): array
  * se durante un aggiornamento i file arrivano a metà (bootstrap.php nuovo, schema.php ancora vecchio),
  * il database non viene segnato con una versione di cui non ha ancora i passi.
  */
-const CM_SCHEMA_VERSION = '5.4.0';
+const CM_SCHEMA_VERSION = '5.4.1';      // 5.4.1: nessuna tabella nuova, solo correzioni di sicurezza
 
 function cm_migrate(): void
 {

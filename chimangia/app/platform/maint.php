@@ -54,7 +54,7 @@ function backup_create(string $label = 'manuale'): string
     }
     $gz = function_exists('gzopen');
     $label = preg_replace('/[^a-z]/', '', $label) ?: 'manuale';
-    $name = 'chimangia-db-' . date('Ymd-His') . '-' . $label . '-' . bin2hex(random_bytes(3)) . '.sql' . ($gz ? '.gz' : '');
+    $name = 'chimangia-db-' . date('Ymd-His') . '-' . $label . '-' . bin2hex(random_bytes(16)) . '.sql' . ($gz ? '.gz' : '');
     $path = $dir . '/' . $name;
     $tmp = $path . '.part';
     $h = null;
@@ -228,7 +228,7 @@ function backup_list(): array
 
 function backup_path(string $name): ?string
 {
-    if (!preg_match('/^chimangia-db-[0-9]{8}-[0-9]{6}-[a-z]+-[a-f0-9]{6}\.sql(\.gz)?$/', $name)) {
+    if (!preg_match('/^chimangia-db-[0-9]{8}-[0-9]{6}-[a-z]+-[a-f0-9]{6}([a-f0-9]{26})?\.sql(\.gz)?$/', $name)) {      // 6 cifre fino alla 5.4.0, poi 32
         return null;
     }
     $p = backup_dir() . '/' . $name;
@@ -277,6 +277,9 @@ function system_checks(): array
         }
         $c[] = [$label, is_writable($p) ? 'scrivibile' : 'non scrivibile', is_writable($p) ? 'ok' : 'bad'];
     }
+    // Dati privati (backup, registro, sessioni) dentro la cartella del sito: protetti solo da .htaccess.
+    $inside = str_starts_with(str_replace('\\', '/', (string) realpath(storage_path())) . '/', str_replace('\\', '/', (string) realpath(CM_ROOT)) . '/');
+    $c[] = ['Cartella dei dati privati', $inside ? 'dentro la cartella del sito: protetta solo da .htaccess, meglio spostarla fuori (vedi README)' : 'fuori dalla cartella del sito', $inside ? 'warn' : 'ok'];
     $c[] = ['Cartella delle immagini', is_writable(CM_ROOT . '/uploads') ? 'scrivibile' : 'non scrivibile', is_writable(CM_ROOT . '/uploads') ? 'ok' : 'bad'];
     $c[] = ['HTTPS', is_https() ? 'attivo' : 'non attivo', is_https() ? 'ok' : 'warn'];
     $c[] = ['Invio email', (string) setting('mail_transport', 'mail') === 'smtp' ? 'SMTP' : 'mail() del server', (string) setting('mail_transport', 'mail') === 'smtp' ? 'ok' : 'warn'];

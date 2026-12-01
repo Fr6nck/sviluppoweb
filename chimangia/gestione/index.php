@@ -151,7 +151,7 @@ if (feature('whatsapp', $v) && can('menu', $me)) {
             foreach ($people as $p) {
                 echo '<div class="wa-row"><span>' . e(guest_name($p)) . '</span>' . ($p['wa_sent_at']
                     ? '<span class="small">Inviato ✓</span>'
-                    : '<a class="btn btn-small btn-zaff" target="_blank" rel="noopener" href="wa.php?b=' . (int) $p['id'] . '&amp;k=' . e(csrf_token()) . '">Apri WhatsApp</a>') . '</div>';
+                    : '<a class="btn btn-small btn-zaff" target="_blank" rel="noopener" href="wa.php?b=' . (int) $p['id'] . '&amp;k=' . wa_key((int) $p['id']) . '">Apri WhatsApp</a>') . '</div>';
             }
             echo '</div>';
         } else {

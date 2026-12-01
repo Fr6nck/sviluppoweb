@@ -145,6 +145,20 @@ function guest_password_problem(string $p): ?string
     return mb_strlen($p) < 6 ? 'La password deve avere almeno 6 caratteri.' : (mb_strlen($p) > 200 ? 'La password è troppo lunga.' : null);
 }
 
+/**
+ * Password provvisoria da consegnare a un ospite: 8 caratteri tra lettere minuscole e cifre, senza quelli che si confondono
+ * (l/1, o/0). Circa 40 bit: non si indovina provando, a differenza di sei cifre.
+ */
+function guest_temp_password(): string
+{
+    $abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $out = '';
+    for ($i = 0; $i < 8; $i++) {
+        $out .= $abc[random_int(0, strlen($abc) - 1)];
+    }
+    return $out;
+}
+
 /** Diete dell'ospite come elenco di etichette. */
 function guest_diets(array $g): array
 {
@@ -1328,6 +1342,9 @@ function pf_image_upload(array $file, string $tag = 'm'): array
     if (!$info || !isset($types[$info[2]])) {
         return [null, 'Servono immagini JPG, PNG o WebP.'];
     }
+    if ($info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 40_000_000) {
+        return [null, 'La foto è troppo grande (oltre 40 megapixel): riducila e riprova.'];      // prima di aprirla: un file piccolo può dichiarare misure enormi
+    }
     $dir = CM_ROOT . '/uploads';
     if (!is_dir($dir) || !is_writable($dir)) {
         return [null, 'La cartella delle immagini non è scrivibile.'];
@@ -1349,6 +1366,9 @@ function pf_image_upload(array $file, string $tag = 'm'): array
         imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
         $ok = imagejpeg($dst, $dir . '/' . $name . '.jpg', 84);
         return $ok ? [$name . '.jpg', null] : [null, 'Salvataggio della foto non riuscito.'];
+    }
+    if (function_exists('imagecreatefromstring')) {
+        return [null, 'Questa immagine non si apre: salvala di nuovo come JPG e riprova.'];      // mai salvare un file che non è un'immagine vera
     }
     $full = $name . '.' . $types[$info[2]];
     return move_uploaded_file((string) $file['tmp_name'], $dir . '/' . $full) ? [$full, null] : [null, 'Salvataggio della foto non riuscito.'];

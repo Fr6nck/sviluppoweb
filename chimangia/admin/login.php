@@ -21,8 +21,8 @@ if (get_param('verifica') === '1') {
         . '<li>apri il pannello sempre dallo stesso indirizzo, con <strong>https://</strong>;</li>'
         . '<li>controlla che il browser accetti i cookie per questo sito (anche in navigazione privata);</li>'
         . '<li>se usi una cache o un CDN sull\'hosting, escludi la cartella <code>/admin/</code>.</li></ul>'
-        . '<p class="hint">Dati per l\'assistenza: cookie ricevuto: ' . ($hasCookie ? 'sì' : 'no') . ' · HTTPS rilevato: ' . (is_https() ? 'sì' : 'no')
-        . ' · percorso del cookie: ' . e(request_base_path()) . ' · cartella sessioni scrivibile: ' . (is_writable(storage_path('sessions')) ? 'sì' : 'no') . '</p>'
+        . (!login_token_valid(get_param('k'), 'verifica') ? '' : '<p class="hint">Dati per l\'assistenza: cookie ricevuto: ' . ($hasCookie ? 'sì' : 'no') . ' · HTTPS rilevato: ' . (is_https() ? 'sì' : 'no')
+        . ' · percorso del cookie: ' . e(request_base_path()) . ' · cartella sessioni scrivibile: ' . (is_writable(storage_path('sessions')) ? 'sì' : 'no') . '</p>')
         . '<p class="auth-links"><a href="login.php">Riprova</a></p>';
     admin_auth_page_end();
     exit;
@@ -45,7 +45,7 @@ if (is_post()) {
         if ($problem === null) {
             $next = (string) ($_SESSION['after_login'] ?? '');
             unset($_SESSION['after_login']);
-            redirect('login.php?verifica=1&to=' . rawurlencode(login_target($next)));
+            redirect('login.php?verifica=1&k=' . rawurlencode(login_token('verifica')) . '&to=' . rawurlencode(login_target($next)));
         }
         $error = $problem;
     }

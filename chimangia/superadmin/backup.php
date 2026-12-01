@@ -19,8 +19,9 @@ if ($download !== '') {
     super_send_file($path, basename($path), str_ends_with($path, '.gz') ? 'application/gzip' : 'application/sql');
 }
 
-if (get_param('immagini') === '1') {
-    // Le immagini caricate non stanno nel database: si scaricano a parte, in uno zip creato al momento.
+if (is_post() && post('azione') === 'immagini') {
+    // Le immagini caricate non stanno nel database: si scaricano a parte, in uno zip creato al momento (con un modulo: un collegamento da un altro sito non lo fa partire).
+    pf_csrf_check();
     try {
         $zip = uploads_zip();
     } catch (Throwable $e) {
@@ -135,7 +136,7 @@ if ($ba['state'] === 'bad') {
     <section class="card" id="immagini">
       <div class="card-head"><h2>Immagini caricate</h2><p><?= $images ?> file</p></div>
       <p class="small muted">Le foto dei menù e le immagini del sito non stanno nel database: il backup qui accanto non le contiene. Scaricale insieme a un backup, soprattutto prima di un aggiornamento.</p>
-      <div class="row actions-row"><a class="btn btn-small btn-line" href="backup.php?immagini=1"><?= icon('download', 16) ?>Scarica le immagini (zip)</a></div>
+      <div class="row actions-row"><?= ui_post_btn('backup.php', ['azione' => 'immagini'], icon('download', 16) . 'Scarica le immagini (zip)') ?></div>
     </section>
     <section class="card" id="contenuti">
       <div class="card-head"><h2>Contenuti del sito</h2><p>File JSON</p></div>

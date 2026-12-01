@@ -75,13 +75,20 @@ if (is_post()) {
             }
             break;
         case 'password':
-            $pw = (string) random_int(100000, 999999);
+            $pw = guest_temp_password();
             q('UPDATE ' . t('guests') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), now(), $id]);
             login_clear('g:' . $vid . ':' . $g['phone'], 'g:*:' . $g['phone']);      // gli errori di prima non lo tengono fuori
             pf_event($vid, 'password_ospite_reimpostata', guest_name($g));
             pf_flash('ok', 'Nuova password provvisoria per ' . guest_name($g) . ': ' . $pw . '. Comunicagliela: potrà cambiarla dal suo profilo.');
             break;
         case 'elimina':
+            // Con pasti o notti già passati l'eliminazione cambia i riepiloghi chiusi: la fa solo chi vede prezzi e riepiloghi.
+            $past = (int) q_value('SELECT COUNT(*) FROM ' . t('bookings') . " WHERE guest_id = ? AND venue_id = ? AND day < ? AND status IN ('prenotato', 'confermato')", [$id, $vid, today()])
+                + (int) q_value('SELECT COUNT(*) FROM ' . t('nights') . " WHERE guest_id = ? AND venue_id = ? AND day < ? AND status = 'confermata'", [$id, $vid, today()]);
+            if ($past > 0 && !can('prezzi', $me)) {
+                pf_flash('error', 'Questo ospite ha pasti o notti nei riepiloghi: lo elimina chi vede prezzi e riepiloghi. Puoi sospenderlo.');
+                break;
+            }
             foreach (['bookings', 'nights', 'requests', 'notices'] as $tb) {
                 q('DELETE FROM ' . t($tb) . ' WHERE guest_id = ? AND venue_id = ?', [$id, $vid]);
             }
@@ -188,7 +195,7 @@ if (can('note', $me)) {
     $dl = diets_options($v, guest_diets($g));
     echo '<div class="field"><span class="label">Diete o intolleranze</span>' . ui_chips('diets[]', $dl ? array_combine($dl, $dl) : [], guest_diets($g)) . '</div>'
         . ui_field('needs', 'Altre esigenze scritte dall\'ospite', (string) $g['needs'], ['attrs' => 'maxlength="500"'])
-        . ui_field('kitchen_note', 'Nota per la cucina', (string) $g['kitchen_note'], ['attrs' => 'maxlength="160"', 'placeholder' => 'Es. porzioni abbondanti', 'hint' => 'Compare accanto al nome in cucina e sul foglio stampato.'])
+        . ui_field('kitchen_note', 'Nota per la cucina', (string) $g['kitchen_note'], ['attrs' => 'maxlength="160"', 'placeholder' => 'Es. porzioni abbondanti', 'hint' => 'Compare accanto al nome in cucina e sul foglio stampato. L\'ospite la ritrova nei dati che scarica dal suo profilo.'])
         . ui_field('staff_note', 'Nota interna', (string) $g['staff_note'], ['type' => 'textarea', 'hint' => 'La vede solo lo staff.']);
 }
 echo '<div><button type="submit" class="btn btn-dark">Salva i dati</button></div></form></section>';

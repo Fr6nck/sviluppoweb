@@ -89,13 +89,38 @@ function captcha_glyphs(): array
     ];
 }
 
-/** Disegna la sfida. Le trasformazioni sono già applicate alle coordinate: nell'SVG restano solo tratti. */
+/**
+ * Disegna la sfida. Le trasformazioni sono già applicate alle coordinate: nell'SVG restano solo tratti.
+ * Ogni tratto di una cifra è spezzato in pezzi casuali, disegnati con linee e curve mescolate e con spessori diversi;
+ * i tratti di disturbo usano gli stessi comandi, colori e spessori. Dalla struttura del file non si ricava la cifra:
+ * per leggerla bisogna vederla. (Resta un ostacolo per i programmi semplici, insieme ai limiti per connessione.)
+ */
 function captcha_svg(string $code): string
 {
     $w = 240;
     $h = 76;
     $glyphs = captcha_glyphs();
     $rnd = static fn (float $a, float $b): float => $a + ($b - $a) * (random_int(0, 10000) / 10000);
+    $pt = static fn (array $p): string => round($p[0], 1) . ' ' . round($p[1], 1);
+    // Un tratto (elenco di punti) diventa un percorso con comandi misti: L, Q o due L con un punto in mezzo.
+    $draw = static function (array $pts) use ($rnd, $pt): string {
+        if (random_int(0, 1) === 1) {
+            $pts = array_reverse($pts);
+        }
+        $d = 'M' . $pt($pts[0]);
+        for ($k = 1, $n = count($pts); $k < $n; $k++) {
+            [$x0, $y0] = $pts[$k - 1];
+            [$x1, $y1] = $pts[$k];
+            $mid = [($x0 + $x1) / 2 + $rnd(-1.1, 1.1), ($y0 + $y1) / 2 + $rnd(-1.1, 1.1)];
+            $d .= match (random_int(0, 2)) {
+                0 => 'L' . $pt([$x1, $y1]),
+                1 => 'Q' . $pt($mid) . ' ' . $pt([$x1, $y1]),
+                default => 'L' . $pt($mid) . 'L' . $pt([$x1, $y1]),
+            };
+        }
+        return $d;
+    };
+    $ink = static fn (): string => ['#13294B', '#13294B', '#1d3a66'][random_int(0, 2)];
     $paths = [];
     $n = strlen($code);
     $slot = ($w - 28) / max(1, $n);
@@ -106,31 +131,44 @@ function captcha_svg(string $code): string
         $skew = $rnd(-0.22, 0.22);
         $cx = 14 + $slot * ($i + 0.5) + $rnd(-4, 4);
         $cy = $h / 2 + $rnd(-5, 5);
-        $width = $rnd(3.1, 4.3);
         foreach ($g as $stroke) {
-            $d = '';
-            foreach ($stroke as $k => [$x, $y]) {
+            $pts = [];
+            foreach ($stroke as [$x, $y]) {
                 $px = ($x - 5 + $rnd(-0.35, 0.35)) * $scale;
                 $py = ($y - 8 + $rnd(-0.35, 0.35)) * $scale;
                 $px += $py * $skew;
-                $rx = $px * cos($angle) - $py * sin($angle) + $cx;
-                $ry = $px * sin($angle) + $py * cos($angle) + $cy;
-                $d .= ($k === 0 ? 'M' : 'L') . round($rx, 1) . ' ' . round($ry, 1);
+                $pts[] = [$px * cos($angle) - $py * sin($angle) + $cx, $px * sin($angle) + $py * cos($angle) + $cy];
             }
-            $paths[] = '<path d="' . $d . '" stroke="#13294B" stroke-width="' . round($width, 1) . '"/>';
+            // Pezzi casuali che si toccano nel punto di taglio: a occhio il tratto resta continuo.
+            $cuts = [];
+            for ($k = 1; $k < count($pts) - 1; $k++) {
+                if (random_int(0, 2) === 0) {
+                    $cuts[] = $k;
+                }
+            }
+            $from = 0;
+            foreach ([...$cuts, count($pts) - 1] as $to) {
+                $paths[] = '<path d="' . $draw(array_slice($pts, $from, $to - $from + 1)) . '" stroke="' . $ink() . '" stroke-width="' . round($rnd(2.9, 4.3), 1) . '"/>';
+                $from = $to;
+            }
         }
     }
-    // Tratti di disturbo: stessi attributi delle cifre, più alcuni in colore.
-    for ($i = 0; $i < 2; $i++) {
-        $paths[] = '<path d="M' . round($rnd(0, 30), 1) . ' ' . round($rnd(8, $h - 8), 1)
-            . 'Q' . round($rnd(60, 180), 1) . ' ' . round($rnd(-10, $h + 10), 1) . ' ' . round($rnd($w - 30, $w), 1) . ' ' . round($rnd(8, $h - 8), 1)
-            . '" stroke="#13294B" stroke-width="' . round($rnd(1.0, 1.6), 1) . '"/>';
+    // Disturbo con gli stessi comandi, colori e spessori delle cifre: tratti brevi sparsi su tutta l'immagine.
+    for ($i = 0, $m = random_int(4, 6); $i < $m; $i++) {
+        $p = [[$rnd(6, $w - 6), $rnd(6, $h - 6)]];
+        for ($k = 0, $len = random_int(1, 3); $k < $len; $k++) {
+            $p[] = [max(2, min($w - 2, $p[$k][0] + $rnd(-11, 11))), max(2, min($h - 2, $p[$k][1] + $rnd(-9, 9)))];
+        }
+        $paths[] = '<path d="' . $draw($p) . '" stroke="' . $ink() . '" stroke-width="' . round($rnd(2.9, 4.3), 1) . '"/>';
     }
-    for ($i = 0; $i < 4; $i++) {
+    for ($i = 0; $i < 2; $i++) {
+        $paths[] = '<path d="' . $draw([[$rnd(0, 30), $rnd(8, $h - 8)], [$rnd(60, 180), $rnd(0, $h)], [$rnd($w - 30, $w), $rnd(8, $h - 8)]])
+            . '" stroke="' . $ink() . '" stroke-width="' . round($rnd(1.0, 1.6), 1) . '"/>';
+    }
+    for ($i = 0; $i < 3; $i++) {
         $x = $rnd(6, $w - 30);
         $y = $rnd(8, $h - 8);
-        $paths[] = '<path d="M' . round($x, 1) . ' ' . round($y, 1) . 'l' . round($rnd(8, 26), 1) . ' ' . round($rnd(-14, 14), 1)
-            . '" stroke="#F2A900" stroke-width="' . round($rnd(2.4, 4), 1) . '"/>';
+        $paths[] = '<path d="' . $draw([[$x, $y], [$x + $rnd(8, 26), $y + $rnd(-14, 14)]]) . '" stroke="#F2A900" stroke-width="' . round($rnd(2.4, 4), 1) . '"/>';
     }
     shuffle($paths);
     $dots = '';

@@ -8,7 +8,7 @@ pf_boot('staff', '../');
 $me = staff_require('menu', 'whatsapp');
 $v = $me['venue'];
 
-if (!hash_equals(csrf_token(), get_param('k'))) {
+if (!hash_equals(wa_key((int) get_param('b')), get_param('k'))) {
     ui_die('Richiesta non valida', 'Torna al pannello e riprova.', 400);
 }
 $b = q_one(

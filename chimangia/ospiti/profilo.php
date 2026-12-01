@@ -29,7 +29,13 @@ if (is_post()) {
             $error = 'Scrivi nome e cognome.';
         } elseif ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) {
             $error = 'L\'indirizzo email non è valido.';
+        } elseif ($email !== mb_strtolower((string) $me['email']) && !password_verify((string) ($_POST['current_mail'] ?? ''), (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$id, $venue['id']]))) {
+            // L'email serve a recuperare la password: chi la cambia deve conoscere quella attuale.
+            $error = 'Per cambiare l\'email scrivi la tua password.';
         } else {
+            if ($email !== mb_strtolower((string) $me['email'])) {
+                pf_tokens_drop('guest_reset', $id);
+            }
             q(
                 'UPDATE ' . t('guests') . ' SET first_name = ?, last_name = ?, email = ?, updated_at = ? WHERE id = ? AND venue_id = ?',
                 [$first, $last, $email, now(), $id, $venue['id']]
@@ -104,7 +110,11 @@ if (is_post()) {
         } elseif ($p = guest_password_problem($new)) {
             $error = $p;
         } else {
-            q('UPDATE ' . t('guests') . ' SET password_hash = ?, updated_at = ? WHERE id = ? AND venue_id = ?', [password_hash($new, PASSWORD_DEFAULT), now(), $id, $venue['id']]);
+            $h = password_hash($new, PASSWORD_DEFAULT);
+            q('UPDATE ' . t('guests') . ' SET password_hash = ?, updated_at = ? WHERE id = ? AND venue_id = ?', [$h, now(), $id, $venue['id']]);
+            pf_tokens_drop('guest_reset', $id);
+            session_regenerate_id(true);
+            $_SESSION['pw'] = pw_mark($h);      // questa sessione resta aperta, le altre si chiudono
             pf_flash('ok', 'Password cambiata.');
             redirect('profilo.php');
         }
@@ -158,6 +168,7 @@ ob_start();
   </div>
   <?= ui_field('phone_show', 'Cellulare', phone_show((string) $me['phone']), ['type' => 'tel', 'attrs' => 'readonly', 'hint' => 'È il numero con cui entri: si cambia da «Cellulare», qui sotto.']) ?>
   <?= ui_field('email', 'Email', $v['email'], ['type' => 'email', 'autocomplete' => 'email', 'placeholder' => 'nome@email.it', 'hint' => 'Facoltativa: serve per recuperare la password' . (feature('email', $venue) ? ' e per ricevere gli avvisi.' : '.')]) ?>
+  <?= ui_field('current_mail', 'La tua password', '', ['type' => 'password', 'autocomplete' => 'current-password', 'hint' => 'Serve solo se cambi l\'email.']) ?>
   <?php if ($withCompany && $companyLocked) : ?>
     <?= ui_field('company_show', 'Società per cui lavori', $company !== '' ? $company : '—', ['attrs' => 'readonly', 'hint' => 'Per cambiarla chiedi alla reception: decide a chi va il conto dei pasti.']) ?>
   <?php elseif ($withCompany) : ?>

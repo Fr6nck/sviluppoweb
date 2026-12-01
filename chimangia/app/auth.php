@@ -5,6 +5,7 @@ defined('CM_ROOT') || exit;
 
 const CM_SESSION_NAME = 'cm_admin';
 const CM_SESSION_IDLE = 1800;          // 30 minuti di inattività
+const CM_SESSION_MAX = 7 * 86400;      // dopo una settimana si rientra comunque
 const CM_LOGIN_MAX_FAILS = 5;          // tentativi errati prima del blocco
 const CM_LOGIN_LOCK_MINUTES = 15;      // durata del blocco
 const CM_RESET_TTL = 3600;             // validità del link di recupero (1 ora)
@@ -86,11 +87,19 @@ function current_user(): ?array
         $_SESSION['flash'][] = ['type' => 'info', 'text' => 'La sessione è scaduta per inattività. Accedi di nuovo.'];
         return null;
     }
-    $row = q_one('SELECT id, name, email, role, active, updated_at FROM ' . t('users') . ' WHERE id = ?', [(int) $_SESSION['uid']]);
+    $row = q_one('SELECT id, name, email, role, active, updated_at, password_hash FROM ' . t('users') . ' WHERE id = ?', [(int) $_SESSION['uid']]);
     if (!$row || !(int) $row['active']) {
         logout_user();
         return null;
     }
+    $_SESSION['pw'] ??= pw_mark((string) $row['password_hash']);      // sessioni aperte prima della 5.4.1
+    $_SESSION['born'] ??= time();
+    if (!hash_equals((string) $_SESSION['pw'], pw_mark((string) $row['password_hash'])) || time() - (int) $_SESSION['born'] > CM_SESSION_MAX) {
+        logout_user();
+        $_SESSION['flash'][] = ['type' => 'info', 'text' => 'Per sicurezza accedi di nuovo.'];
+        return null;
+    }
+    unset($row['password_hash']);
     $_SESSION['last_activity'] = time();
     $user = $row;
     return $user;
@@ -190,7 +199,7 @@ function attempt_login(string $email, string $password): ?string
     }
     $u = q_one('SELECT * FROM ' . t('users') . ' WHERE email = ?', [$email]);
     // Verifica sempre un hash, anche se l'utente non esiste, per non rivelarlo dai tempi di risposta.
-    $hash = $u['password_hash'] ?? password_hash(random_token(8), PASSWORD_DEFAULT);
+    $hash = $u['password_hash'] ?? CM_DUMMY_HASH;
     $ok = password_verify($password, $hash) && $u !== null;
     if (!$ok || !(int) $u['active']) {
         login_record($email, false);
@@ -198,11 +207,14 @@ function attempt_login(string $email, string $password): ?string
         return 'Email o password non corretti.';
     }
     if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
-        q('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
+        $u['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        q('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?', [$u['password_hash'], $u['id']]);
     }
     login_record($email, true);
     session_regenerate_id(true);
     $_SESSION['uid'] = (int) $u['id'];
+    $_SESSION['pw'] = pw_mark((string) $u['password_hash']);
+    $_SESSION['born'] = time();
     $_SESSION['last_activity'] = time();
     $_SESSION['csrf'] = random_token();
     q('UPDATE ' . t('users') . ' SET last_login_at = ? WHERE id = ?', [now(), $u['id']]);

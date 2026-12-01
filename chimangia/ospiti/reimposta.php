@@ -25,6 +25,7 @@ if ($venue && is_post()) {
     } elseif (pf_token_use('guest_reset', $token)) {
         q('UPDATE ' . t('guests') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), now(), $guest['id']]);
         login_clear('g:' . $venue['id'] . ':' . $guest['phone'], 'g:*:' . $guest['phone']);
+        pf_tokens_drop('guest_reset', (int) $guest['id']);
         pf_event((int) $venue['id'], 'ospite_nuova_password', '', 'ospite', (int) $guest['id'], (string) $guest['first_name']);
         pf_flash('ok', 'Password aggiornata. Ora puoi entrare.');
         redirect('index.php?l=' . rawurlencode((string) $venue['slug']));

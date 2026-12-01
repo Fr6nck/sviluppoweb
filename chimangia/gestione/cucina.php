@@ -19,7 +19,8 @@ if (is_post()) {
         pf_flash('error', 'Il tuo ruolo non può aggiungere coperti.');
     } elseif (post('azione') === 'extra_aggiungi') {
         $qty = (int) post('qty');
-        $amount = trim(post('amount')) === '' ? null : to_number(post('amount'));
+        // L'importo lo scrive solo chi vede prezzi e riepiloghi; per gli altri vale quello del listino.
+        $amount = can('prezzi', $me) ? (trim(post('amount')) === '' ? null : to_number(post('amount'))) : extra_default_amount($v, $day, $meal);
         if ($qty < 1 || $qty > 500) {
             pf_flash('error', 'Indica quanti coperti, da 1 a 500.');
         } else {

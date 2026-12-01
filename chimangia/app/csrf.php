@@ -89,7 +89,7 @@ function login_token_valid(string $token, string $purpose = 'login'): bool
     }
     [$ts, $nonce, $sig] = $parts;
     $age = time() - (int) $ts;
-    return $age >= 0 && $age <= 12 * 3600
+    return !request_cross_site() && $age >= 0 && $age <= 12 * 3600
         && hash_equals(hash_hmac('sha256', $purpose . '|' . $ts . '|' . $nonce, app_secret()), $sig);
 }
 

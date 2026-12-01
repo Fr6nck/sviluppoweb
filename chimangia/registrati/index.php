@@ -40,11 +40,13 @@ if ($open && is_post()) {
         $error = $p;
     } elseif (post('privacy') !== '1') {
         $error = 'Per continuare serve il consenso al trattamento dei dati.';
-    } elseif (q_value('SELECT 1 FROM ' . t('staff') . ' WHERE email = ?', [$d['email']])) {
-        $error = 'Con questa email esiste già un account: accedi oppure recupera la password.';
     } elseif (!captcha_check(post('captcha_t'), post('captcha'))) {
         $error = 'Le cifre di verifica non corrispondono. Riprova con il nuovo codice.';
         $captchaError = true;
+    } elseif (q_value('SELECT 1 FROM ' . t('staff') . ' WHERE email = ?', [$d['email']])) {
+        // Dopo il CAPTCHA e contato tra i tentativi: non si può usare il modulo per scoprire quali email sono registrate.
+        pf_rate_hit('signup');
+        $error = 'Con questa email esiste già un account: accedi oppure recupera la password.';
     } else {
         pf_rate_hit('signup');
         [$venueId, $staffId] = venue_create([

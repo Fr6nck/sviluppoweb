@@ -1,7 +1,7 @@
 <?php
 /**
  * Utenti della console: creazione, modifica, ruolo, disattivazione.
- * L'amministratore del sito gestisce redattori e amministratori del sito; solo il fornitore crea o modifica un altro fornitore.
+ * L'amministratore del sito gestisce i redattori; amministratori e fornitori li crea e li modifica solo il fornitore.
  */
 declare(strict_types=1);
 
@@ -14,16 +14,20 @@ $errors = [];
 $form = ['name' => '', 'email' => '', 'role' => 'editor', 'active' => true];
 $provider = is_provider($me);
 // Ruoli che chi sta usando la pagina può assegnare.
-$roleOptions = $provider ? CM_ROLES : array_diff_key(CM_ROLES, ['fornitore' => 1]);
+// Chi non è Fornitore assegna solo ruoli sotto il proprio (un amministratore crea redattori, non altri amministratori).
+$roleOptions = $provider ? CM_ROLES : array_filter(CM_ROLES, static fn ($k) => role_rank($k) < role_rank($me['role'] ?? ''), ARRAY_FILTER_USE_KEY);
+if ($editId === (int) $me['id']) {
+    $roleOptions[$me['role']] = CM_ROLES[$me['role']];      // la propria scheda mostra il proprio ruolo (che non si cambia da soli)
+}
 
 if ($editId > 0) {
     $u = q_one('SELECT * FROM ' . t('users') . ' WHERE id = ?', [$editId]);
     if (!$u) {
         admin_message_page('Utente non trovato', 'L\'utente richiesto non esiste.');
     }
-    if ($u['role'] === 'fornitore' && !$provider) {
+    if (!$provider && (int) $u['id'] !== (int) $me['id'] && role_rank($u['role']) >= role_rank($me['role'] ?? '')) {
         http_response_code(403);
-        admin_message_page('Accesso non consentito', 'Gli utenti con il ruolo Fornitore li modifica solo un altro fornitore.');
+        admin_message_page('Accesso non consentito', 'Gli utenti con un ruolo uguale o più alto del tuo li modifica solo il Fornitore.');
     }
     $form = ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'active' => (bool) $u['active']];
 }
@@ -51,7 +55,7 @@ if (is_post()) {
         }
     }
     if ($editId === (int) $me['id'] && ($form['role'] !== $me['role'] || !$form['active'])) {
-        $errors['role'] = 'Non puoi cambiare il tuo ruolo né disattivarti: lo fa un altro utente con il tuo stesso ruolo.';
+        $errors['role'] = 'Non puoi cambiare il tuo ruolo né disattivarti: lo fa ' . ($provider ? 'un altro Fornitore.' : 'il Fornitore.');
         $form['role'] = (string) $me['role'];
         $form['active'] = true;
     }

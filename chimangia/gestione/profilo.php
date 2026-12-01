@@ -42,7 +42,11 @@ if (is_post()) {
             } elseif ($new !== (string) ($_POST['ripeti'] ?? '')) {
                 pf_flash('error', 'Le due password nuove non coincidono.');
             } else {
-                q('UPDATE ' . t('staff') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), now(), $me['id']]);
+                $h = password_hash($new, PASSWORD_DEFAULT);
+                q('UPDATE ' . t('staff') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [$h, now(), $me['id']]);
+                pf_tokens_drop('staff_reset', (int) $me['id']);
+                session_regenerate_id(true);
+                $_SESSION['pw'] = pw_mark($h);      // questa sessione resta aperta, le altre si chiudono
                 pf_event((int) $v['id'], 'password_cambiata', '');
                 pf_flash('ok', 'Password cambiata.');
             }

@@ -42,8 +42,11 @@ if (is_post()) {
     if (!$errors) {
         q('UPDATE ' . t('users') . ' SET name = ?, email = ?, updated_at = ? WHERE id = ?', [$name, $email, now(), $user['id']]);
         if ($new !== '') {
-            q('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $user['id']]);
+            $h = password_hash($new, PASSWORD_DEFAULT);
+            q('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?', [$h, $user['id']]);
+            q('UPDATE ' . t('password_resets') . ' SET used_at = ? WHERE user_id = ? AND used_at IS NULL', [now(), $user['id']]);
             session_regenerate_id(true);
+            $_SESSION['pw'] = pw_mark($h);      // questa sessione resta aperta, le altre si chiudono
         }
         audit('profilo_modificato', ($emailChanged ? 'email cambiata; ' : '') . ($new !== '' ? 'password cambiata' : 'nome/dati'));
         flash('ok', 'Profilo aggiornato.');

@@ -106,7 +106,7 @@ function demo_create(): array
         throw new RuntimeException('L\'indirizzo ' . $taken . ' è già usato da un altro locale: eliminalo prima di creare la demo.');
     }
 
-    $password = 'Demo' . random_int(100000, 999999);
+    $password = 'Demo' . guest_temp_password();      // 12 caratteri, nuova a ogni generazione
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $today = today();
     $at = static fn (int $offset, string $time = '09:00:00'): string => day_add($today, $offset) . ' ' . $time;

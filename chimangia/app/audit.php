@@ -41,6 +41,9 @@ function audit_page(array $f, int $page, int $per = 50): array
 {
     $where = ['1 = 1'];
     $args = [];
+    if (!is_provider()) {
+        $where[] = "a.action NOT LIKE 'piattaforma\\_%'";      // le azioni sui clienti le vede solo il Fornitore
+    }
     if (($f['tipo'] ?? '') !== '') {
         $where[] = 'a.action = ?';
         $args[] = (string) $f['tipo'];
@@ -63,6 +66,9 @@ function audit_actions_used(): array
 {
     $out = [];
     foreach (q('SELECT DISTINCT action FROM ' . t('audit_log') . ' ORDER BY action')->fetchAll(PDO::FETCH_COLUMN) as $a) {
+        if (!is_provider() && str_starts_with((string) $a, 'piattaforma_')) {
+            continue;
+        }
         $out[(string) $a] = audit_label((string) $a);
     }
     asort($out);

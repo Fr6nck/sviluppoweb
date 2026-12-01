@@ -20,8 +20,9 @@ if (get_param('modello') === '1') {
         [['Rossi', 'Mario', '333 123 4567', 'mario.rossi@example.com', 'Edil Rossi', 'Vegetariano', 'Porzioni abbondanti']]);
 }
 
-// Password create nell'ultima importazione: si scaricano una volta, poi vengono cancellate.
-if (get_param('scarica') === '1') {
+// Password create nell'ultima importazione: si scaricano una volta (con un modulo, non con un collegamento), poi vengono cancellate.
+if (is_post() && post('azione') === 'scarica') {
+    pf_csrf_check();
     $done = $_SESSION[$key]['done'] ?? null;
     if (!is_array($done) || time() - (int) ($_SESSION[$key]['at'] ?? 0) > 900) {
         unset($_SESSION[$key]);
@@ -66,7 +67,7 @@ if (is_post()) {
                 if ($r['problem'] !== '') {
                     continue;
                 }
-                $pw = (string) random_int(100000, 999999);
+                $pw = guest_temp_password();
                 [$id, $err] = guest_create($v, ['first_name' => $r['first_name'], 'last_name' => $r['last_name'], 'phone' => $r['phone'], 'email' => $r['email'],
                     'password' => $pw, 'company' => $r['company'], 'diets' => $r['diets'], 'needs' => $r['needs']], true);
                 if ($id === null) {
@@ -106,7 +107,7 @@ if (isset($state['done'])) {
     echo '<section class="card"><div class="card-head"><h2>Password da consegnare</h2><p>' . count($done) . (count($done) === 1 ? ' ospite' : ' ospiti') . '</p></div>';
     if ($done) {
         echo '<div class="notice notice-warn" role="status">Le password si vedono solo adesso e restano disponibili 15 minuti: scaricale o mandale subito. Dopo, una nuova password si dà dalla scheda dell\'ospite.</div>'
-            . '<div class="row"><a class="btn btn-dark" href="importa.php?scarica=1">' . icon('download', 18) . 'Scarica le password (CSV)</a>'
+            . '<div class="row">' . ui_post_btn('importa.php', ['azione' => 'scarica'], icon('download', 18) . 'Scarica le password (CSV)', 'btn btn-dark')
             . ui_post_btn('importa.php', ['azione' => 'annulla'], 'Ho finito', 'btn btn-line') . '</div>'
             . '<div class="table-wrap"><table class="table stack-sm compact-sm"><thead><tr><th>Ospite</th><th>Cellulare</th><th>Password</th><th><span class="sr-only">Invia</span></th></tr></thead><tbody>';
         foreach ($done as $r) {

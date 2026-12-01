@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 defined('CM_ROOT') || exit;
 
+/** Chiave del collegamento WhatsApp di una prenotazione: vale solo per quella, nella sessione attuale (il token dei moduli non finisce negli indirizzi). */
+function wa_key(int $bookingId): string
+{
+    return substr(hash_hmac('sha256', 'wa|' . $bookingId, csrf_token()), 0, 32);
+}
+
 /** Testo dell'avviso WhatsApp per un pasto, dal modello nelle impostazioni. */
 function wa_message(array $venue, string $day, string $meal): string
 {

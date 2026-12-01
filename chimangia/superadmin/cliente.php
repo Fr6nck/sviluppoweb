@@ -138,9 +138,10 @@ if (is_post()) {
             redirect($self);
             // no break
         case 'entra':
-            $token = pf_token_create('entra', $id, 60);
+            // Il token porta il fornitore che entra: la sessione di assistenza resta valida solo finché lui è attivo.
+            $token = pf_token_create('entra' . $id, (int) current_user()['id'], 60);
             audit('piattaforma_ingresso', $v['name']);
-            redirect('../gestione/entra.php?t=' . rawurlencode($token));
+            redirect('../gestione/entra.php?v=' . $id . '&t=' . rawurlencode($token));
             // no break
         case 'funzioni':
             $features = super_read_features();
@@ -181,6 +182,7 @@ if (is_post()) {
                 pf_flash('error', 'Questa email è già usata da un altro utente dello staff (di questo o di un altro locale).');
             } else {
                 q('UPDATE ' . t('staff') . ' SET email = ?, updated_at = ? WHERE id = ?', [$new, now(), $s['id']]);
+                pf_tokens_drop('staff_reset', (int) $s['id']);      // i collegamenti mandati al vecchio indirizzo non valgono più
                 login_clear('s:' . $s['email'], 's:' . $new);
                 pf_event($id, 'email_di_accesso_cambiata', $s['name'] . ': ' . $s['email'] . ' → ' . $new);
                 audit('piattaforma_staff_email', $v['name'] . ' · ' . $s['email'] . ' → ' . $new);

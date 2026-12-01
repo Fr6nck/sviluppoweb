@@ -15,7 +15,7 @@ $formError = '';
 if (is_post()) {
     pf_csrf_check();
     $new = ['first_name' => post('first_name'), 'last_name' => post('last_name'), 'phone' => post('phone'), 'email' => post('email'), 'company' => post('company')];
-    $password = (string) random_int(100000, 999999);
+    $password = guest_temp_password();
     [$id, $formError] = guest_create($v, $new + ['password' => $password, 'diets' => $_POST['diets'] ?? [], 'needs' => post('needs')], true);
     if ($id !== null) {
         pf_event($vid, 'ospite_creato', trim($new['first_name'] . ' ' . $new['last_name']));

@@ -17,6 +17,7 @@ if ($row && is_post()) {
     } elseif (pf_token_use('staff_reset', $token)) {
         q('UPDATE ' . t('staff') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), now(), $row['subject_id']]);
         login_clear('s:' . (string) q_value('SELECT email FROM ' . t('staff') . ' WHERE id = ?', [$row['subject_id']]));
+        pf_tokens_drop('staff_reset', (int) $row['subject_id']);      // gli altri collegamenti mandati prima non valgono più
         pf_flash('ok', 'Password aggiornata. Ora puoi accedere.');
         redirect('./');
     } else {

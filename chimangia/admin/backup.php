@@ -8,11 +8,20 @@ $me = require_role('admin');
 
 /** Impostazioni escluse dal backup: segreti e dati di servizio. */
 const BACKUP_SKIP_SETTINGS = ['smtp_pass', 'preview_token', 'db_version', 'retention_last_run', 'last_publish_at'];
+/** Invio delle email e destinatari: li esporta e li ricarica solo il Fornitore (vedi Email e impostazioni). */
+const BACKUP_PROVIDER_SETTINGS = ['mail_transport', 'mail_from_email', 'mail_from_name', 'notify_recipients', 'smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_user'];
+
+/** Le impostazioni che questo utente può portare dentro e fuori da un backup: solo quelle del sito (mai le chiavi della piattaforma). */
+function backup_setting_allowed(string $name, array $me): bool
+{
+    return in_array($name, array_keys(default_settings()), true) && !in_array($name, BACKUP_SKIP_SETTINGS, true)
+        && (is_provider($me) || !in_array($name, BACKUP_PROVIDER_SETTINGS, true));
+}
 
 if (get_param('scarica') === '1') {
     $settings = [];
     foreach (q('SELECT name, value FROM ' . t('settings'))->fetchAll() as $r) {
-        if (!in_array($r['name'], BACKUP_SKIP_SETTINGS, true)) {
+        if (backup_setting_allowed((string) $r['name'], $me)) {
             $settings[$r['name']] = json_decode((string) $r['value'], true);
         }
     }
@@ -58,11 +67,14 @@ if (is_post()) {
             q('UPDATE ' . t('content') . ' SET draft = ?, published = ?, draft_updated_at = ?, draft_updated_by = ?, published_at = ?, published_by = ? WHERE area = ?',
                 [content_encode($dr), content_encode($pub), now(), $me['id'], now(), $me['id'], $area]);
         }
-        $known = array_keys(default_settings());
+        $smtpBefore = [(string) setting('smtp_host', ''), (string) setting('smtp_user', '')];
         foreach ((array) ($data['settings'] ?? []) as $name => $value) {
-            if (in_array($name, $known, true) && !in_array($name, BACKUP_SKIP_SETTINGS, true) && (is_scalar($value) || $value === null)) {
+            if (backup_setting_allowed((string) $name, $me) && (is_scalar($value) || $value === null)) {
                 setting_set((string) $name, $value);
             }
+        }
+        if ($smtpBefore !== [(string) setting('smtp_host', ''), (string) setting('smtp_user', '')]) {
+            setting_set('smtp_pass', '');      // server di posta diverso: la password salvata non ci va
         }
         $pdo->commit();
         q('INSERT INTO ' . t('versions') . ' (user_id, note, data, created_at) VALUES (?, ?, ?, ?)',

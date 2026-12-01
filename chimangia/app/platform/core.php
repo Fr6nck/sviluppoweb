@@ -26,6 +26,8 @@ require_once CM_APP . '/platform/ops.php';
 require_once CM_APP . '/platform/ui.php';
 
 const PF_STAFF_IDLE = 28800;        // 8 ore: i tablet di cucina e reception restano aperti a lungo
+const PF_STAFF_MAX = 14 * 86400;    // dopo due settimane si rientra comunque
+const PF_SUPPORT_MAX = 7200;        // l'ingresso di assistenza del fornitore dura al massimo due ore
 const PF_GUEST_LIFE = 5184000;      // 60 giorni: l'ospite non deve rifare l'accesso ogni giorno
 const PF_TRIAL_DAYS = 7;
 
@@ -473,12 +475,23 @@ function staff_current(): ?array
         pf_flash('info', 'La sessione è scaduta per inattività. Accedi di nuovo.');
         return null;
     }
-    $row = q_one('SELECT id, venue_id, name, email, role, is_owner, active FROM ' . t('staff') . ' WHERE id = ?', [(int) $_SESSION['staff_id']]);
+    $row = q_one('SELECT id, venue_id, name, email, role, is_owner, active, password_hash FROM ' . t('staff') . ' WHERE id = ?', [(int) $_SESSION['staff_id']]);
     $venue = $row && (int) $row['active'] ? venue_get((int) $row['venue_id']) : null;
     if (!$venue) {
         staff_logout();
         return null;
     }
+    $_SESSION['pw'] ??= pw_mark((string) $row['password_hash']);      // sessioni aperte prima della 5.4.1
+    $_SESSION['born'] ??= time();
+    $by = (int) ($_SESSION['impersonated_by'] ?? 0);
+    $provider = $by > 0 ? q_one('SELECT role, active FROM ' . t('users') . ' WHERE id = ?', [$by]) : null;
+    if (!hash_equals((string) $_SESSION['pw'], pw_mark((string) $row['password_hash'])) || time() - (int) $_SESSION['born'] > ($by > 0 ? PF_SUPPORT_MAX : PF_STAFF_MAX)
+        || ($by > 0 && (!$provider || !(int) $provider['active'] || $provider['role'] !== 'fornitore'))) {
+        staff_logout();
+        pf_flash('info', 'Per sicurezza accedi di nuovo.');
+        return null;
+    }
+    unset($row['password_hash']);
     $_SESSION['seen'] = time();
     $row['venue'] = $venue;
     $row['impersonated'] = !empty($_SESSION['impersonated_by']);
@@ -528,7 +541,7 @@ function staff_login(string $email, string $password): ?string
         return 'Troppi tentativi errati. Per sicurezza l\'accesso è bloccato per ' . CM_LOGIN_LOCK_MINUTES . ' minuti.';
     }
     $u = q_one('SELECT * FROM ' . t('staff') . ' WHERE email = ?', [$email]);
-    $hash = $u['password_hash'] ?? password_hash(random_token(8), PASSWORD_DEFAULT);
+    $hash = $u['password_hash'] ?? CM_DUMMY_HASH;
     if (!(password_verify($password, $hash) && $u !== null) || !(int) $u['active']) {
         login_record($key, false);
         return 'Email o password non corretti.';
@@ -546,7 +559,8 @@ function staff_session_open(int $staffId, ?int $impersonatedBy = null): void
 {
     session_regenerate_id(true);
     $flash = $_SESSION['flash'] ?? [];
-    $_SESSION = ['staff_id' => $staffId, 'seen' => time(), 'csrf' => random_token(), 'flash' => $flash];
+    $hash = (string) q_value('SELECT password_hash FROM ' . t('staff') . ' WHERE id = ?', [$staffId]);
+    $_SESSION = ['staff_id' => $staffId, 'seen' => time(), 'born' => time(), 'pw' => pw_mark($hash), 'csrf' => random_token(), 'flash' => $flash];
     if ($impersonatedBy !== null) {
         $_SESSION['impersonated_by'] = $impersonatedBy;
     }
@@ -581,6 +595,12 @@ function guest_current(): ?array
     $venue = $row && !in_array($row['status'], ['bloccato', 'eliminato'], true) ? venue_get((int) $row['venue_id']) : null;
     if (!$venue) {
         guest_logout();
+        return null;
+    }
+    $_SESSION['pw'] ??= pw_mark((string) $row['password_hash']);      // sessioni aperte prima della 5.4.1
+    if (!hash_equals((string) $_SESSION['pw'], pw_mark((string) $row['password_hash']))) {
+        guest_logout();       // password cambiata (o nuova password data dalla reception): si rientra
+        pf_flash('info', 'La password è cambiata: accedi di nuovo.');
         return null;
     }
     unset($row['password_hash']);
@@ -619,7 +639,7 @@ function guest_find_by_login(string $phone, string $password): array
     }
     $rows = q('SELECT id, venue_id, password_hash, status FROM ' . t('guests') . ' WHERE phone = ? ORDER BY id LIMIT 20', [$phone])->fetchAll();
     if (!$rows) {
-        password_verify($password, password_hash(random_token(8), PASSWORD_DEFAULT));   // stessi tempi anche se il numero non c'è
+        password_verify($password, CM_DUMMY_HASH);   // stessi tempi anche se il numero non c'è
     }
     $found = [];
     $blocked = false;
@@ -650,12 +670,12 @@ function guest_find_by_login(string $phone, string $password): array
 function guest_login(array $venue, string $phone, string $password): ?string
 {
     $phone = phone_normalize($phone);
-    $key = 'g:' . $venue['id'] . ':' . $phone;
+    $key = 'g:*:' . $phone;      // un solo conteggio per cellulare, con o senza il codice del locale
     if (login_locked($key)) {
         return 'Troppi tentativi errati. Riprova tra ' . CM_LOGIN_LOCK_MINUTES . ' minuti oppure chiedi alla reception.';
     }
     $g = $phone !== '' ? q_one('SELECT * FROM ' . t('guests') . " WHERE venue_id = ? AND phone = ? AND status <> 'eliminato'", [$venue['id'], $phone]) : null;
-    $hash = $g['password_hash'] ?? password_hash(random_token(8), PASSWORD_DEFAULT);
+    $hash = $g['password_hash'] ?? CM_DUMMY_HASH;
     if (!(password_verify($password, $hash) && $g !== null)) {
         login_record($key, false);
         return 'Cellulare o password non corretti.';
@@ -672,7 +692,8 @@ function guest_session_open(int $guestId, string $slug): void
 {
     session_regenerate_id(true);
     $flash = $_SESSION['flash'] ?? [];
-    $_SESSION = ['guest_id' => $guestId, 'venue_slug' => $slug, 'csrf' => random_token(), 'flash' => $flash];
+    $hash = (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ?', [$guestId]);
+    $_SESSION = ['guest_id' => $guestId, 'venue_slug' => $slug, 'pw' => pw_mark($hash), 'csrf' => random_token(), 'flash' => $flash];
     q('UPDATE ' . t('guests') . ' SET last_login_at = ? WHERE id = ?', [now(), $guestId]);
 }
 
@@ -828,12 +849,21 @@ function pf_rate_hit(string $bucket): void
 /** Token monouso (recupero password, verifica email, ingresso del fornitore). Restituisce il token in chiaro. */
 function pf_token_create(string $kind, int $subjectId, int $ttl): string
 {
+    if (in_array($kind, ['staff_reset', 'guest_reset'], true)) {
+        pf_tokens_drop($kind, $subjectId);      // vale solo l'ultimo collegamento mandato
+    }
     $token = random_token(32);
     q(
         'INSERT INTO ' . t('pf_tokens') . ' (token_hash, kind, subject_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
         [hash('sha256', $token), $kind, $subjectId, date('Y-m-d H:i:s', time() + $ttl), now()]
     );
     return $token;
+}
+
+/** Annulla i collegamenti non ancora usati di una persona (password cambiata, email cambiata, collegamento nuovo). */
+function pf_tokens_drop(string $kind, int $subjectId): void
+{
+    q('UPDATE ' . t('pf_tokens') . ' SET used_at = ? WHERE kind = ? AND subject_id = ? AND used_at IS NULL', [now(), $kind, $subjectId]);
 }
 
 function pf_token_find(string $kind, string $token): ?array

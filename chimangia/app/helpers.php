@@ -76,10 +76,35 @@ function client_ip(): string
     return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
 }
 
-/** Hash dell'IP: non conserviamo l'indirizzo in chiaro. */
+/**
+ * Hash dell'IP: non conserviamo l'indirizzo in chiaro. Un indirizzo IPv6 conta per la sua rete /64
+ * (una sola connessione di casa o di un telefono ne ha migliaia): i limiti per connessione non si aggirano cambiandolo.
+ */
 function ip_hash(?string $ip = null): string
 {
-    return hash_hmac('sha256', $ip ?? client_ip(), app_secret());
+    $ip ??= client_ip();
+    $bin = str_contains($ip, ':') ? @inet_pton($ip) : false;
+    if ($bin !== false && strlen($bin) === 16) {
+        $ip = bin2hex(substr($bin, 0, 8)) . '::/64';
+    }
+    return hash_hmac('sha256', $ip, app_secret());
+}
+
+/**
+ * Il modulo è stato inviato da un altro sito? (Sec-Fetch-Site o Origin diverso.) Serve per i moduli di accesso,
+ * che non hanno ancora una sessione: nessuno deve poter far entrare un visitatore nel proprio account a sua insaputa.
+ */
+function request_cross_site(): bool
+{
+    if (strtolower((string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')) === 'cross-site') {
+        return true;
+    }
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    if ($origin === '' || $origin === 'null') {
+        return false;
+    }
+    $host = strtolower((string) parse_url($origin, PHP_URL_HOST)) . (parse_url($origin, PHP_URL_PORT) ? ':' . parse_url($origin, PHP_URL_PORT) : '');
+    return $host !== strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
 }
 
 function app_secret(): string
@@ -130,6 +155,18 @@ function get_param(string $key, string $default = ''): string
     return is_string($v) ? trim($v) : $default;
 }
 
+/**
+ * Hash di una password che nessuno ha: chi prova un'email o un cellulare inesistente fa la stessa verifica
+ * (stesso tempo) di chi esiste, e dalla risposta non si capisce quali account ci sono.
+ */
+const CM_DUMMY_HASH = '$2y$10$RCrSd11U4hpkAKKyYpBoPO17eTu36J7iBoi9i/aSu9wn5BV40yYdK';
+
+/** Impronta della password tenuta nella sessione: quando la password cambia, le altre sessioni si chiudono. */
+function pw_mark(string $hash): string
+{
+    return substr(hash_hmac('sha256', $hash, 'chimangia-sessione'), 0, 32);
+}
+
 /** Header di sicurezza comuni. $csp: politica Content-Security-Policy. */
 function security_headers(string $csp): void
 {
@@ -141,6 +178,9 @@ function security_headers(string $csp): void
     header('X-Frame-Options: SAMEORIGIN');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Content-Security-Policy: ' . $csp);
+    if (is_https()) {
+        header('Strict-Transport-Security: max-age=31536000');      // il browser non riprova più in http
+    }
 }
 
 function public_csp(): string
