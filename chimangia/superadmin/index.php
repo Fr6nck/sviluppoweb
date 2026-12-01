@@ -146,7 +146,7 @@ if (get_param('csv') === '1') {
     $all = q('SELECT v.*, (SELECT COUNT(*) FROM ' . t('guests') . ' g WHERE g.venue_id = v.id) AS guests,
                      (SELECT s.name FROM ' . t('staff') . ' s WHERE s.venue_id = v.id AND s.is_owner = 1 LIMIT 1) AS owner,
                      (SELECT s.email FROM ' . t('staff') . ' s WHERE s.venue_id = v.id AND s.is_owner = 1 LIMIT 1) AS owner_email
-              FROM ' . t('venues') . ' v WHERE ' . $sqlWhere . ' ORDER BY v.name', $args)->fetchAll();
+              FROM ' . t('venues') . ' v WHERE ' . $sqlWhere . ' AND v.notes NOT LIKE ? ORDER BY v.name', [...$args, '%' . DEMO_MARK . '%'])->fetchAll();     // il locale demo non è un cliente
     $out = [];
     foreach ($all as $r) {
         $out[] = [$r['name'], $r['slug'], pf_kinds()[$r['kind']] ?? $r['kind'], pf_statuses()[$r['status']] ?? $r['status'], $plans[$r['plan']][0] ?? $r['plan'], $r['billing'],

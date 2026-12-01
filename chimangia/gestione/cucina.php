@@ -76,6 +76,15 @@ echo '<div class="kpis kpis-3">' . ui_kpi($live ? 'Coperti' : 'Prenotati', $c['t
     $live ? ($c['waiting'] ? $c['confirmed'] . ' confermati · ' . $c['waiting'] . ' senza risposta' : 'tutti confermati') : '', 'navy')
     . ui_kpi('Con diete', $showNotes ? $c['diets'] : '—', '') . ui_kpi('Varianti', $c['variants'], '', $c['variants'] ? 'zaff' : '') . '</div>';
 
+// Posti massimi: quanti ne restano, o di quanto la reception li ha superati.
+if (($cap = meal_capacity($v, $meal)) > 0) {
+    $taken = meal_taken($vid, $day, $meal);
+    echo '<p class="co-note" id="posti">' . icon($taken > $cap ? 'alert' : 'users', 16)
+        . ($taken > $cap ? '<strong>Oltre i posti massimi: ' . $taken . ' coperti su ' . $cap . '.</strong>'
+            : ($taken === $cap ? 'Posti esauriti: ' . $taken . ' su ' . $cap . '. Gli ospiti non possono più prenotare.' : $taken . ' coperti su ' . $cap . ' posti: ' . ($cap - $taken === 1 ? 'ne resta 1.' : 'ne restano ' . ($cap - $taken) . '.')))
+        . '</p>';
+}
+
 if ($k['totals']) {
     echo '<section class="card"><div class="card-head"><h2>Piatti da preparare</h2></div><div class="totals">';
     foreach ($k['totals'] as $section => $items) {
