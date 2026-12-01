@@ -105,7 +105,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 2. **Condivide il collegamento** dell'area ospiti (lo trova nel cruscotto, con il pulsante per WhatsApp).
 3. **Gli ospiti si registrano** con cellulare e password (anche qui CAPTCHA), indicano società, diete e intolleranze, e segnano notti, pranzi e cene. Finché la reception non li conferma, non contano in cucina.
 4. **Il locale pubblica il menù** del pasto: piatti a scelta (con formule a prezzo fisso o prezzo per piatto) oppure una foto. Chi ha prenotato viene avvisato nell'area ospiti e, se attivo, per email.
-5. **L'ospite risponde** entro l'orario limite: sceglie i piatti, chiede una variante o disdice. All'orario limite il menù si chiude da solo e chi non ha risposto viene disdetto (si può spegnere). I pasti segnati dalla reception per conto dell'ospite non vengono disdetti: all'orario limite passano tra i confermati.
+5. **L'ospite risponde** entro l'orario limite (lo stesso giorno, il giorno prima o due giorni prima, a scelta del locale): sceglie i piatti, chiede una variante o disdice. Prima dell'orario limite chi non ha ancora scelto riceve un promemoria. All'orario limite il menù si chiude da solo e chi non ha risposto viene disdetto (si può spegnere). I pasti segnati dalla reception per conto dell'ospite non vengono disdetti: all'orario limite passano tra i confermati.
 6. **Dopo l'orario** l'ospite non cambia più da solo: disdette e aggiunte diventano *Richieste* che lo staff approva o rifiuta.
 7. **La cucina** vede i totali per piatto e i presenti divisi per società, con diete, note e varianti; il foglio si stampa.
 8. **A fine mese** il riepilogo per società dà pasti, notti e importi, esportabile per Excel. Ogni pasto e ogni notte restano alla società che l'ospite aveva quel giorno.
@@ -113,19 +113,35 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 ### Pannello del locale (`/gestione/`)
 | Voce | Cosa si fa | Permesso |
 | --- | --- | --- |
-| **Oggi** | Numeri del giorno, registrazioni e richieste in attesa, collegamento per gli ospiti, messaggio WhatsApp pronto per chi non ha risposto. | tutti |
-| **Cucina** | Piatti da preparare e presenti per pranzo e cena; foto rapida del menù; varianti da approvare. | presenti |
-| **Registrazioni** | Conferma dei nuovi ospiti, camera, doppioni di società da unire. | conferma |
+| **Oggi** | Numeri del giorno, registrazioni e richieste in attesa, collegamento per gli ospiti, messaggio WhatsApp pronto per chi non ha risposto. Si aggiorna da sola ogni due minuti. | tutti |
+| **Cucina** | Piatti da preparare e presenti per pranzo e cena; coperti senza registrazione (visitatori, esterni); posti rimasti o superati; foto rapida del menù; varianti da approvare. Si aggiorna da sola ogni minuto. | presenti |
+| **Registrazioni** | Conferma dei nuovi ospiti, anche tutti insieme; camera; doppioni di società da unire. | conferma |
 | **Richieste** | Disdette e aggiunte dopo l'orario, varianti, notti: approva o rifiuta con nota interna. | richieste |
-| **Ospiti** | Elenco a pagine, ricerca, scheda, pasti e notti inseriti per conto dell'ospite, scelta dei piatti al suo posto, nuova password, esportazione CSV completa. | conferma |
+| **Ospiti** | Elenco a pagine, ricerca, scheda, pasti e notti inseriti per conto dell'ospite, scelta dei piatti al suo posto, correzione dei pasti del mese, nuova password, esportazione CSV completa. | conferma |
+| **Prenota in blocco** (da *Ospiti*) | Pranzi e cene per più ospiti insieme, per un periodo e per i giorni della settimana scelti; oppure toglierli. | conferma |
+| **Importa ospiti** (da *Ospiti*) | Da un file CSV salvato da Excel: anteprima con le righe saltate e il motivo, poi gli ospiti nascono già confermati con una password provvisoria da consegnare. | conferma |
 | **Società** | Nota per la cucina, contatto, unione dei doppioni. | società |
-| **Camere** | Occupazione della settimana, notti da assegnare, elenco camere (modulo Hotel). | camere |
-| **Menù e pasti** | Composizione del menù, orario limite, bozza, pubblicazione, copia dell'ultimo menù. | menù |
+| **Camere** | Occupazione della settimana, notti da assegnare, elenco camere (modulo Hotel). Una camera piena non viene assegnata. | camere |
+| **Menù e pasti** | Composizione del menù con allergeni e suggerimenti dei piatti già usati, orario limite, bozza, pubblicazione, copia da un menù qualsiasi. *La settimana*: i quattordici pasti in una griglia, un menù copiato su più giorni, tutte le bozze pubblicate insieme. | menù |
 | **Prospetti e stampe** | Foglio cucina e camere della settimana, pronti per la stampa o il PDF. | stampe |
-| **Riepilogo mensile** | Pasti, notti e importi per società; CSV per Excel. | prezzi |
-| **Impostazioni** | Dati del locale, pasti serviti, orari limite, giorni di chiusura, prezzi e formule, diete, messaggi. | impostazioni |
+| **Riepilogo mensile** | Pasti, notti e importi per società, compresi i coperti senza registrazione; CSV per Excel. | prezzi |
+| **Impostazioni** | Dati del locale, pasti serviti, orari limite (anche del giorno prima), posti massimi, chiusure straordinarie per data, promemoria, giorni di chiusura, prezzi e formule, diete, messaggi. | impostazioni |
+| **Registro attività** | Chi ha fatto cosa nel locale, a pagine, con ricerca. | staff |
 | **Staff e permessi** | Accessi di reception e cucina, ruoli, collegamento per la password. Il titolare regola da qui cosa può fare ogni ruolo. | staff |
-| **Abbonamento** | Stato della prova o del piano, clienti del mese, richiesta di attivazione. | titolare |
+| **Abbonamento** | Stato della prova o del piano, scadenza, clienti del mese, richiesta di attivazione o di rinnovo (resta salvata e se ne vede lo stato). | titolare |
+
+Nel *Profilo* ognuno dello staff può chiedere un'email quando arrivano registrazioni o richieste nuove: al massimo una ogni 15 minuti, con tutto insieme, e solo per ciò che il suo ruolo può gestire.
+
+#### Strumenti della 5.4
+- **Orario limite del giorno prima:** per ogni pasto si sceglie l'ora e il giorno (stesso giorno, giorno prima, due giorni prima). Ospiti e cucina leggono la regola per intero, per esempio «entro le 18:00 del giorno prima».
+- **Posti massimi:** per pranzo e cena. Quando sono finiti l'ospite vede «esaurito» e non può prenotare; la reception può andare oltre, e la cucina vede di quanto.
+- **Chiusure straordinarie:** ferie, festività, lavori, per date. I pasti già prenotati in quei giorni vengono disdetti e ogni ospite riceve un solo avviso, con la nota del locale. Togliere la chiusura riapre le prenotazioni; i pasti disdetti non tornano da soli.
+- **Coperti senza registrazione:** visitatori ed esterni si aggiungono dalla Cucina con il numero, una descrizione, la società a cui addebitarli e l'importo. Contano in cucina, nel foglio stampato e nel riepilogo del mese (una riga a parte per società), non nel numero degli ospiti.
+- **Correzione dei pasti passati:** dalla scheda dell'ospite, parte *Storico*, chi vede prezzi e riepiloghi aggiunge un pasto consumato senza prenotare o toglie quello di chi non è venuto, nel mese in corso e in quello prima. Ogni correzione resta nel registro.
+- **Promemoria:** un'ora prima dell'orario limite (o mezz'ora, due, tre ore; si può spegnere) chi ha prenotato e non ha scelto riceve un avviso. Una volta sola per menù, e niente promemoria se il menù è uscito da poco.
+
+#### Area ospiti (`/ospiti/`)
+Oltre a notti, pasti e menù, l'ospite ha lo **storico del mese** (pasti e notti, con il totale se il locale lo mostra: si spegne in *Impostazioni*), vede gli **allergeni** sotto ogni piatto e dal profilo può **cambiare cellulare** (con la password), **scaricare i suoi dati** (un file con dati, pasti, notti, richieste e avvisi) ed **eliminare l'account**. L'eliminazione cancella nome, contatti, diete e note e disdice i pasti da domani; i pasti già consumati restano al locale senza nome, perché vanno contati nel riepilogo. Senza connessione l'area ospiti mostra una pagina che lo dice, invece dell'errore del browser.
 
 #### Regole che tengono giusti i numeri (dalla 5.2)
 - **Chi conta:** in cucina, nel cruscotto e nel riepilogo contano tutti gli ospiti confermati dalla reception, anche se poi sospesi. Resta fuori solo chi aspetta ancora la conferma.
@@ -144,8 +160,11 @@ I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sem
 
 ### Console del fornitore (`/superadmin/` e `/admin/`)
 Un solo menu: **Piattaforma** (Clienti, Funzioni e permessi), **Sito** (cruscotto, richieste, i contenuti in un gruppo che si apre, immagini, storico), **Sistema** (Sistema, Backup, Registro, Email e impostazioni, Utenti).
-- **Clienti:** elenco dei locali con stato, piano, scadenza della prova e clienti del mese; nuovo cliente. La ricerca trova anche le persone, in tutti i locali: email o nome di chi lavora in un locale, nome o cellulare di un ospite.
-- **Scheda del cliente**, in cinque parti: *Dati e stato* (dati, note interne, attivazione, sospensione, proroga della prova, utilizzo), *Funzioni e permessi*, *Staff* (cambio dell'email di accesso, passaggio della titolarità, collegamento per la password), *Attività* (ultimi eventi ed email del locale, con l'esito di ogni invio), *Dati e privacy* (esportazione ed eliminazione).
+- **Clienti:** elenco dei locali con stato, piano, scadenza della prova o del piano e clienti del mese; in alto i numeri di attivi, in prova, richieste di attivazione e piani da rinnovare, che portano all'elenco filtrato; esportazione in CSV (il locale demo resta fuori); nuovo cliente. La ricerca trova anche le persone, in tutti i locali: email o nome di chi lavora in un locale, nome o cellulare di un ospite.
+- **Scheda del cliente**, in cinque parti: *Dati e stato* (dati, note interne, *Pagato fino al*, attivazione, rinnovo, sospensione, proroga della prova, utilizzo), *Funzioni e permessi*, *Staff* (cambio dell'email di accesso, passaggio della titolarità, collegamento per la password), *Attività* (ultimi eventi ed email del locale, con l'esito di ogni invio), *Dati e privacy* (esportazione ed eliminazione).
+- **Abbonamenti:** la richiesta del titolare (piano, pagamento, messaggio) resta nella scheda finché non la gestisci: *Attiva con questo piano* imposta piano e pagamento chiesti e la scadenza (un mese o un anno), *Rinnova* sposta la scadenza in avanti; in entrambi i casi il titolare riceve un'email. Il titolare riceve un promemoria dieci giorni e un giorno prima della scadenza del piano, tre giorni e un giorno prima della fine della prova; alla scadenza ChiMangia scrive anche a te. Dopo la scadenza il locale lavora ancora per i giorni di **tolleranza** (7, si cambiano in *Funzioni e permessi*), con l'avviso di rinnovare; poi il servizio si sospende finché non rinnovi.
+- **Comunicazioni:** un'email ai titolari (tutti, solo gli attivi, solo in prova, i sospesi), per lavori programmati o novità; il locale demo resta fuori. Le ultime dieci restano in elenco.
+- **Riepilogo del mattino:** dalle 7, un'email ai destinatari delle notifiche solo se c'è qualcosa da guardare (backup non riusciti, email non partite, errori nuovi del server, aggiornamento del database, prove in scadenza, richieste di attivazione, rinnovi). Si spegne da *Sistema*.
 - **Locale demo:** in *Clienti*, un pulsante crea «Locanda Demo», un albergo con ristorante già pieno di dati di prova: 12 ospiti di 4 società, 6 camere, tre settimane di pasti con importi, i menù di oggi e di domani, due registrazioni da confermare (una con una società doppione da unire) e alcune richieste in attesa. La scheda mostra gli accessi da titolare, reception, cucina e ospite e una password casuale unica per tutti, nuova a ogni generazione. Le email degli accessi finiscono in `@demo.invalid`, quindi non parte nessun messaggio; i cellulari degli ospiti sono `300 000 0001`–`0012`. *Ricrea con le date di oggi* riparte da capo, *Elimina* toglie tutto. La demo resta fuori dai numeri d'insieme.
 - **Funzioni attive:** undici interruttori per locale (modulo Hotel, menù a scelta, menù in foto, varianti, società, formule, prezzi per piatto, riepilogo mensile, avvisi nell'area ospiti, email, WhatsApp).
 - **Permessi dei ruoli:** la tabella permesso × ruolo di ogni locale.
@@ -166,13 +185,13 @@ Pannello del locale, super admin, pannello del sito e area ospiti condividono la
 Il pannello del locale e l'area ospiti si possono aggiungere alla schermata Home del telefono (*Condividi → Aggiungi a Home* su iPhone, *Installa app* su Android): si aprono a tutto schermo, con il nome del locale.
 
 ### Lavori periodici
-Chiusura dei menù all'orario limite, invio delle email in coda, pulizie e backup giornaliero partono da soli a fine richiesta, quando qualcuno usa la piattaforma. Per farli girare anche senza visite si può aggiungere un cron ogni 5 minuti sull'indirizzo indicato in *Super admin → Sistema* (`cron.php?k=…`).
+Chiusura dei menù all'orario limite, promemoria agli ospiti, email allo staff, invio delle email in coda, promemoria di abbonamento e riepilogo del mattino, pulizie e backup giornaliero partono da soli a fine richiesta, quando qualcuno usa la piattaforma. Per farli girare anche senza visite si può aggiungere un cron ogni 5 minuti sull'indirizzo indicato in *Super admin → Sistema* (`cron.php?k=…`).
 
 ### Cosa non c'è (ancora)
-- **Pagamenti online:** l'attivazione del piano è una richiesta al fornitore, che cambia lo stato del locale a mano.
-- **Notifiche push:** gli avvisi arrivano nell'area ospiti e per email; su WhatsApp lo staff invia a mano il messaggio già pronto.
+- **Pagamenti online e fatture:** l'attivazione e il rinnovo sono una richiesta al fornitore, che li conferma a mano dalla scheda del cliente.
+- **Notifiche push:** gli avvisi arrivano nell'area ospiti e per email; su WhatsApp lo staff invia a mano il messaggio già pronto. Le notifiche push passerebbero dai server dei produttori dei browser (Google, Apple, Mozilla): è una scelta da fare prima.
 - **Ripristino del database dal pannello:** si fa da phpMyAdmin con il file scaricato.
-- **Correzione dei giorni passati:** dalla scheda dell'ospite si possono completare i piatti di un pasto passato, ma non aggiungere o togliere un pasto di ieri.
+- **Altre lingue** e **pasti oltre pranzo e cena** (colazione, merenda).
 
 ---
 
@@ -208,6 +227,8 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 4. Controlla *Sistema*: versione e database devono avere lo stesso numero. Se un passo dell'aggiornamento non riesce, il sito resta aperto (alcune pagine possono non funzionare), *Sistema* mostra l'errore e il pulsante *Riprova adesso*, e l'errore finisce anche nel registro degli errori. Un solo aggiornamento alla volta: se due visite arrivano insieme, la seconda aspetta.
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
+
+La 5.4 aggiunge colonne a locali, staff, menù e una tabella per i coperti senza registrazione. I menù già pubblicati risultano già ricordati, così dopo l'aggiornamento non parte una raffica di promemoria. I locali attivi non hanno una data di scadenza finché non la imposti tu (*Pagato fino al* nella scheda del cliente): fino ad allora non ricevono promemoria e non vengono sospesi.
 
 La 5.3 cambia i ruoli della console: chi era «Amministratore» diventa «Fornitore» (vedi *Ruoli della console*).
 
