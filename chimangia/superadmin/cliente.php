@@ -27,6 +27,7 @@ $form = [
     'name' => (string) $v['name'], 'kind' => (string) $v['kind'], 'email' => (string) $v['email'], 'phone' => (string) $v['phone'],
     'address' => (string) $v['address'], 'vat' => (string) $v['vat'], 'plan' => (string) $v['plan'], 'billing' => (string) $v['billing'],
     'status' => (string) $v['status'], 'trial' => $v['trial_ends_at'] ? substr((string) $v['trial_ends_at'], 0, 10) : '', 'notes' => (string) $v['notes'],
+    'paid' => (string) ($v['paid_until'] ?? ''),
 ];
 $error = '';
 
@@ -47,7 +48,7 @@ if (is_post()) {
             $form = [
                 'name' => clean_text(post('name'), 160), 'kind' => post('kind'), 'email' => mb_strtolower(post('email')), 'phone' => clean_text(post('phone'), 40),
                 'address' => clean_text(post('address'), 255), 'vat' => clean_text(post('vat'), 40), 'plan' => post('plan'), 'billing' => post('billing'),
-                'status' => post('status'), 'trial' => post('trial'), 'notes' => clean_lines(post('notes'), 5000),
+                'status' => post('status'), 'trial' => post('trial'), 'notes' => clean_lines(post('notes'), 5000), 'paid' => post('paid'),
             ];
             if (mb_strlen($form['name']) < 2) {
                 $error = 'Scrivi il nome del locale.';
@@ -55,6 +56,8 @@ if (is_post()) {
                 $error = 'Controlla tipo, piano, fatturazione e stato.';
             } elseif (!filter_var($form['email'], FILTER_VALIDATE_EMAIL) || strlen($form['email']) > 190) {
                 $error = 'L\'indirizzo email del locale non è valido.';
+            } elseif ($form['paid'] !== '' && !valid_day($form['paid'])) {
+                $error = 'La data «Pagato fino al» non è valida.';
             } elseif ($form['trial'] !== '' && !valid_day($form['trial'])) {
                 $error = 'La data di fine prova non è valida.';
             } elseif ($form['status'] === 'prova' && $form['trial'] === '') {
@@ -67,7 +70,11 @@ if (is_post()) {
                         $form['status'], $form['trial'] !== '' ? $form['trial'] . ' 23:59:59' : null, $form['notes'], now(), $id,
                     ]
                 );
+                q('UPDATE ' . t('venues') . ' SET paid_until = ? WHERE id = ?', [$form['paid'] !== '' ? $form['paid'] : null, $id]);
                 $changes = [];
+                if ($form['paid'] !== (string) ($v['paid_until'] ?? '')) {
+                    $changes[] = 'pagato fino al: ' . ($form['paid'] !== '' ? data_it($form['paid'], false) : 'nessuna data');
+                }
                 foreach (['name' => 'nome', 'status' => 'stato', 'plan' => 'piano', 'billing' => 'fatturazione'] as $k => $label) {
                     if ($form[$k] !== (string) $v[$k]) {
                         $changes[] = $label . ': ' . $v[$k] . ' → ' . $form[$k];
@@ -87,14 +94,36 @@ if (is_post()) {
                 pf_flash('error', 'Il locale non è in prova: per riportarlo in prova usa "Dati e stato".');
             } else {
                 $base = max(time(), $v['trial_ends_at'] ? (int) strtotime((string) $v['trial_ends_at']) : 0);
-                $setStatus('prova', date('Y-m-d H:i:s', $base + 7 * 86400));
+                $setStatus('prova', date('Y-m-d 23:59:59', $base + 7 * 86400));
                 pf_flash('ok', 'Prova prolungata di 7 giorni.');
             }
             redirect($self);
             // no break
         case 'attiva':
+            // Con una richiesta in attesa: piano e pagamento scelti dal titolare, scadenza dal pagamento.
+            $plan = $v['request_at'] !== null && isset($plans[$v['request_plan']]) ? (string) $v['request_plan'] : (string) $v['plan'];
+            $billing = $v['request_at'] !== null && in_array($v['request_billing'], ['mensile', 'annuale'], true) ? (string) $v['request_billing'] : (string) $v['billing'];
+            $paid = post('con_scadenza') === '1' ? paid_until_next($v, $billing) : ($v['paid_until'] ?? null);
+            q('UPDATE ' . t('venues') . " SET plan = ?, billing = ?, paid_until = ?, request_plan = '', request_billing = '', request_note = '', request_at = NULL WHERE id = ?", [$plan, $billing, $paid, $id]);
             $setStatus('attivo');
-            pf_flash('ok', 'Locale attivo: staff e ospiti possono lavorare senza limiti di tempo.');
+            venue_owner_mail($v, 'Il tuo piano ChiMangia è attivo', 'il piano di ' . $v['name'] . ' è attivo: ' . ($plans[$plan][0] ?? $plan) . ', pagamento ' . $billing . '.'
+                . ($paid ? ' Il prossimo rinnovo è il ' . data_it((string) $paid, false) . '.' : '') . "\nPuoi lavorare senza interruzioni: " . site_url('gestione/'));
+            pf_flash('ok', 'Locale attivo (' . ($plans[$plan][0] ?? $plan) . ', ' . $billing . ($paid ? ', pagato fino al ' . data_it((string) $paid, false) : '') . '). Il titolare ha ricevuto un\'email.');
+            redirect($self);
+            // no break
+        case 'rinnova':
+            $paid = paid_until_next($v, (string) $v['billing']);
+            q('UPDATE ' . t('venues') . " SET paid_until = ?, request_plan = '', request_billing = '', request_note = '', request_at = NULL, updated_at = ? WHERE id = ?", [$paid, now(), $id]);
+            pf_event($id, 'piano_rinnovato', 'fino al ' . data_it($paid, false));
+            audit('piattaforma_rinnovo', $v['name'] . ' fino al ' . $paid);
+            venue_owner_mail($v, 'Rinnovo del piano ChiMangia', 'abbiamo rinnovato il piano di ' . $v['name'] . ' fino al ' . data_it($paid, false) . '. Grazie!');
+            pf_flash('ok', 'Rinnovato fino al ' . data_it($paid, false) . '. Il titolare ha ricevuto un\'email.');
+            redirect($self);
+            // no break
+        case 'richiesta_annulla':
+            q('UPDATE ' . t('venues') . " SET request_plan = '', request_billing = '', request_note = '', request_at = NULL WHERE id = ?", [$id]);
+            pf_event($id, 'richiesta_attivazione_chiusa', 'senza attivare');
+            pf_flash('ok', 'Richiesta tolta dall\'elenco.');
             redirect($self);
             // no break
         case 'sospendi':
@@ -243,6 +272,17 @@ if ($tab === 'dati') {
         . ui_kpi('Pasti prenotati', number_format($meals, 0, ',', '.'), 'negli ultimi 30 giorni')
         . '</div>';
     ?>
+<?php if ($v['request_at'] !== null): ?>
+<section class="card card-zaff" id="richiesta">
+  <div class="card-head"><h2>Richiesta di attivazione</h2><p>Del <?= e(data_it((string) $v['request_at'])) ?></p></div>
+  <p><strong><?= e(($plans[$v['request_plan']][0] ?? $v['request_plan']) . ', pagamento ' . $v['request_billing']) ?></strong><?= (string) $v['request_note'] !== '' ? ' · «' . e((string) $v['request_note']) . '»' : '' ?></p>
+  <div class="row">
+    <?= ui_post_btn('cliente.php', ['id' => $id, 'azione' => 'attiva', 'con_scadenza' => '1'], icon('check', 16) . 'Attiva con questo piano', 'btn btn-small btn-dark',
+        'Attivare ' . $v['name'] . ' con ' . ($plans[$v['request_plan']][0] ?? '') . ', pagamento ' . $v['request_billing'] . '? Il piano vale fino al ' . data_it(paid_until_next($v, (string) $v['request_billing']), false) . ' e il titolare riceve un\'email.') ?>
+    <?= ui_post_btn('cliente.php', ['id' => $id, 'azione' => 'richiesta_annulla'], 'Togli la richiesta', 'btn btn-small btn-line', 'Togliere la richiesta dall\'elenco senza attivare?') ?>
+  </div>
+</section>
+<?php endif; ?>
 <div class="grid-2">
   <section class="card card-white" id="dati">
     <div class="card-head"><h2>Dati e stato</h2><p>Codice: <?= e($v['slug']) ?></p></div>
@@ -262,6 +302,7 @@ if ($tab === 'dati') {
         <?= ui_field('billing', 'Fatturazione', $form['billing'], ['type' => 'select', 'options' => ['mensile' => 'Mensile', 'annuale' => 'Annuale']]) ?>
         <?= ui_field('status', 'Stato', $form['status'], ['type' => 'select', 'options' => pf_statuses()]) ?>
         <?= ui_field('trial', 'Fine della prova', $form['trial'], ['type' => 'date', 'hint' => 'Conta solo per i locali in prova.']) ?>
+        <?= ui_field('paid', 'Pagato fino al', $form['paid'], ['type' => 'date', 'hint' => 'Per i locali attivi. Vuoto = senza scadenza. Dopo la data restano ' . venue_grace_days() . ' giorni di tolleranza, poi il servizio si sospende.']) ?>
         <?= ui_field('notes', 'Note interne', $form['notes'], ['type' => 'textarea', 'rows' => 4, 'class' => 'full', 'hint' => 'Le vede solo il fornitore, mai il locale: non entrano nemmeno nell\'esportazione dei dati.']) ?>
       </div>
       <div class="row"><button type="submit" class="btn btn-dark">Salva i dati</button></div>
@@ -277,6 +318,7 @@ if ($tab === 'dati') {
           <?= $quick('attiva', icon('check', 16) . 'Attiva', 'btn btn-small btn-ghost') ?>
           <?= $quick('sospendi', 'Sospendi', 'btn btn-small btn-ghost', 'Sospendere ' . $v['name'] . '? Staff e ospiti non potranno più usarlo finché non lo riattivi.') ?>
         <?php elseif ($v['status'] === 'attivo'): ?>
+          <?= $quick('rinnova', icon('refresh', 16) . 'Rinnova di ' . ($v['billing'] === 'annuale' ? 'un anno' : 'un mese'), 'btn btn-small btn-zaff', 'Rinnovare fino al ' . data_it(paid_until_next($v, (string) $v['billing']), false) . '? Il titolare riceve un\'email.') ?>
           <?= $quick('sospendi', 'Sospendi', 'btn btn-small btn-ghost', 'Sospendere ' . $v['name'] . '? Staff e ospiti non potranno più usarlo finché non lo riattivi.') ?>
         <?php else: ?>
           <?= $quick('attiva', icon('check', 16) . 'Riattiva', 'btn btn-small btn-zaff') ?>

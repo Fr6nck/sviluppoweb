@@ -187,6 +187,7 @@ function console_nav(array $u, string $area): array
     if ($prov) {
         $n[] = [$S . 'index.php', 'Clienti', 'building', 0, 'Piattaforma'];
         $n[] = [$S . 'funzioni.php', 'Funzioni e permessi', 'toggle', 0, 'Piattaforma'];
+        $n[] = [$S . 'comunicazioni.php', 'Comunicazioni', 'message', 0, 'Piattaforma'];
     }
     $n[] = [$A . 'index.php', 'Cruscotto del sito', 'home', 0, 'Sito'];
     $n[] = [$A . 'richieste.php', 'Richieste dal sito', 'inbox', $leads, 'Sito'];
@@ -355,6 +356,21 @@ function ui_staff_start(string $title, string $active = '', array $o = []): void
         $banners .= '<div class="banner">' . icon('clock') . '<span>' . ($days > 0
             ? 'Prova gratuita: ' . ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') . '.'
             : 'La prova gratuita è terminata.') . '</span><a class="btn btn-small btn-line" href="abbonamento.php">Attiva il piano</a></div>';
+    }
+    $boss = (int) $me['is_owner'] === 1 || $me['role'] === 'admin';
+    $paid = venue_paid_days($v);
+    if ($boss && $paid !== null && $paid <= 10 && pf_script() !== 'abbonamento.php') {
+        $banners .= '<div class="banner' . ($paid < 0 ? ' banner-zaff' : '') . '">' . icon('clock') . '<span>' . ($paid >= 0
+            ? 'Il piano scade ' . ($paid === 0 ? 'oggi' : ($paid === 1 ? 'domani' : 'il ' . data_it((string) $v['paid_until'], false))) . '.'
+            : 'Il piano è scaduto il ' . data_it((string) $v['paid_until'], false) . ': il servizio si sospende il ' . data_it(day_add((string) $v['paid_until'], venue_grace_days()), false) . '.')
+            . '</span><a class="btn btn-small btn-line" href="abbonamento.php">Rinnova</a></div>';
+    }
+    if ($boss && pf_script() === 'index.php' && $v['status'] === 'attivo') {
+        $limit = (int) (pf_plans()[$v['plan']][1] ?? 0);
+        $used = $limit > 0 ? venue_usage((int) $v['id']) : 0;
+        if ($limit > 0 && $used > $limit) {
+            $banners .= '<div class="banner">' . icon('users') . '<span>Questo mese hai ' . $used . ' clienti: il tuo piano ne comprende ' . $limit . '.</span><a class="btn btn-small btn-line" href="abbonamento.php">Cambia piano</a></div>';
+        }
     }
     if ($v['email_verified_at'] === null && (int) $me['is_owner'] === 1 && !$me['impersonated']) {
         $banners .= '<div class="banner">' . icon('info') . '<span>Conferma la tua email: ti abbiamo scritto a <strong>' . e($me['email']) . '</strong>.</span>'
@@ -703,6 +719,22 @@ function perm_matrix_read(): array
         }
     }
     return $out;
+}
+
+/** Invia un file CSV adatto a Excel (separatore ";", BOM UTF-8). */
+function csv_download(string $filename, array $header, array $rows): never
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    $safe = static fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v;   // niente formule nei fogli di calcolo
+    fputcsv($out, $header, ';', '"', '');
+    foreach ($rows as $row) {
+        fputcsv($out, array_map($safe, $row), ';', '"', '');
+    }
+    fclose($out);
+    exit;
 }
 
 /** Pagine di un elenco lungo: precedente, «Pagina 2 di 17», successiva. $base finisce con "pag=". */

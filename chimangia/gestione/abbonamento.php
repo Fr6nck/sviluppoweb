@@ -33,6 +33,8 @@ if (is_post()) {
             foreach (notify_recipients() as $to) {
                 pf_mail_queue(null, $to, 'Richiesta di attivazione: ' . $v['name'], $body);
             }
+            q('UPDATE ' . t('venues') . ' SET request_plan = ?, request_billing = ?, request_note = ?, request_at = ?, updated_at = ? WHERE id = ?',
+                [$plan, $billing, clean_lines(post('message'), 1000), now(), now(), $vid]);
             pf_event($vid, 'attivazione_richiesta', $plans[$plan][0] . ' · ' . $billing);
             pf_flash('ok', 'Richiesta inviata. Ti scriviamo a ' . $me['email'] . ' per completare l\'attivazione.');
         }
@@ -44,7 +46,10 @@ $days = venue_trial_days($v);
 $live = venue_live($v);
 $used = venue_usage($vid);
 $limit = $plans[$v['plan']][1] ?? 40;
+$paid = venue_paid_days($v);
 $statusText = match (true) {
+    $v['status'] === 'attivo' && !$live => 'Il piano è scaduto: servizio sospeso',
+    $v['status'] === 'attivo' && $paid !== null && $paid < 0 => 'Il piano è scaduto il ' . data_it((string) $v['paid_until'], false),
     $v['status'] === 'attivo' => 'Piano attivo',
     $v['status'] === 'prova' && $live => 'Prova gratuita: ' . ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni'),
     $v['status'] === 'prova' => 'La prova gratuita è terminata',
@@ -54,7 +59,12 @@ $statusText = match (true) {
 ui_staff_start($live ? 'Il tuo *abbonamento*' : 'Riattiva *ChiMangia*', 'abbonamento.php', ['eyebrow' => $statusText,
     'lead' => $live ? '' : 'I tuoi dati sono al sicuro: ospiti, menù e prenotazioni restano dove li hai lasciati. Per ripartire invia la richiesta qui sotto.']);
 
-echo '<div class="kpis">' . ui_kpi('Stato', pf_statuses()[$v['status']] ?? '', $v['status'] === 'prova' && $v['trial_ends_at'] ? 'fino al ' . data_it((string) $v['trial_ends_at'], false) : '', $live ? '' : 'zaff')
+if ($v['request_at'] !== null) {
+    echo '<div class="notice notice-ok" role="status">' . icon('check', 18) . ' Richiesta inviata il ' . e(data_it((string) $v['request_at'])) . ': ' . e(($plans[$v['request_plan']][0] ?? '') . ', pagamento ' . $v['request_billing'])
+        . '. Ti ricontattiamo noi per completare l\'attivazione' . ($live ? '' : ': appena è fatta il servizio riparte') . '.</div>';
+}
+echo '<div class="kpis">' . ui_kpi('Stato', pf_statuses()[$v['status']] ?? '', $v['status'] === 'prova' && $v['trial_ends_at'] ? 'fino al ' . data_it((string) $v['trial_ends_at'], false)
+        : ($paid !== null ? ($paid >= 0 ? 'rinnovo il ' : 'scaduto il ') . data_it((string) $v['paid_until'], false) : ''), $live && ($paid === null || $paid >= 0) ? '' : 'zaff')
     . ui_kpi('Piano', (string) $limit, $plans[$v['plan']][0] ?? '') . ui_kpi('Clienti di ' . PF_MONTHS[(int) date('n')], $used, $used > $limit ? 'oltre il piano: parliamone' : 'con almeno un pasto prenotato', $used > $limit ? 'zaff' : '')
     . ui_kpi('Modulo Hotel', feature('hotel', $v) ? 'Sì' : 'No', feature('hotel', $v) ? 'notti e camere' : 'solo pasti') . '</div>';
 
@@ -63,7 +73,7 @@ echo '<div class="grid-2"><section class="card"><div class="card-head"><h2>' . (
     . '<div class="field"><span class="label">Quanti clienti servi</span>' . ui_chips('plan', array_map(static fn ($p) => $p[0], $plans), [(string) $v['plan']], 'radio') . '</div>'
     . '<div class="field"><span class="label">Pagamento</span>' . ui_chips('billing', ['mensile' => 'Mensile', 'annuale' => 'Annuale'], [(string) $v['billing']], 'radio') . '</div>'
     . ui_field('message', 'Vuoi dirci qualcosa?', '', ['type' => 'textarea', 'placeholder' => 'Domande, dati per la fattura, moduli da aggiungere…'])
-    . '<div><button type="submit" class="btn btn-dark btn-big">Invia la richiesta' . icon('arrow', 18) . '</button></div>'
+    . '<div><button type="submit" class="btn btn-dark btn-big">' . ($v['request_at'] !== null ? 'Aggiorna la richiesta' : ($v['status'] === 'attivo' ? 'Chiedi il rinnovo o il cambio' : 'Invia la richiesta')) . icon('arrow', 18) . '</button></div>'
     . '<p class="hint">Ti ricontattiamo noi per fattura e pagamento. I prezzi sono quelli del <a href="../#prezzi" target="_blank" rel="noopener">listino sul sito</a>.</p></form></section>';
 
 echo '<section class="card card-cream"><div class="card-head"><h2>Funzioni attive</h2></div><ul class="list-line small">';

@@ -76,6 +76,8 @@ $count = static fn (string $where, array $args = []): int => (int) q_value('SELE
 $active = $count("status = 'attivo'");
 $trial = $count("status = 'prova' AND (trial_ends_at IS NULL OR trial_ends_at > ?)", [$now]);
 $expiring = $count("status = 'prova' AND trial_ends_at > ? AND trial_ends_at <= ?", [$now, $soon]);
+$requests = $count('request_at IS NOT NULL');
+$renew = $count("status = 'attivo' AND paid_until IS NOT NULL AND paid_until <= ?", [day_add(today(), 15)]);
 $expired = $count("status = 'prova' AND trial_ends_at IS NOT NULL AND trial_ends_at <= ?", [$now]);
 $meals = (int) q_value(
     'SELECT COUNT(*) FROM ' . t('bookings') . " WHERE venue_id <> " . $demoId . " AND day BETWEEN ? AND ? AND status IN ('prenotato', 'confermato')",
@@ -100,6 +102,11 @@ if (isset(pf_statuses()[$state])) {
 } elseif ($state === 'scadute') {
     $where[] = "v.status = 'prova' AND v.trial_ends_at IS NOT NULL AND v.trial_ends_at <= ?";
     $args[] = $now;
+} elseif ($state === 'richieste') {
+    $where[] = 'v.request_at IS NOT NULL';
+} elseif ($state === 'rinnovi') {
+    $where[] = "v.status = 'attivo' AND v.paid_until IS NOT NULL AND v.paid_until <= ?";
+    $args[] = day_add(today(), 15);
 } else {
     $state = '';
 }
@@ -135,6 +142,20 @@ if (mb_strlen($text) >= 3) {
     )->fetchAll();
 }
 $plans = pf_plans();
+if (get_param('csv') === '1') {
+    $all = q('SELECT v.*, (SELECT COUNT(*) FROM ' . t('guests') . ' g WHERE g.venue_id = v.id) AS guests,
+                     (SELECT s.name FROM ' . t('staff') . ' s WHERE s.venue_id = v.id AND s.is_owner = 1 LIMIT 1) AS owner,
+                     (SELECT s.email FROM ' . t('staff') . ' s WHERE s.venue_id = v.id AND s.is_owner = 1 LIMIT 1) AS owner_email
+              FROM ' . t('venues') . ' v WHERE ' . $sqlWhere . ' ORDER BY v.name', $args)->fetchAll();
+    $out = [];
+    foreach ($all as $r) {
+        $out[] = [$r['name'], $r['slug'], pf_kinds()[$r['kind']] ?? $r['kind'], pf_statuses()[$r['status']] ?? $r['status'], $plans[$r['plan']][0] ?? $r['plan'], $r['billing'],
+            $r['trial_ends_at'] ? data_it((string) $r['trial_ends_at'], false) : '', $r['paid_until'] ? data_it((string) $r['paid_until'], false) : '',
+            (string) $r['owner'], (string) $r['owner_email'], $r['email'], $r['phone'], $r['vat'], (int) $r['guests'], venue_usage((int) $r['id']), data_it((string) $r['created_at'], false)];
+    }
+    audit('piattaforma_clienti_esportati', count($out) . ' locali');
+    csv_download('clienti-chimangia-' . date('Ymd') . '.csv', ['Locale', 'Codice', 'Tipo', 'Stato', 'Piano', 'Fatturazione', 'Fine prova', 'Pagato fino al', 'Titolare', 'Email del titolare', 'Email del locale', 'Telefono', 'Partita IVA', 'Ospiti', 'Clienti del mese', 'Cliente dal'], $out);
+}
 $qs = static fn (int $p): string => 'index.php?' . http_build_query(array_filter(['q' => $text, 'stato' => $state, 'p' => $p > 1 ? $p : null], static fn ($x) => $x !== null && $x !== ''));
 
 ui_super_start('I tuoi *clienti*', 'index.php', ['eyebrow' => day_it(today(), 'full'), 'lead' => 'Ogni locale ha le sue funzioni, i suoi permessi e i suoi dati separati.']);
@@ -146,9 +167,9 @@ if ($ba['state'] === 'bad') {
 
 echo '<div class="kpis">'
     . ui_kpi('Locali attivi', $active, 'con il piano avviato', 'navy')
-    . ui_kpi('In prova', $trial, $expired > 0 ? $expired . ($expired === 1 ? ' prova scaduta' : ' prove scadute') : 'nessuna prova scaduta')
-    . ui_kpi('Prove in scadenza', $expiring, 'entro 3 giorni', $expiring > 0 ? 'zaff' : '')
-    . ui_kpi('Pasti prenotati', number_format($meals, 0, ',', '.'), 'negli ultimi 30 giorni')
+    . ui_kpi('In prova', $trial, $expiring > 0 ? $expiring . ' in scadenza entro 3 giorni' : ($expired > 0 ? $expired . ($expired === 1 ? ' prova scaduta' : ' prove scadute') : 'nessuna in scadenza'), $expiring > 0 ? 'zaff' : '')
+    . '<a class="kpi-link" href="index.php?stato=richieste">' . ui_kpi('Richieste di attivazione', $requests, $requests ? 'da gestire' : 'nessuna in attesa', $requests ? 'zaff' : '') . '</a>'
+    . '<a class="kpi-link" href="index.php?stato=rinnovi">' . ui_kpi('Da rinnovare', $renew, 'entro 15 giorni o scaduti', $renew ? 'zaff' : '') . '</a>'
     . '</div>';
 
 ?>
@@ -181,12 +202,13 @@ echo '<div class="kpis">'
     <label class="sr-only" for="stato">Stato</label>
     <select class="grow" id="stato" name="stato" data-autosubmit>
       <option value="">Tutti gli stati</option>
-      <?php foreach (pf_statuses() + ['scadute' => 'Prove scadute'] as $k => $label): ?>
+      <?php foreach (pf_statuses() + ['scadute' => 'Prove scadute', 'richieste' => 'Richieste di attivazione', 'rinnovi' => 'Da rinnovare entro 15 giorni'] as $k => $label): ?>
       <option value="<?= e($k) ?>"<?= $state === $k ? ' selected' : '' ?>><?= e($label) ?></option>
       <?php endforeach; ?>
     </select>
     <button type="submit" class="btn btn-line"><?= icon('search', 18) ?>Cerca</button>
     <?php if ($text !== '' || $state !== ''): ?><a class="btn btn-small btn-line" href="index.php">Togli i filtri</a><?php endif; ?>
+    <a class="btn btn-small btn-line" href="index.php?<?= e(http_build_query(array_filter(['q' => $text, 'stato' => $state, 'csv' => '1'], static fn ($x) => $x !== ''))) ?>"><?= icon('download', 16) ?>Esporta CSV</a>
   </form>
   <?php if ($staffHits || $guestHits): ?>
   <div class="found" id="persone">
@@ -220,7 +242,7 @@ echo '<div class="kpis">'
           <td data-th="Locale"><a href="cliente.php?id=<?= (int) $v['id'] ?>"><strong><?= e($v['name']) ?></strong></a><?= venue_is_demo($v) ? ' ' . ui_tag('Demo', 'zaff') : '' ?><span class="sub"><?= e($v['slug']) ?><?= $v['email_verified_at'] === null ? ' · email da confermare' : '' ?></span></td>
           <td data-th="Tipo" class="hide-sm"><?= e(pf_kinds()[$v['kind']] ?? $v['kind']) ?></td>
           <td data-th="Stato"><?= super_status_tag($v) ?></td>
-          <td data-th="Piano" class="hide-sm"><?= e($plans[$v['plan']][0] ?? $v['plan']) ?><span class="sub"><?= e($v['billing']) ?></span></td>
+          <td data-th="Piano" class="hide-sm"><?= e($plans[$v['plan']][0] ?? $v['plan']) ?><span class="sub"><?= e($v['billing']) ?><?= $v['paid_until'] ? ' · fino al ' . e(data_it((string) $v['paid_until'], false)) : '' ?></span><?= $v['request_at'] !== null ? ui_tag('Richiesta di attivazione', 'zaff') : '' ?></td>
           <td data-th="Prova" class="hide-sm"><?php if ($v['status'] === 'prova' && $v['trial_ends_at'] !== null): ?><?= e(data_it((string) $v['trial_ends_at'], false)) ?><span class="sub"><?= $days > 0 ? ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') : 'scaduta' ?></span><?php else: ?>—<?php endif; ?></td>
           <td data-th="Clienti del mese" class="num hide-sm"><?= $limit > 0 && $used > $limit ? ui_tag($used . ' su ' . $limit, 'err') : e($used . ' su ' . $limit) ?></td>
           <td data-th="Ospiti" class="num hide-sm"><?= (int) $v['guests'] ?></td>

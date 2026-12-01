@@ -129,18 +129,3 @@ function back_target(string $default): string
     return preg_match('#^[a-z_]+\.php(\?[A-Za-z0-9_=&%.-]*)?$#', $b) ? $b : $default;
 }
 
-/** Invia un file CSV adatto a Excel (separatore ";", BOM UTF-8). */
-function csv_download(string $filename, array $header, array $rows): never
-{
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '"');
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    $safe = static fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v;   // niente formule nei fogli di calcolo
-    fputcsv($out, $header, ';', '"', '');
-    foreach ($rows as $row) {
-        fputcsv($out, array_map($safe, $row), ';', '"', '');
-    }
-    fclose($out);
-    exit;
-}

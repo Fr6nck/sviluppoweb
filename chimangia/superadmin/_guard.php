@@ -28,6 +28,12 @@ function super_status_tag(array $v): string
     if ($s === 'prova' && !venue_live($v)) {
         return ui_tag('Prova scaduta', 'err');
     }
+    if ($s === 'attivo' && venue_lapsed($v)) {
+        return ui_tag('Scaduto, sospeso', 'err');
+    }
+    if ($s === 'attivo' && ($d = venue_paid_days($v)) !== null && $d <= 15) {
+        return ui_tag($d < 0 ? 'Scaduto' : 'Da rinnovare', 'zaff');
+    }
     return ui_tag(pf_statuses()[$s] ?? $s, ['attivo' => 'ok', 'prova' => 'zaff', 'sospeso' => 'err', 'chiuso' => 'soft'][$s] ?? '');
 }
 

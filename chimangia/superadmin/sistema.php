@@ -48,6 +48,11 @@ if (is_post()) {
             pf_flash($on ? 'warn' : 'ok', $on ? 'Sito pubblico in manutenzione: i visitatori vedono la pagina d\'attesa. Ricordati di spegnerla.' : 'Sito pubblico di nuovo aperto.');
             redirect('sistema.php#manutenzione');
             // no break
+        case 'riepilogo':
+            setting_set('pf_digest', post('on') === '1');
+            pf_flash('ok', post('on') === '1' ? 'Riepilogo del mattino acceso: arriva ai destinatari delle notifiche solo quando c\'è qualcosa da guardare.' : 'Riepilogo del mattino spento.');
+            redirect('sistema.php#riepilogo');
+            // no break
         case 'aggiorna_db':
             $done = cm_update_db(true);
             audit('piattaforma_db_aggiornato', $done ? 'riuscito' : 'non riuscito');
@@ -159,6 +164,14 @@ $siteMaint = (bool) setting('maintenance', false);
         <?= ui_field('sito_text', 'Messaggio della pagina d\'attesa', (string) setting('maintenance_message', ''), ['type' => 'textarea', 'rows' => 2, 'attrs' => 'maxlength="300"']) ?>
         <div class="row"><button type="submit" class="btn btn-dark">Salva</button></div>
       </form>
+    </section>
+
+    <section class="card" id="riepilogo">
+      <div class="card-head"><h2>Riepilogo del mattino</h2><span><?= setting('pf_digest', true) ? ui_tag('Acceso', 'diet') : ui_tag('Spento', 'soft') ?></span></div>
+      <p class="small muted">Dalle 7, un'email ai destinatari delle notifiche (in «Email e impostazioni») solo se c'è qualcosa da guardare: backup non riusciti, email non partite, errori nuovi del server, aggiornamento del database, prove in scadenza, richieste di attivazione e rinnovi.</p>
+      <form method="post" action="sistema.php" class="form"><?= csrf_field() ?><input type="hidden" name="azione" value="riepilogo">
+        <?= ui_switch('on', 'Mandami il riepilogo', (bool) setting('pf_digest', true)) ?>
+        <div class="row"><button type="submit" class="btn btn-small btn-dark">Salva</button></div></form>
     </section>
 
     <section class="card" id="lavori">

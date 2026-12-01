@@ -596,3 +596,192 @@ function guest_anonymize(array $venue, int $guestId): void
     login_clear('g:' . $vid . ':' . $g['phone'], 'g:*:' . $g['phone']);
     pf_event($vid, 'ospite_account_eliminato', 'dall\'ospite', 'sistema');
 }
+
+/* =====================================================================
+ * Abbonamenti: pagato fino a, richieste di attivazione, promemoria
+ * ===================================================================== */
+
+/** Giorni di tolleranza dopo la scadenza del piano prima che il servizio si fermi. */
+function venue_grace_days(): int
+{
+    return max(0, min(60, (int) setting('pf_grace_days', 7)));
+}
+
+/** Giorni al rinnovo del piano attivo (negativi se è già scaduto); null senza una data. */
+function venue_paid_days(array $v): ?int
+{
+    $p = (string) ($v['paid_until'] ?? '');
+    if ($v['status'] !== 'attivo' || !valid_day($p)) {
+        return null;
+    }
+    return (int) round((strtotime($p) - strtotime(today())) / 86400);
+}
+
+/** Il piano attivo è scaduto da più giorni della tolleranza: il servizio si ferma finché non si rinnova. */
+function venue_lapsed(array $v): bool
+{
+    $d = venue_paid_days($v);
+    return $d !== null && $d < -venue_grace_days();
+}
+
+/** Nuova scadenza a partire da oggi o dalla scadenza attuale, se è più avanti. */
+function paid_until_next(array $v, string $billing): string
+{
+    $p = (string) ($v['paid_until'] ?? '');
+    $base = valid_day($p) && $p > today() ? $p : today();
+    return date('Y-m-d', (int) strtotime($base . ($billing === 'annuale' ? ' +1 year' : ' +1 month')));
+}
+
+/** Il titolare (o, se manca, il primo dello staff attivo). */
+function venue_owner(int $venueId): ?array
+{
+    return q_one('SELECT * FROM ' . t('staff') . ' WHERE venue_id = ? AND active = 1 ORDER BY is_owner DESC, id LIMIT 1', [$venueId]);
+}
+
+/** Email al titolare del locale (salta i locali dimostrativi). */
+function venue_owner_mail(array $v, string $subject, string $text): void
+{
+    $o = venue_owner((int) $v['id']);
+    if ($o) {
+        pf_mail_queue((int) $v['id'], (string) $o['email'], $subject, 'Ciao ' . $o['name'] . ",\n\n" . $text . "\n\nPer qualsiasi domanda rispondi a questa email.\n\nChiMangia");
+    }
+}
+
+/** Chiavi dei promemoria già mandati a un locale (per non ripeterli). */
+function venue_reminder_sent(array $v, string $key): bool
+{
+    return in_array($key, explode(',', (string) ($v['reminders'] ?? '')), true);
+}
+
+function venue_reminder_mark(array $v, string $key): void
+{
+    $keys = array_values(array_filter(explode(',', (string) ($v['reminders'] ?? ''))));
+    $keys[] = $key;
+    q('UPDATE ' . t('venues') . ' SET reminders = ? WHERE id = ?', [implode(',', array_slice(array_unique($keys), -20)), $v['id']]);
+}
+
+/**
+ * Promemoria di fine prova e di rinnovo, al titolare e (alla scadenza) al fornitore.
+ * Ognuno parte una volta sola; se un giorno salta (nessuna visita), parte il giorno dopo.
+ * Restituisce quante email sono state messe in coda.
+ */
+function venue_reminders_due(): int
+{
+    $n = 0;
+    $demo = defined('DEMO_MARK') ? DEMO_MARK : '[demo]';
+    $rows = q('SELECT * FROM ' . t('venues') . " WHERE status IN ('prova', 'attivo') AND (trial_ends_at IS NOT NULL OR paid_until IS NOT NULL)")->fetchAll();
+    foreach ($rows as $row) {
+        $v = venue_decode($row);
+        if (str_contains((string) $v['notes'], $demo)) {
+            continue;
+        }
+        $link = site_url('gestione/abbonamento.php');
+        if ($v['status'] === 'prova' && $v['trial_ends_at'] !== null) {
+            $end = substr((string) $v['trial_ends_at'], 0, 10);
+            $left = (int) round((strtotime($end) - strtotime(today())) / 86400);
+            $plan = [
+                ['trialend:' . $end, $left < 0, 'La prova di ChiMangia è terminata', "la prova gratuita di {$v['name']} è terminata il " . data_it($end, false) . ".\nI dati restano al sicuro. Per riattivare il servizio invia la richiesta da qui:\n$link"],
+                ['trial1:' . $end, $left >= 0 && $left <= 1, 'La prova di ChiMangia finisce ' . ($left === 0 ? 'oggi' : 'domani'), "la prova gratuita di {$v['name']} finisce " . ($left === 0 ? 'oggi' : 'domani') . ".\nPer continuare senza interruzioni invia la richiesta di attivazione:\n$link"],
+                ['trial3:' . $end, $left >= 2 && $left <= 3, 'Mancano ' . $left . ' giorni alla fine della prova', "mancano $left giorni alla fine della prova gratuita di {$v['name']} (" . data_it($end, false) . ").\nSe ChiMangia ti è utile, invia la richiesta di attivazione:\n$link"],
+            ];
+        } elseif ($v['status'] === 'attivo' && valid_day((string) $v['paid_until'])) {
+            $end = (string) $v['paid_until'];
+            $left = (int) venue_paid_days($v);
+            $stop = day_add($end, venue_grace_days());
+            $plan = [
+                ['lapsed:' . $end, venue_lapsed($v), 'Servizio ChiMangia sospeso', "il piano di {$v['name']} è scaduto il " . data_it($end, false) . " e il servizio è sospeso. I dati restano al sicuro: per riattivarlo rinnova da qui:\n$link"],
+                ['paidend:' . $end, $left < 0 && !venue_lapsed($v), 'Il piano ChiMangia è scaduto', "il piano di {$v['name']} è scaduto il " . data_it($end, false) . ". Il servizio continua fino al " . data_it($stop, false) . ", poi si sospende.\nPer rinnovare:\n$link"],
+                ['paid1:' . $end, $left >= 0 && $left <= 1, 'Il piano ChiMangia scade ' . ($left === 0 ? 'oggi' : 'domani'), "il piano di {$v['name']} scade " . ($left === 0 ? 'oggi' : 'domani') . ".\nPer rinnovare:\n$link"],
+                ['paid10:' . $end, $left >= 2 && $left <= 10, 'Il piano ChiMangia scade il ' . data_it($end, false), "il piano di {$v['name']} scade il " . data_it($end, false) . ".\nPer rinnovare:\n$link"],
+            ];
+        } else {
+            continue;
+        }
+        foreach ($plan as [$key, $due, $subject, $text]) {
+            if (!$due || venue_reminder_sent($v, $key)) {
+                continue;
+            }
+            venue_owner_mail($v, $subject, $text);
+            if (str_starts_with($key, 'trialend') || str_starts_with($key, 'paidend') || str_starts_with($key, 'lapsed')) {
+                foreach (notify_recipients() as $to) {
+                    pf_mail_queue(null, $to, $subject . ': ' . $v['name'], $v['name'] . ' (' . $v['slug'] . ")\n" . $text . "\n\nScheda: " . site_url('superadmin/cliente.php?id=' . $v['id']));
+                }
+            }
+            venue_reminder_mark($v, $key);
+            $v['reminders'] = (string) q_value('SELECT reminders FROM ' . t('venues') . ' WHERE id = ?', [$v['id']]);
+            pf_event((int) $v['id'], 'promemoria_abbonamento', $subject, 'sistema');
+            $n++;
+            break;      // un solo promemoria al giorno per locale
+        }
+    }
+    return $n;
+}
+
+/* =====================================================================
+ * Riepilogo del giorno per il fornitore
+ * ===================================================================== */
+
+/**
+ * Una email al mattino, solo se c'è qualcosa da guardare: backup, email non partite, errori nuovi del server,
+ * aggiornamento del database, prove in scadenza, richieste di attivazione, rinnovi. Restituisce le righe inviate.
+ */
+function provider_digest(): array
+{
+    require_once CM_APP . '/platform/maint.php';
+    $lines = [];
+    $ba = backup_auto_status();
+    if ($ba['state'] === 'bad') {
+        $lines[] = 'Backup automatico: ' . $ba['text'] . '.';
+    }
+    $failed = (int) q_value('SELECT COUNT(*) FROM ' . t('outbox') . ' WHERE sent_at IS NULL AND attempts >= 3');
+    if ($failed) {
+        $lines[] = ($failed === 1 ? 'Un\'email non è partita' : $failed . ' email non sono partite') . ' (Sistema → Email).';
+    }
+    if (is_array($err = setting('db_update_error', null))) {
+        $lines[] = 'Aggiornamento del database non riuscito: ' . $err['msg'];
+    }
+    $log = error_log_file();
+    $size = is_file($log) ? (int) filesize($log) : 0;
+    $from = (int) setting('pf_log_offset', 0);
+    if ($size < $from) {
+        $from = 0;     // il registro è stato svuotato
+    }
+    if ($size > $from) {
+        $chunk = (string) file_get_contents($log, false, null, max($from, $size - 200000));
+        $errs = array_values(array_filter(explode("\n", $chunk), static fn ($l) => trim($l) !== ''));
+        if ($errs) {
+            $lines[] = (count($errs) === 1 ? 'Un errore nuovo' : count($errs) . ' errori nuovi') . ' nel registro del server. Gli ultimi:' . "\n   " . implode("\n   ", array_map(static fn ($l) => mb_substr($l, 0, 220), array_slice($errs, -3)));
+        }
+    }
+    setting_set('pf_log_offset', $size);
+    $req = q('SELECT name FROM ' . t('venues') . ' WHERE request_at IS NOT NULL ORDER BY request_at')->fetchAll(PDO::FETCH_COLUMN);
+    if ($req) {
+        $lines[] = 'Richieste di attivazione da gestire: ' . implode(', ', $req) . '.';
+    }
+    $trials = q('SELECT name FROM ' . t('venues') . " WHERE status = 'prova' AND trial_ends_at BETWEEN ? AND ? AND notes NOT LIKE ?", [today() . ' 00:00:00', day_add(today(), 1) . ' 23:59:59', '%[demo]%'])->fetchAll(PDO::FETCH_COLUMN);
+    if ($trials) {
+        $lines[] = 'Prove che finiscono oggi o domani: ' . implode(', ', $trials) . '.';
+    }
+    $renew = q('SELECT name FROM ' . t('venues') . " WHERE status = 'attivo' AND paid_until IS NOT NULL AND paid_until <= ?", [day_add(today(), 7)])->fetchAll(PDO::FETCH_COLUMN);
+    if ($renew) {
+        $lines[] = 'Piani da rinnovare entro una settimana o già scaduti: ' . implode(', ', $renew) . '.';
+    }
+    if ($lines && setting('pf_digest', true)) {
+        $body = "Buongiorno,\n\nda guardare oggi su ChiMangia:\n\n- " . implode("\n\n- ", $lines) . "\n\nConsole: " . site_url('superadmin/') . "\n\nQuesto riepilogo si spegne da Sistema.";
+        foreach (notify_recipients() as $to) {
+            pf_mail_queue(null, $to, 'ChiMangia: ' . (count($lines) === 1 ? 'una cosa da guardare' : count($lines) . ' cose da guardare'), $body);
+        }
+    }
+    return $lines;
+}
+
+/** Lavori del mattino (dalle 7): promemoria di abbonamento e riepilogo al fornitore, una volta al giorno. */
+function pf_morning(bool $force = false): void
+{
+    if (!$force && ((int) date('G') < 7 || (string) setting('pf_morning_at', '') === today())) {
+        return;
+    }
+    setting_set('pf_morning_at', today());
+    venue_reminders_due();
+    provider_digest();
+}

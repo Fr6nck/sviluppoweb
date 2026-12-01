@@ -353,7 +353,7 @@ function venue_by_slug(string $slug): ?array
 function venue_live(array $v): bool
 {
     if ($v['status'] === 'attivo') {
-        return true;
+        return !venue_lapsed($v);      // piano scaduto da più giorni della tolleranza: servizio fermo finché non si rinnova
     }
     return $v['status'] === 'prova' && ($v['trial_ends_at'] === null || strtotime((string) $v['trial_ends_at']) > time());
 }
@@ -403,7 +403,7 @@ function venue_create(array $d): array
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 venue_slug_make((string) $d['name']), (string) $d['name'], (string) ($d['kind'] ?? 'ristorante'), mb_strtolower((string) $d['email']), (string) ($d['phone'] ?? ''),
-                $status, (string) ($d['plan'] ?? 'p40'), $status === 'prova' ? date('Y-m-d H:i:s', time() + $days * 86400) : null,
+                $status, (string) ($d['plan'] ?? 'p40'), $status === 'prova' ? date('Y-m-d 23:59:59', time() + $days * 86400) : null,
                 json_encode($features), json_encode(pf_default_perms()), json_encode(pf_default_settings(), JSON_UNESCAPED_UNICODE), '', now(), now(),
             ]
         );
@@ -918,6 +918,7 @@ function pf_tick(bool $force = false): void
         menus_remind_due();
         staff_digest_due();
         pf_mail_flush(10);
+        pf_morning();
         if ((string) setting('pf_daily_at', '') !== today()) {
             setting_set('pf_daily_at', today());
             pf_daily();

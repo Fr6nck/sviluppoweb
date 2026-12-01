@@ -732,6 +732,9 @@ button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: point
 .week-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; border-radius: 12px; color: var(--blu); text-decoration: none; transition: background-color .15s ease; }
 .week-cell:hover, .week-cell:focus-visible { background: var(--crema-scura); }
 .week-table td { vertical-align: top; }
+.kpi-link { display: block; color: inherit; text-decoration: none; border-radius: var(--r); }
+.kpi-link:hover .kpi, .kpi-link:focus-visible .kpi { box-shadow: inset 0 0 0 2px var(--blu); }
+.kpi-link .kpi { height: 100%; }
 .pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; max-height: 520px; overflow-y: auto; margin-top: 12px; padding: 4px 2px; }
 .pick-list .check { min-height: 40px; }
 .only-sm { display: none; }

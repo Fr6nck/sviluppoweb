@@ -20,6 +20,12 @@ if (is_post()) {
                 redirect('funzioni.php');
             }
             $open = post('signup_open') === '1';
+            $grace = (int) post('grace_days');
+            if ($grace < 0 || $grace > 60) {
+                pf_flash('error', 'La tolleranza dopo la scadenza va da 0 a 60 giorni.');
+                redirect('funzioni.php');
+            }
+            setting_set('pf_grace_days', $grace);
             setting_set('pf_trial_days', $days);
             setting_set('pf_signup_open', $open);
             pf_event(null, 'impostazioni_piattaforma', 'prova di ' . $days . ' giorni · registrazioni ' . ($open ? 'aperte' : 'chiuse'));
@@ -74,6 +80,7 @@ ui_super_start('Funzioni e *permessi*', 'funzioni.php', [
       <?= csrf_field() ?>
       <input type="hidden" name="azione" value="generali">
       <?= ui_field('trial_days', 'Durata della prova gratuita (giorni)', (string) (int) setting('pf_trial_days', PF_TRIAL_DAYS), ['type' => 'number', 'required' => true, 'attrs' => 'min="1" max="60" step="1" inputmode="numeric"', 'hint' => 'Da 1 a 60. Vale per le registrazioni da ora in poi.']) ?>
+        <?= ui_field('grace_days', 'Tolleranza dopo la scadenza del piano', (string) venue_grace_days(), ['type' => 'number', 'attrs' => 'min="0" max="60" inputmode="numeric"', 'hint' => 'Giorni in cui un locale con il piano scaduto continua a lavorare, con l\'avviso di rinnovare. Poi il servizio si sospende.']) ?>
       <?= ui_switch('signup_open', 'Registrazioni aperte', (bool) setting('pf_signup_open', true), 'Se le chiudi, la pagina «Registrati» invita a scriverci e i locali li crei tu da Clienti.') ?>
       <div class="row"><button type="submit" class="btn btn-dark">Salva</button></div>
     </form>
