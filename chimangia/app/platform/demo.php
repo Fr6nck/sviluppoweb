@@ -426,6 +426,7 @@ function demo_create(): array
         ] as [$off, $action, $details, $actor, $actorId, $actorName]) {
             q('INSERT INTO ' . t('events') . ' (venue_id, actor, actor_id, actor_name, action, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$vid, $actor, $actorId, $actorName, $action, $details, $at($off, '18:30:00') > now() ? now() : $at($off, '18:30:00')]);
         }
+        company_snapshot_sync($vid);      // ogni pasto e ogni notte con la società dell'ospite
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();

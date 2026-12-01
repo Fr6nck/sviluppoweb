@@ -116,6 +116,11 @@ $plans = pf_plans();
 $qs = static fn (int $p): string => 'index.php?' . http_build_query(array_filter(['q' => $text, 'stato' => $state, 'p' => $p > 1 ? $p : null], static fn ($x) => $x !== null && $x !== ''));
 
 ui_super_start('I tuoi *clienti*', 'index.php', ['eyebrow' => day_it(today(), 'full'), 'lead' => 'Ogni locale ha le sue funzioni, i suoi permessi e i suoi dati separati.']);
+// Un backup che non riesce va visto subito, non solo da chi apre la pagina «Sistema».
+$ba = backup_auto_status();
+if ($ba['state'] === 'bad') {
+    echo '<div class="notice notice-error" role="alert"><strong>Il backup automatico non sta funzionando:</strong> ' . e($ba['text']) . '. <a href="backup.php">Apri i backup</a></div>';
+}
 
 echo '<div class="kpis">'
     . ui_kpi('Locali attivi', $active, 'con il piano avviato', 'navy')

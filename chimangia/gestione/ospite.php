@@ -38,18 +38,18 @@ if (is_post()) {
             } else {
                 $sets = ['first_name = ?', 'last_name = ?', 'phone = ?', 'email = ?', 'updated_at = ?'];
                 $args = [$first, $last, $phone, $email, now()];
-                if (feature('societa', $v)) {
-                    $sets[] = 'company_id = ?';
-                    $args[] = company_resolve($vid, post('company'), true);
-                }
                 if (can('note', $me)) {
                     array_push($sets, 'diets = ?', 'needs = ?', 'kitchen_note = ?', 'staff_note = ?');
-                    array_push($args, diets_clean($v, $_POST['diets'] ?? []), clean_text(post('needs'), 500), clean_text(post('kitchen_note'), 160), clean_lines(post('staff_note'), 2000));
+                    array_push($args, diets_clean($v, $_POST['diets'] ?? [], guest_diets($g)), clean_text(post('needs'), 500), clean_text(post('kitchen_note'), 160), clean_lines(post('staff_note'), 2000));
                 }
                 $args[] = $id;
                 q('UPDATE ' . t('guests') . ' SET ' . implode(', ', $sets) . ' WHERE id = ?', $args);
                 pf_event($vid, 'ospite_modificato', $first . ' ' . $last);
-                pf_flash('ok', 'Dati salvati.');
+                $moved = feature('societa', $v) && guest_company_set($vid, $id, company_resolve($vid, post('company'), true));
+                if ($moved) {
+                    pf_event($vid, 'ospite_cambio_societa', $first . ' ' . $last . ': ' . ((string) ($g['company'] ?? '') !== '' ? $g['company'] : 'nessuna') . ' → ' . (clean_text(post('company'), 160) ?: 'nessuna'));
+                }
+                pf_flash('ok', 'Dati salvati.' . ($moved ? ' La nuova società vale per i pasti e le notti da oggi in poi: quelli dei giorni passati restano nel riepilogo della società di prima.' : ''));
             }
             break;
         case 'conferma':
@@ -60,14 +60,22 @@ if (is_post()) {
             break;
         case 'sospendi':
         case 'riattiva':
-            $to = post('azione') === 'sospendi' ? 'bloccato' : 'confermato';
-            q('UPDATE ' . t('guests') . ' SET status = ?, updated_at = ? WHERE id = ?', [$to, now(), $id]);
-            pf_event($vid, 'ospite_' . post('azione'), guest_name($g));
-            pf_flash('ok', $to === 'bloccato' ? 'Accesso sospeso: l\'ospite non può più entrare né prenotare.' : 'Accesso riattivato.');
+            if (post('azione') === 'sospendi') {
+                $n = guest_suspend($vid, $id);
+                $gone = array_filter([$n['meals'] ? ($n['meals'] === 1 ? '1 pasto' : $n['meals'] . ' pasti') : '', $n['nights'] ? ($n['nights'] === 1 ? '1 notte' : $n['nights'] . ' notti') : '']);
+                pf_event($vid, 'ospite_sospendi', guest_name($g) . ($gone ? ' · disdetti ' . implode(' e ', $gone) : ''));
+                pf_flash('ok', 'Accesso sospeso: l\'ospite non può più entrare né prenotare. '
+                    . ($gone ? 'Da domani in poi ho disdetto ' . implode(' e ', $gone) . '. ' : '') . 'I pasti di oggi e lo storico restano nei conti.');
+            } else {
+                q('UPDATE ' . t('guests') . " SET status = 'confermato', updated_at = ? WHERE id = ? AND venue_id = ?", [now(), $id, $vid]);
+                pf_event($vid, 'ospite_riattiva', guest_name($g));
+                pf_flash('ok', 'Accesso riattivato. I pasti disdetti con la sospensione non tornano da soli: segnali di nuovo qui sotto.');
+            }
             break;
         case 'password':
             $pw = (string) random_int(100000, 999999);
             q('UPDATE ' . t('guests') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), now(), $id]);
+            login_clear('g:' . $vid . ':' . $g['phone'], 'g:*:' . $g['phone']);      // gli errori di prima non lo tengono fuori
             pf_event($vid, 'password_ospite_reimpostata', guest_name($g));
             pf_flash('ok', 'Nuova password provvisoria per ' . guest_name($g) . ': ' . $pw . '. Comunicagliela: potrà cambiarla dal suo profilo.');
             break;
@@ -77,15 +85,21 @@ if (is_post()) {
             }
             q('DELETE FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$id, $vid]);
             pf_event($vid, 'ospite_eliminato', guest_name($g));
-            pf_flash('info', guest_name($g) . ' è stato eliminato con tutte le sue prenotazioni.');
+            pf_flash('info', guest_name($g) . ' è stato eliminato con tutte le sue prenotazioni: non compare più nei riepiloghi.');
             redirect('ospiti.php');
             // no break
         case 'pasti':
             $want = is_array($_POST['pasto'] ?? null) ? $_POST['pasto'] : [];
+            $was = is_array($_POST['era'] ?? null) ? $_POST['era'] : [];      // com'era ogni casella quando la pagina è stata aperta
             $n = 0;
             foreach ($days as $d) {
                 foreach ($meals as $m) {
-                    if (booking_toggle($v, $g, $d, $m, isset($want[$d . '|' . $m]), true) === 'ok') {
+                    $k = $d . '|' . $m;
+                    // Si applica solo ciò che è stato cambiato qui: un pasto segnato nel frattempo dall'ospite non viene toccato.
+                    if (!isset($was[$k]) || isset($want[$k]) === ((string) $was[$k] === '1')) {
+                        continue;
+                    }
+                    if (booking_toggle($v, $g, $d, $m, isset($want[$k]), true) === 'ok') {
                         $n++;
                     }
                 }
@@ -130,7 +144,7 @@ echo '<section class="card"><div class="card-head"><h2>Dati</h2></div><form meth
     . ui_field('phone', 'Cellulare', phone_show((string) $g['phone']), ['type' => 'tel', 'required' => true, 'hint' => 'È il suo nome utente.']) . ui_field('email', 'Email', (string) $g['email'], ['type' => 'email'])
     . (feature('societa', $v) ? ui_field('company', 'Società', (string) ($g['company'] ?? ''), ['attrs' => 'list="elenco-societa" autocomplete="off"', 'class' => 'full']) : '') . '</div>';
 if (can('note', $me)) {
-    $dl = (array) $v['settings']['diets'];
+    $dl = diets_options($v, guest_diets($g));
     echo '<div class="field"><span class="label">Diete o intolleranze</span>' . ui_chips('diets[]', $dl ? array_combine($dl, $dl) : [], guest_diets($g)) . '</div>'
         . ui_field('needs', 'Altre esigenze scritte dall\'ospite', (string) $g['needs'], ['attrs' => 'maxlength="500"'])
         . ui_field('kitchen_note', 'Nota per la cucina', (string) $g['kitchen_note'], ['attrs' => 'maxlength="160"', 'placeholder' => 'Es. porzioni abbondanti', 'hint' => 'Compare accanto al nome in cucina e sul foglio stampato.'])
@@ -147,10 +161,11 @@ if (feature('societa', $v)) {
 
 /* ---------- Pasti per suo conto ---------- */
 $bk = bookings_of_guest($id, $days[0], $days[count($days) - 1]);
-echo '<section class="card"><div class="card-head"><h2>Pasti dei prossimi giorni</h2><p>Per chi prenota per telefono: valgono anche dopo l\'orario limite</p></div>'
+echo '<section class="card"><div class="card-head"><h2>Pasti dei prossimi giorni</h2><p>Per chi prenota per telefono: valgono anche dopo l\'orario limite e non vengono disdetti se l\'ospite non risponde</p></div>'
     . '<form method="post" action="ospite.php">' . csrf_field() . '<input type="hidden" name="azione" value="pasti"><input type="hidden" name="id" value="' . $id . '"><div class="meal-list">';
 foreach ($days as $d) {
     echo '<div class="meal-day"><div class="meal-date"><b>' . e(PF_DAYS_SHORT[(int) date('N', (int) strtotime($d))]) . ' ' . (int) date('j', (int) strtotime($d)) . '</b>' . e(mb_substr(PF_MONTHS[(int) date('n', (int) strtotime($d))], 0, 3)) . '</div>';
+    $info = '';
     foreach (array_keys(PF_MEALS) as $m) {
         if (!in_array($m, $meals, true)) {
             echo '<span></span>';
@@ -159,10 +174,18 @@ foreach ($days as $d) {
         $b = $bk[$d . '|' . $m] ?? null;
         $on = booking_active($b);
         $state = $b ? ['confermato' => 'confermato', 'prenotato' => 'prenotato', 'disdetto' => 'disdetto', 'scaduto' => 'senza risposta'][$b['status']] ?? '' : '';
-        echo '<label class="mealbox' . ($b && $b['status'] === 'confermato' ? ' answered' : '') . '"><input type="checkbox" name="pasto[' . $d . '|' . $m . ']" value="1"' . ($on ? ' checked' : '') . '>'
+        echo '<input type="hidden" name="era[' . $d . '|' . $m . ']" value="' . ($on ? '1' : '0') . '">'
+            . '<label class="mealbox' . ($b && $b['status'] === 'confermato' ? ' answered' : '') . '"><input type="checkbox" name="pasto[' . $d . '|' . $m . ']" value="1"' . ($on ? ' checked' : '') . '>'
             . '<span>' . PF_MEALS[$m] . ($state !== '' ? '<small>' . e($state) . '</small>' : '') . '</span></label>';
+        // Sotto il giorno: i piatti scelti, oppure il collegamento per sceglierli al posto dell'ospite.
+        $mn = menu_get($vid, $d, $m);
+        if ($on && $mn && $mn['status'] !== 'bozza' && $mn['mode'] === 'scelta') {
+            $choice = choices_text(choices_decode((string) $b['choices']));
+            $info .= '<span>' . PF_MEALS[$m] . ': ' . ($choice !== '' ? e($choice) . ' · ' : '')
+                . '<a href="scelta.php?id=' . $id . '&amp;g=' . $d . '&amp;p=' . $m . '">' . ($choice !== '' ? 'Cambia' : 'Scegli i piatti') . '</a></span>';
+        }
     }
-    echo '</div>';
+    echo ($info !== '' ? '<div class="meal-info">' . $info . '</div>' : '') . '</div>';
 }
 echo '</div><p><button type="submit" class="btn btn-dark">Salva i pasti</button></p></form></section>';
 
@@ -198,6 +221,10 @@ if ($hotel) {
 echo '</div><div class="stack">';
 
 /* ---------- Azioni ---------- */
+$hc = guest_history_count($vid, $id);
+$lost = array_filter([$hc['meals'] ? ($hc['meals'] === 1 ? '1 pasto' : $hc['meals'] . ' pasti') : '', $hc['nights'] ? ($hc['nights'] === 1 ? '1 notte' : $hc['nights'] . ' notti') : '']);
+$delText = 'Eliminare per sempre ' . guest_name($g) . '?'
+    . ($lost ? ' Spariscono anche ' . implode(' e ', $lost) . ' dai riepiloghi, mesi passati compresi. Se vuoi solo che non acceda più, usa «Sospendi l\'accesso»: lo storico resta.' : ' Non si può annullare.');
 echo '<section class="card card-cream"><div class="card-head"><h2>Azioni</h2></div><div class="stack-s">';
 if ($g['status'] === 'attesa') {
     echo ui_post_btn('ospite.php', ['azione' => 'conferma', 'id' => $id], 'Conferma la registrazione', 'btn btn-dark btn-block');
@@ -209,11 +236,12 @@ echo '<a class="btn btn-line btn-block" href="tel:' . e((string) $g['phone']) . 
     . ui_post_btn('ospite.php', ['azione' => 'password', 'id' => $id], 'Dai una nuova password', 'btn btn-line btn-block', 'Creare una nuova password provvisoria? Quella attuale smette di funzionare.')
     . ($g['status'] === 'bloccato'
         ? ui_post_btn('ospite.php', ['azione' => 'riattiva', 'id' => $id], 'Riattiva l\'accesso', 'btn btn-line btn-block')
-        : ui_post_btn('ospite.php', ['azione' => 'sospendi', 'id' => $id], 'Sospendi l\'accesso', 'btn btn-line btn-block', 'Sospendere l\'accesso di ' . guest_name($g) . '?'))
-    . ui_post_btn('ospite.php', ['azione' => 'elimina', 'id' => $id], 'Elimina l\'ospite', 'btn btn-danger btn-block', 'Eliminare ' . guest_name($g) . ' con tutte le sue prenotazioni? Non si può annullare.')
+        : ui_post_btn('ospite.php', ['azione' => 'sospendi', 'id' => $id], 'Sospendi l\'accesso', 'btn btn-line btn-block', 'Sospendere l\'accesso di ' . guest_name($g) . '? Non potrà più entrare né prenotare, e i suoi pasti e le sue notti da domani in poi vengono disdetti. Quelli di oggi e lo storico restano.'))
+    . ui_post_btn('ospite.php', ['azione' => 'elimina', 'id' => $id], 'Elimina l\'ospite', 'btn btn-danger btn-block', $delText)
     . '</div></section>';
 
 /* ---------- Storico ---------- */
+$money = (string) $v['settings']['price_mode'] !== 'nessuno';
 $hist = q('SELECT * FROM ' . t('bookings') . ' WHERE guest_id = ? AND day < ? ORDER BY day DESC, meal LIMIT 30', [$id, today()])->fetchAll();
 echo '<section class="card"><div class="card-head"><h2>Ultimi pasti</h2></div>';
 if ($hist) {
@@ -223,7 +251,13 @@ if ($hist) {
         echo '<div><div class="row-between"><strong>' . e(day_it((string) $b['day'], 'short')) . ' · ' . PF_MEALS[$b['meal']] . '</strong>'
             . ui_tag(['confermato' => 'Confermato', 'prenotato' => 'Prenotato', 'disdetto' => 'Disdetto', 'scaduto' => 'Senza risposta'][$b['status']] ?? '', in_array($b['status'], ['confermato', 'prenotato'], true) ? 'ok' : 'soft') . '</div>'
             . (choices_text($c) !== '' ? '<p class="small muted">' . e(choices_text($c)) . '</p>' : '')
-            . ($b['amount'] !== null && can('prezzi', $me) && booking_active($b) ? '<p class="small">' . e(euro((float) $b['amount'])) . '</p>' : '') . '</div>';
+            . ($b['amount'] !== null && can('prezzi', $me) && booking_active($b) ? '<p class="small">' . e(euro((float) $b['amount'])) . '</p>' : '');
+        // Pasto contato ma senza piatti (segnato dalla reception, aggiunta approvata): si può completare anche dopo.
+        $hm = booking_active($b) && !$c['dishes'] ? menu_get($vid, (string) $b['day'], (string) $b['meal']) : null;
+        if ($hm && $hm['status'] !== 'bozza' && $hm['mode'] === 'scelta') {
+            echo '<p class="small">' . ($money && $b['amount'] === null && can('prezzi', $me) ? 'Senza importo · ' : '') . '<a href="scelta.php?id=' . $id . '&amp;g=' . e((string) $b['day']) . '&amp;p=' . e((string) $b['meal']) . '">Scegli i piatti</a></p>';
+        }
+        echo '</div>';
     }
     echo '</div>';
 } else {

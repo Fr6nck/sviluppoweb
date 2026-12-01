@@ -10,7 +10,10 @@ $me = guest_require();
 $venue = $me['venue'];
 $id = (int) $me['id'];
 $withCompany = feature('societa', $venue);
-$dietList = array_values(array_map('strval', (array) $venue['settings']['diets']));
+// La società decide a chi va il conto del mese: dopo la conferma della reception la cambia solo la reception.
+$companyLocked = $me['status'] !== 'attesa';
+// Le voci del locale più quelle che l'ospite ha già (se il locale ne ha rinominata una, la sua resta).
+$dietList = diets_options($venue, guest_diets($me));
 $company = $me['company_id'] ? (string) q_value('SELECT name FROM ' . t('companies') . ' WHERE id = ? AND venue_id = ?', [$me['company_id'], $venue['id']]) : '';
 $error = '';
 $form = '';
@@ -27,21 +30,22 @@ if (is_post()) {
         } elseif ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) {
             $error = 'L\'indirizzo email non è valido.';
         } else {
-            $companyId = $me['company_id'] !== null ? (int) $me['company_id'] : null;
-            if ($withCompany) {
-                $name = clean_text(post('company'), 160);
-                // Una società nuova scritta dall'ospite resta "da verificare" finché la reception non la controlla.
-                $companyId = mb_strtolower($name) === mb_strtolower($company) ? $companyId : company_resolve((int) $venue['id'], $name, false);
-            }
             q(
-                'UPDATE ' . t('guests') . ' SET first_name = ?, last_name = ?, email = ?, company_id = ?, updated_at = ? WHERE id = ? AND venue_id = ?',
-                [$first, $last, $email, $companyId, now(), $id, $venue['id']]
+                'UPDATE ' . t('guests') . ' SET first_name = ?, last_name = ?, email = ?, updated_at = ? WHERE id = ? AND venue_id = ?',
+                [$first, $last, $email, now(), $id, $venue['id']]
             );
+            if ($withCompany && !$companyLocked) {
+                $name = clean_text(post('company'), 160);
+                if (mb_strtolower($name) !== mb_strtolower($company)) {
+                    // Una società nuova scritta dall'ospite resta "da verificare" finché la reception non la controlla.
+                    guest_company_set((int) $venue['id'], $id, company_resolve((int) $venue['id'], $name, false));
+                }
+            }
             pf_flash('ok', 'Dati aggiornati.');
             redirect('profilo.php');
         }
     } elseif ($form === 'diete') {
-        $diets = diets_clean($venue, g_post_diets());
+        $diets = diets_clean($venue, g_post_diets(), guest_diets($me));
         $needs = clean_text(post('needs'), 500);
         $has = $diets !== '' || $needs !== '';
         if ($has && $me['consent_at'] === null && post('consent') !== '1') {
@@ -117,7 +121,11 @@ ob_start();
   </div>
   <?= ui_field('phone_show', 'Cellulare', phone_show((string) $me['phone']), ['type' => 'tel', 'attrs' => 'readonly', 'hint' => 'È il numero con cui entri. Per cambiarlo chiedi alla reception.']) ?>
   <?= ui_field('email', 'Email', $v['email'], ['type' => 'email', 'autocomplete' => 'email', 'placeholder' => 'nome@email.it', 'hint' => 'Facoltativa: serve per recuperare la password' . (feature('email', $venue) ? ' e per ricevere gli avvisi.' : '.')]) ?>
-  <?= $withCompany ? g_company_field($venue, $v['company']) : '' ?>
+  <?php if ($withCompany && $companyLocked) : ?>
+    <?= ui_field('company_show', 'Società per cui lavori', $company !== '' ? $company : '—', ['attrs' => 'readonly', 'hint' => 'Per cambiarla chiedi alla reception: decide a chi va il conto dei pasti.']) ?>
+  <?php elseif ($withCompany) : ?>
+    <?= g_company_field($venue, $v['company']) ?>
+  <?php endif; ?>
   <button type="submit" class="btn btn-dark btn-block">Salva i dati</button>
 </form>
 <?php

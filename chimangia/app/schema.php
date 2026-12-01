@@ -226,6 +226,7 @@ function schema_statements(string $prefix): array
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             venue_id INT UNSIGNED NOT NULL,
             guest_id INT UNSIGNED NOT NULL,
+            company_id INT UNSIGNED NULL,
             day DATE NOT NULL,
             room_id INT UNSIGNED NULL,
             status VARCHAR(20) NOT NULL DEFAULT 'richiesta',
@@ -259,6 +260,7 @@ function schema_statements(string $prefix): array
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             venue_id INT UNSIGNED NOT NULL,
             guest_id INT UNSIGNED NOT NULL,
+            company_id INT UNSIGNED NULL,
             day DATE NOT NULL,
             meal VARCHAR(10) NOT NULL,
             status VARCHAR(20) NOT NULL DEFAULT 'prenotato',
@@ -386,6 +388,9 @@ function cm_migrate(): void
     }
     if (version_compare($from, '5.1.0', '<')) {
         migrate_per_chi_photos();
+    }
+    if (version_compare($from, '5.2.0', '<')) {
+        migrate_company_snapshot();
     }
     foreach (default_settings() as $name => $value) {
         q('INSERT IGNORE INTO ' . t('settings') . ' (name, value) VALUES (?, ?)', [$name, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -675,4 +680,26 @@ function migrate_per_chi_photos(): void
         $out[$col] = is_array($d) ? content_encode($d) : (string) $row[$col];
     }
     q('UPDATE ' . t('content') . " SET draft = ?, published = ? WHERE area = 'per_chi'", [$out['draft'], $out['published']]);
+}
+
+/** La tabella ha già quella colonna? */
+function schema_has_column(string $table, string $column): bool
+{
+    return (bool) q('SHOW COLUMNS FROM `' . t($table) . '` LIKE ' . db()->quote($column))->fetch();
+}
+
+/**
+ * 5.2.0: ogni pasto e ogni notte ricordano la società dell'ospite in quel momento.
+ * Così il riepilogo di un mese già chiuso non cambia quando un ospite cambia società.
+ * Alle righe già presenti viene data la società che l'ospite ha oggi (prima non era registrata).
+ */
+function migrate_company_snapshot(): void
+{
+    foreach (['bookings', 'nights'] as $table) {
+        if (schema_has_column($table, 'company_id')) {
+            continue;
+        }
+        db()->exec('ALTER TABLE `' . t($table) . '` ADD COLUMN company_id INT UNSIGNED NULL AFTER guest_id');
+        db()->exec('UPDATE `' . t($table) . '` x JOIN `' . t('guests') . '` g ON g.id = x.guest_id SET x.company_id = g.company_id');
+    }
 }

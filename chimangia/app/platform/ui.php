@@ -547,6 +547,19 @@ function ui_post_btn(string $action, array $fields, string $label, string $class
     return $html . '<button type="submit" class="' . e($class) . '">' . $label . '</button></form>';
 }
 
+/** Pagine di un elenco lungo: precedente, «Pagina 2 di 17», successiva. $base finisce con "pag=". */
+function ui_pager(int $page, int $pages, string $base): string
+{
+    if ($pages <= 1) {
+        return '';
+    }
+    $link = static fn (int $to, string $icon, string $label, bool $on): string => $on
+        ? '<a class="round" href="' . e($base . $to) . '" aria-label="' . $label . '" rel="' . ($to < $page ? 'prev' : 'next') . '">' . icon($icon, 18) . '</a>'
+        : '<span class="round-gap"></span>';
+    return '<nav class="pager" aria-label="Pagine dell\'elenco">' . $link($page - 1, 'chev-left', 'Pagina precedente', $page > 1)
+        . '<span class="pager-label">Pagina ' . $page . ' di ' . $pages . '</span>' . $link($page + 1, 'chev-right', 'Pagina successiva', $page < $pages) . '</nav>';
+}
+
 /** Etichette di diete e note di un ospite. */
 function ui_guest_tags(array $tags): string
 {

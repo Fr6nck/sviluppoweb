@@ -35,22 +35,39 @@ if (is_post()) {
     $res = ['ok' => 0, 'richiesta' => 0, 'no' => 0];
     $inMeal = is_array($_POST['meal'] ?? null) ? $_POST['meal'] : [];
     $inNight = is_array($_POST['night'] ?? null) ? $_POST['night'] : [];
-    foreach ($days as $day) {
+    // Il modulo dice com'era ogni casella quando la pagina è stata mostrata ("had"): si applica solo ciò
+    // che l'ospite ha cambiato. Così una pagina rimasta aperta dal giorno prima non tocca i giorni che
+    // non mostrava, e non annulla quello che nel frattempo ha segnato la reception.
+    $hadMeal = is_array($_POST['had'] ?? null) ? $_POST['had'] : [];
+    $hadNight = is_array($_POST['hadn'] ?? null) ? $_POST['hadn'] : [];
+    $inRange = static fn (mixed $day): bool => is_string($day) && valid_day($day) && $day >= today() && $day <= $lastDay;
+    foreach ($hadMeal as $day => $shown) {
+        $day = (string) $day;
+        if (!$inRange($day) || !is_array($shown)) {
+            continue;
+        }
         foreach ($meals as $meal) {
-            if (!meal_served($venue, $day, $meal) || $mealLocked($day, $meal)) {
-                continue;   // caselle non modificabili: non fanno parte dell'invio
+            if (!isset($shown[$meal]) || !meal_served($venue, $day, $meal) || $mealLocked($day, $meal)) {
+                continue;   // caselle non mostrate o non modificabili: non fanno parte dell'invio
             }
             $want = is_array($inMeal[$day] ?? null) && !empty($inMeal[$day][$meal]);
+            if ($want === ((string) $shown[$meal] === '1')) {
+                continue;   // casella non toccata
+            }
             $r = booking_toggle($venue, $me, $day, $meal, $want);
             if ($r !== 'same') {
                 $res[$r]++;
             }
         }
-        if ($hotel && !isset($pending[$day . '||notte'])) {
-            $r = night_toggle($venue, $me, $day, !empty($inNight[$day]));
-            if ($r !== 'same') {
-                $res[$r]++;
-            }
+    }
+    foreach ($hotel ? $hadNight : [] as $day => $was) {
+        $day = (string) $day;
+        if (!$inRange($day) || isset($pending[$day . '||notte']) || !empty($inNight[$day]) === ((string) $was === '1')) {
+            continue;
+        }
+        $r = night_toggle($venue, $me, $day, !empty($inNight[$day]));
+        if ($r !== 'same') {
+            $res[$r]++;
         }
     }
     $n = static fn (int $k, string $one, string $many): string => $k === 1 ? $one : $k . ' ' . $many;
@@ -83,7 +100,7 @@ foreach ($meals as $meal) {
 ui_guest_start($hotel ? 'Notti e *pasti*' : 'I miei *pasti*', 'pasti.php', ['eyebrow' => $welcome ? 'Passo 2 di 2' : g_hello($me)]);
 
 if ($welcome) {
-    echo '<div class="notice notice-ok" role="status">Registrazione fatta. Ora segna ' . ($hotel ? 'le notti e i pasti' : 'i pasti') . ' che ti servono e premi «Invia richiesta».</div>';
+    echo '<div class="notice notice-ok" role="status">Registrazione fatta. Ora segna ' . ($hotel ? 'le notti e i pasti' : 'i pasti') . ' che ti servono e premi il pulsante in basso.</div>';
 }
 if ($me['status'] === 'attesa') {
     echo '<div class="info-line">' . icon('clock') . '<span>In attesa di conferma dalla reception: le tue prenotazioni arrivano in cucina dopo la conferma.</span></div>';
@@ -137,7 +154,8 @@ if ($hotel) {
         }
         $waiting = $waiting || $locked;
         $ts = (int) strtotime($day);
-        echo '<label class="daybox' . ($on && $n['status'] === 'confermata' ? ' confirmed' : '') . '"><input type="checkbox" name="night[' . e($day) . ']" value="1"' . ($on ? ' checked' : '') . ($locked ? ' disabled' : '') . '>'
+        echo ($locked ? '' : '<input type="hidden" name="hadn[' . e($day) . ']" value="' . ($on ? '1' : '0') . '">')
+            . '<label class="daybox' . ($on && $n['status'] === 'confermata' ? ' confirmed' : '') . '"><input type="checkbox" name="night[' . e($day) . ']" value="1"' . ($on ? ' checked' : '') . ($locked ? ' disabled' : '') . '>'
             . '<span>' . e(PF_DAYS_SHORT[(int) date('N', $ts)]) . '<b>' . (int) date('j', $ts) . '</b><span class="sr-only"> ' . e(PF_MONTHS[(int) date('n', $ts)]) . ($on && $n['status'] === 'confermata' ? ', confermata' : '') . '</span></span></label>';
     }
     echo '</div><p class="small muted">' . ($count === 0
@@ -176,7 +194,8 @@ foreach ($days as $day) {
         if ($on) {
             $checked++;
         }
-        echo '<label class="mealbox' . ($on && $b['status'] === 'confermato' ? ' answered' : '') . (!$open ? ' closed' : '') . '">'
+        echo ($locked ? '' : '<input type="hidden" name="had[' . e($day) . '][' . $meal . ']" value="' . ($on ? '1' : '0') . '">')
+            . '<label class="mealbox' . ($on && $b['status'] === 'confermato' ? ' answered' : '') . (!$open ? ' closed' : '') . '">'
             . '<input type="checkbox" name="meal[' . e($day) . '][' . $meal . ']" value="1" data-meal="' . $meal . '"' . ($on ? ' checked' : '') . ($locked ? ' disabled' : '') . '>'
             . '<span>' . e($name) . ($small !== '' ? '<small>' . e($small) . '</small>' : '') . '</span></label>';
         // Riga di dettaglio sotto il giorno: scelta fatta, menù da guardare, richieste in attesa.
@@ -201,5 +220,5 @@ foreach ($days as $day) {
 echo '</div></section>';
 
 // Il pulsante resta in vista mentre si scorrono i giorni.
-echo '<div class="action-bar"><button type="submit" class="btn btn-dark btn-big btn-block"><span>Invia richiesta (<span data-meal-count>' . $checked . '</span>&nbsp;pasti)</span></button></div></form>';
+echo '<div class="action-bar"><button type="submit" class="btn btn-dark btn-big btn-block"><span>' . ($me['status'] === 'attesa' ? 'Invia richiesta' : 'Salva') . ' (<span data-meal-count>' . $checked . '</span>&nbsp;pasti)</span></button></div></form>';
 ui_guest_end();

@@ -42,8 +42,9 @@ if (can('menu', $me) && feature('foto', $v) && in_array($status, ['nuovo', 'bozz
         . '<p class="small muted">Scatti la foto e il menù è pubblicato. Per i piatti a scelta usa <a href="menu.php?g=' . $day . '&amp;p=' . $meal . '">Menù e pasti</a>.</p></form>';
 }
 
-echo '<div class="kpis kpis-3">' . ui_kpi($status === 'nuovo' || $status === 'bozza' ? 'Prenotati' : 'Confermati', $status === 'nuovo' || $status === 'bozza' ? $c['total'] : $c['confirmed'],
-    $c['waiting'] && $status === 'pubblicato' ? $c['waiting'] . ' senza risposta' : '', 'navy')
+$live = !in_array($status, ['nuovo', 'bozza'], true);
+echo '<div class="kpis kpis-3">' . ui_kpi($live ? 'Coperti' : 'Prenotati', $c['total'],
+    $live ? ($c['waiting'] ? $c['confirmed'] . ' confermati · ' . $c['waiting'] . ' senza risposta' : 'tutti confermati') : '', 'navy')
     . ui_kpi('Con diete', $showNotes ? $c['diets'] : '—', '') . ui_kpi('Varianti', $c['variants'], '', $c['variants'] ? 'zaff' : '') . '</div>';
 
 if ($k['totals']) {
@@ -55,7 +56,15 @@ if ($k['totals']) {
         }
         echo '</div>';
     }
-    echo '</div></section>';
+    echo '</div>';
+    $mode = (string) ($menu['mode'] ?? 'scelta');
+    $missing = $mode === 'scelta' ? $c['nochoice'] + ($live ? $c['waiting'] : 0) : 0;
+    if ($live && $missing > 0) {
+        // I totali per piatto coprono solo chi ha scelto: il resto dei coperti va detto, altrimenti i conti non tornano.
+        echo '<p class="co-note">' . icon('info', 16) . ($missing === 1 ? '1 coperto è' : $missing . ' coperti sono') . ' senza piatti scelti'
+            . ($c['nochoice'] ? ' (' . $c['nochoice'] . ($c['nochoice'] === 1 ? ' segnato' : ' segnati') . ' dalla reception)' : '') . ': non ' . ($missing === 1 ? 'è' : 'sono') . ' nei totali qui sopra.</p>';
+    }
+    echo '</section>';
 }
 
 if (!$k['groups']) {
@@ -74,7 +83,9 @@ foreach ($k['groups'] as $g) {
     echo '<div class="list-line">';
     foreach ($g['people'] as $p) {
         echo '<div class="person"><div class="person-top">' . ui_avatar($p['name'], 'avatar-sm') . '<span class="person-name">' . e($p['name']) . '</span>' . ($p['formula'] !== '' ? ui_tag($p['formula']) : '')
-            . ($p['status'] === 'prenotato' && $status === 'pubblicato' ? ui_tag('Non ha ancora risposto', 'zaff') : '') . '</div>';
+            . ($p['status'] === 'prenotato' && $live ? ui_tag($status === 'pubblicato' ? 'Non ha ancora risposto' : 'Senza risposta', 'zaff') : '')
+            . ($p['nochoice'] && $live && (string) ($menu['mode'] ?? '') === 'scelta'
+                ? (can('conferma', $me) ? '<a class="tag tag-soft" href="scelta.php?id=' . $p['guest_id'] . '&amp;g=' . $day . '&amp;p=' . $meal . '">Scegli i piatti</a>' : ui_tag('Senza piatti scelti', 'soft')) : '') . '</div>';
         if ($showNotes && $p['tags']) {
             echo '<div class="tags">' . ui_guest_tags($p['tags']) . '</div>';
         }

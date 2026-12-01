@@ -36,15 +36,21 @@ if (is_post()) {
         case 'unisci':
             if (company_merge($vid, $id, (int) post('in'))) {
                 pf_event($vid, 'societa_unite', '');
-                pf_flash('ok', 'Società unite: gli ospiti sono passati a quella scelta.');
+                pf_flash('ok', 'Società unite: gli ospiti e tutto lo storico sono passati a quella scelta.');
             } else {
                 pf_flash('error', 'Scegli la società in cui unirla.');
             }
             break;
         case 'elimina':
-            if (company_get($vid, $id)) {
+            if ($co = company_get($vid, $id)) {
+                if (company_has_history($vid, $id)) {
+                    // Il riepilogo dei mesi passati porta il nome di questa società: eliminarla lo renderebbe illeggibile.
+                    pf_flash('error', 'Questa società ha pasti o notti nello storico: non si può eliminare, altrimenti i riepiloghi dei mesi passati perderebbero il suo nome. Se è un doppione, uniscila a quella giusta.');
+                    break;
+                }
                 q('UPDATE ' . t('guests') . ' SET company_id = NULL WHERE venue_id = ? AND company_id = ?', [$vid, $id]);
                 q('DELETE FROM ' . t('companies') . ' WHERE id = ? AND venue_id = ?', [$id, $vid]);
+                pf_event($vid, 'societa_eliminata', (string) $co['name']);
                 pf_flash('info', 'Società eliminata. I suoi ospiti restano, senza società.');
             }
             break;

@@ -28,10 +28,10 @@ if ($byEmail && is_post()) {
         $error = 'Il modulo è scaduto. Ricarica la pagina e riprova.';
     } elseif ($phone === '') {
         $error = 'Scrivi il cellulare con cui ti sei registrato.';
-    } elseif (pf_rate_count('guest-reset', 3600) >= 5) {
+    } elseif (pf_rate_count('guest-reset-' . (int) $venue['id'], 3600) >= 30) {
         $error = 'Troppe richieste. Riprova tra un\'ora oppure chiedi alla reception.';
     } else {
-        pf_rate_hit('guest-reset');
+        pf_rate_hit('guest-reset-' . (int) $venue['id']);
         $g = q_one('SELECT * FROM ' . t('guests') . " WHERE venue_id = ? AND phone = ? AND status <> 'bloccato'", [$venue['id'], $phone]);
         if ($g && (string) $g['email'] !== '') {
             $token = pf_token_create('guest_reset', (int) $g['id'], 3600);

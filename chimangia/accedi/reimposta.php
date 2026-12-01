@@ -16,6 +16,7 @@ if ($row && is_post()) {
         $error = 'Le due password non coincidono.';
     } elseif (pf_token_use('staff_reset', $token)) {
         q('UPDATE ' . t('staff') . ' SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), now(), $row['subject_id']]);
+        login_clear('s:' . (string) q_value('SELECT email FROM ' . t('staff') . ' WHERE id = ?', [$row['subject_id']]));
         pf_flash('ok', 'Password aggiornata. Ora puoi accedere.');
         redirect('./');
     } else {

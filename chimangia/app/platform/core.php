@@ -21,6 +21,7 @@ require_once CM_APP . '/sanitize.php';
 require_once CM_APP . '/icons.php';
 require_once CM_APP . '/platform/captcha.php';
 require_once CM_APP . '/platform/domain.php';
+require_once CM_APP . '/platform/choice.php';
 require_once CM_APP . '/platform/ui.php';
 
 const PF_STAFF_IDLE = 28800;        // 8 ore: i tablet di cucina e reception restano aperti a lungo
@@ -913,6 +914,11 @@ function pf_tick(bool $force = false): void
             setting_set('pf_daily_at', today());
             pf_daily();
         }
+        // Il backup del giorno ha il suo esito: se non riesce si riprova più tardi e resta segnalato.
+        if (setting('pf_backup_auto', true) && (string) setting('pf_backup_ok_day', '') !== today() && time() - (int) setting('pf_backup_try_at', 0) >= 3 * 3600) {
+            require_once CM_APP . '/platform/maint.php';
+            backup_auto_run();
+        }
     } catch (Throwable $e) {
         log_message('Lavori periodici: ' . $e->getMessage());
     }
@@ -926,13 +932,4 @@ function pf_daily(): void
     q('DELETE FROM ' . t('outbox') . ' WHERE created_at < ?', [$old(30)]);
     q('DELETE FROM ' . t('notices') . ' WHERE created_at < ?', [$old(120)]);
     q('DELETE FROM ' . t('events') . ' WHERE created_at < ?', [$old(400)]);
-    if (setting('pf_backup_auto', true)) {
-        require_once CM_APP . '/platform/maint.php';
-        try {
-            backup_create('automatico');
-            backup_prune((int) setting('pf_backup_keep', 7));
-        } catch (Throwable $e) {
-            log_message('Backup automatico non riuscito: ' . $e->getMessage());
-        }
-    }
 }

@@ -69,7 +69,8 @@ function registrations_table(array $me, array $rows, string $back): string
             $h .= '<span class="sub">' . icon('building', 14) . ' ' . e((string) $r['company']) . '</span>';
             if ($r['similar'] && can('societa', $me)) {
                 $h .= '<span class="reg-similar"><span class="sub">Nuova · simile a «' . e((string) $r['similar']['name']) . '»</span>'
-                    . ui_post_btn('registrazioni.php', ['azione' => 'unisci', 'da' => $r['company_id'], 'a' => $r['similar']['id'], 'back' => $back], 'Unisci') . '</span>';
+                    . ui_post_btn('registrazioni.php', ['azione' => 'unisci', 'da' => $r['company_id'], 'a' => $r['similar']['id'], 'back' => $back], 'Unisci', 'btn btn-small btn-line',
+                        'Unire «' . $r['company'] . '» a «' . $r['similar']['name'] . '»? Sono la stessa società? Ospiti e storico passano a «' . $r['similar']['name'] . '» e «' . $r['company'] . '» viene eliminata.') . '</span>';
             } elseif (!(int) $r['company_verified']) {
                 $h .= '<span class="sub">Nuova società</span>';
             }

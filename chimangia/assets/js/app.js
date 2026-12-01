@@ -102,7 +102,8 @@
   d.addEventListener('submit', function (e) {
     var form = e.target;
     var sub = e.submitter || null;
-    var msg = form.getAttribute && form.getAttribute('data-confirm');
+    // La domanda può stare sul modulo oppure sul singolo pulsante (es. «Disdico» accanto a «Confermo»).
+    var msg = (sub && sub.getAttribute('data-confirm')) || (form.getAttribute && form.getAttribute('data-confirm'));
     if (msg && form.getAttribute('data-confirmed') !== '1') {
       e.preventDefault();
       var label = sub ? sub.textContent.replace(/\s+/g, ' ').trim() : '';

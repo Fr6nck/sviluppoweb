@@ -42,6 +42,23 @@ function row_id(string $given): string
     return preg_match('/^[a-z0-9]{3,12}$/', $given) ? $given : substr(bin2hex(random_bytes(5)), 0, 8);
 }
 
+/** Frase per lo staff su cosa è successo alle scelte già fatte dopo la modifica di un menù uscito. */
+function reconcile_note(array $r): string
+{
+    $n = static fn (int $k, string $one, string $many): string => $k === 1 ? $one : $k . ' ' . $many;
+    $out = [];
+    if ($r['reset'] > 0) {
+        $out[] = $n($r['reset'], 'Un ospite aveva', 'ospiti avevano') . ' scelto un piatto che non c\'è più: ' . ($r['reset'] === 1 ? 'è stato avvisato' : 'sono stati avvisati') . ' di scegliere di nuovo.';
+    }
+    if ($r['stale'] > 0) {
+        $out[] = $n($r['stale'], 'Un ospite resta', 'ospiti restano') . ' con un piatto tolto dal menù: le risposte sono chiuse, sistemalo dalla sua scheda con «Scegli i piatti».';
+    }
+    if ($r['updated'] > 0) {
+        $out[] = $n($r['updated'], 'Una scelta già fatta è stata aggiornata', 'scelte già fatte sono state aggiornate') . ' con i nuovi nomi e prezzi.';
+    }
+    return $out ? ' ' . implode(' ', $out) : '';
+}
+
 if (is_post()) {
     pf_csrf_check();
     $azione = post('azione');
@@ -52,7 +69,10 @@ if (is_post()) {
         if ($src) {
             $srcD = menu_decode($src);
             menu_save($v, $day, $meal, ['mode' => 'scelta', 'cutoff' => $menu['cutoff'] ?? null, 'show_prices' => (bool) $src['show_prices'], 'note' => '', 'data' => $srcD['data'], 'photo' => $photo]);
-            pf_flash('ok', 'Copiato il menù di ' . day_it((string) $src['day'], 'rel') . '. Controlla i piatti e pubblica.');
+            $live = $menu && $menu['status'] !== 'bozza';
+            $note = $live ? reconcile_note(menu_reconcile($v, (array) menu_get($vid, $day, $meal, true))) : '';
+            pf_event($vid, 'menu_copiato', PF_MEALS[$meal] . ' ' . $day . ' ← ' . $src['day']);
+            pf_flash('ok', 'Copiato il menù di ' . day_it((string) $src['day'], 'rel') . '. ' . ($live ? 'Il menù era già uscito: i piatti nuovi sono subito visibili.' . $note : 'Controlla i piatti e pubblica.'));
         } else {
             pf_flash('info', 'Non c\'è ancora un menù precedente da copiare.');
         }
@@ -69,11 +89,12 @@ if (is_post()) {
     if (!empty($_FILES['foto']['name'])) {
         [$file, $err] = pf_image_upload($_FILES['foto']);
         if ($file === null) {
-            pf_flash('error', (string) $err);
-            redirect($self);
+            // Il resto del modulo si salva lo stesso: resta la foto di prima.
+            pf_flash('error', 'La foto non è stata caricata: ' . $err);
+        } else {
+            pf_image_delete($photo);
+            $photo = $file;
         }
-        pf_image_delete($photo);
-        $photo = $file;
     } elseif (post('togli_foto') === '1') {
         pf_image_delete($photo);
         $photo = '';
@@ -85,7 +106,11 @@ if (is_post()) {
             pf_flash('error', 'Scegli la foto del menù.');
             redirect('cucina.php?g=' . $day . '&p=' . $meal);
         }
-        menu_save($v, $day, $meal, ['mode' => 'foto', 'cutoff' => null, 'show_prices' => false, 'note' => '', 'data' => $menu['data'] ?? menu_blank($v), 'photo' => $photo]);
+        $quick = $menu['data'] ?? menu_blank($v);
+        if ((float) ($quick['price'] ?? 0) <= 0) {
+            $quick['price'] = menu_photo_price_default($v, $meal);
+        }
+        menu_save($v, $day, $meal, ['mode' => 'foto', 'cutoff' => null, 'show_prices' => false, 'note' => '', 'data' => $quick, 'photo' => $photo]);
         if (meal_open($v, $day, $meal, menu_get($vid, $day, $meal, true))) {
             $n = menu_publish($v, $day, $meal);
             pf_event($vid, 'menu_pubblicato', PF_MEALS[$meal] . ' ' . $day . ' (foto)');
@@ -102,7 +127,8 @@ if (is_post()) {
     } elseif (!$canScelta) {
         $mode = 'foto';
     }
-    $data = ['formulas' => [], 'courses' => ['primo' => [], 'secondo' => [], 'contorno' => []], 'drinks' => [], 'extras' => []];
+    $data = ['formulas' => [], 'courses' => ['primo' => [], 'secondo' => [], 'contorno' => []], 'drinks' => [], 'extras' => [],
+        'price' => $mode === 'foto' && $s['price_mode'] !== 'nessuno' ? max(0, to_number(post('foto_prezzo'))) : 0];
     if ($useFormulas) {
         foreach (rows_from_post($_POST['formula'] ?? null, ['name', 'id', 'type', 'price']) as $r) {
             if ($r['name'] !== '' && isset(pf_formula_types()[$r['type']])) {
@@ -126,34 +152,50 @@ if (is_post()) {
         }
     }
     $cutoff = valid_time(post('cutoff')) ? post('cutoff') . ':00' : null;
+    $was = (string) ($menu['status'] ?? 'nuovo');
+    // Cosa impedisce di pubblicare (o di tenere pubblicato) questo menù.
+    $dishes = array_sum(array_map('count', $data['courses']));
+    $limit = strtotime($day . ' ' . ($cutoff ?? (string) $s['cutoff_' . $meal] . ':00'));
+    $problem = match (true) {
+        $day < today() && $was !== 'chiuso' => 'Non si può pubblicare il menù di un giorno passato.',
+        $mode === 'scelta' && $dishes === 0 => 'Aggiungi almeno un piatto prima di pubblicare.',
+        $mode === 'foto' && $photo === '' => 'Carica la foto del menù prima di pubblicare.',
+        $mode === 'scelta' && $useFormulas && !$data['formulas'] => 'Aggiungi almeno una formula, oppure cambia il modo dei prezzi nelle Impostazioni.',
+        ($azione === 'pubblica' || $was === 'pubblicato') && $was !== 'chiuso' && ($limit === false || $limit <= time()) => 'L\'orario limite per rispondere è già passato: spostalo più avanti.',
+        default => null,
+    };
+    if ($was === 'pubblicato' && $problem !== null) {
+        // Gli ospiti stanno già rispondendo: un menù vuoto o con l'orario nel passato non deve andare in linea.
+        pf_flash('error', $problem . ' Il menù pubblicato è rimasto com\'era: nessuna modifica è stata salvata.');
+        redirect($self);
+    }
     menu_save($v, $day, $meal, [
         'mode' => $mode, 'cutoff' => $cutoff, 'show_prices' => $dishPrices && feature('prezzi', $v) && post('show_prices') === '1',
         'note' => clean_text(post('note'), 255), 'data' => $data, 'photo' => $photo,
     ]);
     $menu = menu_get($vid, $day, $meal, true);
+    // Menù già uscito: le scelte fatte seguono i nuovi nomi e prezzi; chi aveva un piatto tolto viene avvisato.
+    $note = $was === 'pubblicato' || $was === 'chiuso' ? reconcile_note(menu_reconcile($v, $menu)) : '';
 
-    if ($azione === 'pubblica') {
-        $dishes = array_sum(array_map('count', $data['courses']));
-        $limit = strtotime($day . ' ' . ($cutoff ?? (string) $s['cutoff_' . $meal] . ':00'));
-        if ($day < today()) {
-            pf_flash('error', 'Non si può pubblicare il menù di un giorno passato.');
-        } elseif ($mode === 'scelta' && $dishes === 0) {
-            pf_flash('error', 'Aggiungi almeno un piatto prima di pubblicare.');
-        } elseif ($mode === 'foto' && $photo === '') {
-            pf_flash('error', 'Carica la foto del menù prima di pubblicare.');
-        } elseif ($mode === 'scelta' && $useFormulas && !$data['formulas']) {
-            pf_flash('error', 'Aggiungi almeno una formula, oppure cambia il modo dei prezzi nelle Impostazioni.');
-        } elseif ($limit === false || $limit <= time()) {
-            pf_flash('error', 'L\'orario limite per rispondere è già passato: spostalo più avanti e pubblica di nuovo.');
+    if ($azione === 'pubblica' && $was !== 'pubblicato') {
+        $reopen = $was === 'chiuso';
+        if ($reopen && ($limit === false || $limit <= time())) {
+            pf_flash('info', 'Modifiche salvate. Le risposte restano chiuse: per riaprirle sposta l\'orario limite più avanti e pubblica di nuovo.' . $note);
+        } elseif ($problem !== null) {
+            pf_flash('error', $problem);
+            pf_flash('info', 'Le modifiche sono salvate, ma il menù non è stato pubblicato.');
         } else {
             $n = menu_publish($v, $day, $meal);
-            pf_event($vid, 'menu_pubblicato', PF_MEALS[$meal] . ' ' . $day);
-            pf_flash('ok', 'Menù pubblicato' . ($n ? ': ' . $n . ($n === 1 ? ' ospite avvisato.' : ' ospiti avvisati.') : '. Chi prenota questo pasto lo trova nella sua area.'));
-            redirect($self);
+            pf_event($vid, $reopen ? 'menu_riaperto' : 'menu_pubblicato', PF_MEALS[$meal] . ' ' . $day);
+            pf_flash('ok', $reopen
+                ? 'Risposte riaperte fino alle ' . date('H:i', (int) $limit) . ($n ? ': ' . ($n === 1 ? 'un pasto disdetto per mancata risposta è tornato prenotato' : $n . ' pasti disdetti per mancata risposta sono tornati prenotati') . ' e gli ospiti sono stati avvisati.' : '.') . $note
+                : 'Menù pubblicato' . ($n ? ': ' . $n . ($n === 1 ? ' ospite avvisato.' : ' ospiti avvisati.') : '. Chi prenota questo pasto lo trova nella sua area.'));
         }
-        pf_flash('info', 'Le modifiche sono salvate, ma il menù non è stato pubblicato.');
     } else {
-        pf_flash('ok', $menu['status'] === 'bozza' ? 'Bozza salvata.' : 'Modifiche salvate.');
+        if ($was === 'pubblicato') {
+            pf_event($vid, 'menu_modificato', PF_MEALS[$meal] . ' ' . $day);
+        }
+        pf_flash('ok', ($menu['status'] === 'bozza' ? 'Bozza salvata.' : 'Modifiche salvate.') . $note);
     }
     redirect($self);
 }
@@ -167,6 +209,9 @@ $waiting = (int) q_value(
     [$vid, $day, $meal]
 );
 
+$hasDishes = array_sum(array_map('count', $data['courses'])) > 0;
+$copyAsk = !$hasDishes && $status !== 'pubblicato' && $status !== 'chiuso' ? '' : 'Sostituire i piatti di questo menù con quelli dell\'ultimo menù? Quello che hai scritto qui e non hai salvato va perso.'
+    . ($status === 'pubblicato' || $status === 'chiuso' ? ' Il menù è già uscito: chi ha scelto un piatto che non ci sarà più viene avvisato di scegliere di nuovo.' : '');
 $actions = can('presenti', $me) ? '<a class="btn btn-line" href="cucina.php?g=' . $day . '&amp;p=' . $meal . '">' . icon('pot', 18) . 'Vedi in cucina</a>' : '';
 ui_staff_start('Componi *il menù*', 'menu.php', ['eyebrow' => 'Menù e pasti', 'actions' => $actions]);
 echo '<div class="row-between">' . ui_day_nav($day, 'menu.php?p=' . $meal . '&g=');
@@ -216,7 +261,10 @@ if ($canFoto) {
         . '<img id="foto-anteprima" class="photo-preview" alt="Foto del menù" ' . ($menu && $menu['photo'] !== '' ? 'src="../uploads/' . e((string) $menu['photo']) . '"' : 'hidden') . '>'
         . '<div class="field"><label for="foto">' . ($menu && $menu['photo'] !== '' ? 'Sostituisci la foto' : 'Scegli o scatta la foto') . '</label>'
         . '<input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp" capture="environment" data-preview="foto-anteprima"><p class="hint">JPG, PNG o WebP fino a 8 MB. Viene ridotta e ripulita dai dati della fotocamera.</p></div>'
-        . ($menu && $menu['photo'] !== '' ? ui_check('togli_foto', 'Togli la foto attuale') : '') . '</div></section>';
+        . ($menu && $menu['photo'] !== '' ? ui_check('togli_foto', 'Togli la foto attuale') : '')
+        . ($s['price_mode'] !== 'nessuno' ? ui_field('foto_prezzo', 'Prezzo del pasto', ($fp = (float) ($data['price'] ?? 0) ?: menu_photo_price_default($v, $meal)) > 0 ? number_format($fp, 2, ',', '') : '',
+            ['attrs' => 'inputmode="decimal"', 'placeholder' => 'Es. 12,50', 'hint' => 'Con la foto gli ospiti non scelgono i piatti: questo è l\'importo che va nel riepilogo del mese per ogni pasto confermato.']) : '')
+        . '</div></section>';
 }
 
 if ($canScelta) {
@@ -258,8 +306,8 @@ echo '</div><aside class="stack menu-aside"><section class="card card-cream"><di
     . ui_field('note', 'Nota per gli ospiti', (string) ($menu['note'] ?? ''), ['attrs' => 'maxlength="255"', 'placeholder' => 'Es. oggi pesce fresco'])
     . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark btn-block">' . ($status === 'pubblicato' ? 'Salva le modifiche' : 'Pubblica' . ($waiting ? ' e avvisa ' . $waiting . ($waiting === 1 ? ' ospite' : ' ospiti') : '')) . '</button>'
     . ($status !== 'pubblicato' ? '<button type="submit" name="azione" value="salva" class="btn btn-line btn-block">Salva come bozza</button>' : '')
-    . ($canScelta ? '<button type="submit" name="azione" value="copia" class="btn btn-line btn-block" formnovalidate>' . icon('copy', 18) . 'Copia l\'ultimo menù</button>' : '')
-    . ($status === 'pubblicato' ? '<button type="submit" name="azione" value="ritira" class="btn btn-danger btn-block" formnovalidate>Ritira il menù</button>' : '')
+    . ($canScelta ? '<button type="submit" name="azione" value="copia" class="btn btn-line btn-block" formnovalidate' . ($copyAsk !== '' ? ' data-confirm="' . e($copyAsk) . '"' : '') . '>' . icon('copy', 18) . 'Copia l\'ultimo menù</button>' : '')
+    . ($status === 'pubblicato' ? '<button type="submit" name="azione" value="ritira" class="btn btn-danger btn-block" formnovalidate data-confirm="Ritirare il menù? Gli ospiti non lo vedono più finché non lo pubblichi di nuovo. Le risposte già date restano.">Ritira il menù</button>' : '')
     . '</div></section>';
 
 if ($menu && $status !== 'bozza') {

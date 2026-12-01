@@ -23,12 +23,13 @@ if (get_param('csv') === '1') {
             }
             if ($money) {
                 $row[] = number_format($g['totale'], 2, ',', '');
+                $row[] = $g['senza'];
             }
             $rows[] = $row;
         }
     }
     pf_event($vid, 'riepilogo_esportato', $ym);
-    csv_download('riepilogo-' . $v['slug'] . '-' . $ym . '.csv', array_merge(['Società', 'Ospite', 'Pranzi', 'Cene', 'Pasti'], $hotel ? ['Notti'] : [], $money ? ['Importo €'] : []), $rows);
+    csv_download('riepilogo-' . $v['slug'] . '-' . $ym . '.csv', array_merge(['Società', 'Ospite', 'Pranzi', 'Cene', 'Pasti'], $hotel ? ['Notti'] : [], $money ? ['Importo €', 'Pasti senza importo'] : []), $rows);
 }
 
 $prev = date('Y-m', (int) strtotime($ym . '-01 -1 month'));
@@ -44,9 +45,13 @@ $tt = $r['total'];
 echo '<div class="kpis">' . ui_kpi('Pasti serviti', $tt['pasti'], $tt['pranzi'] . ' pranzi · ' . $tt['cene'] . ' cene') . ui_kpi('Ospiti', $tt['ospiti'], ($nco = count(array_filter($r['companies'], static fn ($c) => (int) $c['id'] !== 0))) . ' società' . (count($r['companies']) > $nco ? ' · più chi non ne ha' : ''))
     . ($hotel ? ui_kpi('Notti', $tt['notti'], 'confermate') : '') . ($money ? ui_kpi('Importo', euro($tt['totale']), 'IVA come da listino', 'zaff') : '') . '</div>';
 
+if ($money && $tt['senza'] > 0) {
+    echo '<div class="notice notice-warn" role="status">' . ($tt['senza'] === 1 ? '1 pasto non ha' : $tt['senza'] . ' pasti non hanno') . ' un importo: l\'importo del mese è incompleto. '
+        . 'Sono pasti segnati dalla reception o rimasti senza risposta: sono indicati nella tabella; apri la scheda dell\'ospite e usa «Scegli i piatti» per completarli.</div>';
+}
 echo '<section class="card">';
 if (!$r['companies']) {
-    echo ui_empty('In questo mese non ci sono pasti.', 'chart');
+    echo ui_empty('In questo mese non ci sono pasti né notti.', 'chart');
 } else {
     $cols = 5 + ($hotel ? 1 : 0) + ($money ? 1 : 0);
     echo '<div class="table-wrap"><table class="table"><thead><tr><th>Ospite</th><th class="num">Pranzi</th><th class="num">Cene</th><th class="num">Pasti</th>' . ($hotel ? '<th class="num">Notti</th>' : '') . ($money ? '<th class="num">Importo</th>' : '') . '</tr></thead><tbody>';
@@ -55,11 +60,13 @@ if (!$r['companies']) {
             . ($hotel ? '<td class="num">' . $c['notti'] . '</td>' : '') . ($money ? '<td class="num">' . e(euro($c['totale'])) . '</td>' : '') . '</tr>';
         foreach ($c['guests'] as $g) {
             echo '<tr><td><a href="ospite.php?id=' . $g['id'] . '">' . e($g['name']) . '</a></td><td class="num">' . $g['pranzi'] . '</td><td class="num">' . $g['cene'] . '</td><td class="num">' . $g['pasti'] . '</td>'
-                . ($hotel ? '<td class="num">' . $g['notti'] . '</td>' : '') . ($money ? '<td class="num">' . e(euro($g['totale'])) . '</td>' : '') . '</tr>';
+                . ($hotel ? '<td class="num">' . $g['notti'] . '</td>' : '')
+                . ($money ? '<td class="num">' . e(euro($g['totale'])) . ($g['senza'] > 0 ? '<br><small class="muted">' . $g['senza'] . ' senza importo</small>' : '') . '</td>' : '') . '</tr>';
         }
     }
     echo '</tbody><tfoot><tr><td>Totale</td><td class="num">' . $tt['pranzi'] . '</td><td class="num">' . $tt['cene'] . '</td><td class="num">' . $tt['pasti'] . '</td>' . ($hotel ? '<td class="num">' . $tt['notti'] . '</td>' : '')
         . ($money ? '<td class="num">' . e(euro($tt['totale'])) . '</td>' : '') . '</tr></tfoot></table></div>';
 }
-echo '<p class="small muted">Contano i pasti confermati e quelli prenotati e non disdetti, fino a ' . e(day_it($r['to'], 'short')) . '. Gli importi vengono dalle formule o dai prezzi del menù scelto.</p></section>';
+echo '<p class="small muted">Contano i pasti confermati e quelli prenotati e non disdetti, fino a ' . e(day_it($r['to'], 'short')) . ', e le notti confermate. Ogni pasto resta alla società che l\'ospite aveva quel giorno: '
+    . 'chi ha cambiato società compare sotto tutte e due. Gli importi vengono dalle formule o dai prezzi del menù scelto.</p></section>';
 ui_shell_end();

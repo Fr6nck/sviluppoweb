@@ -37,6 +37,9 @@ if ($tipo === 'cucina') {
         if ($c['waiting']) {
             $bits[] = $c['waiting'] . ' senza risposta';
         }
+        if ($c['nochoice']) {
+            $bits[] = $c['nochoice'] . ' senza piatti scelti';
+        }
         echo '<section><h2>' . PF_MEALS[$m] . '</h2><p class="sheet-sub">' . e(implode(' · ', $bits)) . '</p>';
         if ($k['totals']) {
             echo '<div class="sheet-totals">';

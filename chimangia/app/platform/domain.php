@@ -81,8 +81,45 @@ function company_merge(int $venueId, int $fromId, int $intoId): bool
         return false;
     }
     q('UPDATE ' . t('guests') . ' SET company_id = ? WHERE venue_id = ? AND company_id = ?', [$intoId, $venueId, $fromId]);
+    // Un doppione è la stessa società scritta in due modi: anche lo storico passa a quella giusta.
+    foreach (['bookings', 'nights'] as $table) {
+        q('UPDATE ' . t($table) . ' SET company_id = ? WHERE venue_id = ? AND company_id = ?', [$intoId, $venueId, $fromId]);
+    }
     q('DELETE FROM ' . t('companies') . ' WHERE venue_id = ? AND id = ?', [$venueId, $fromId]);
     return true;
+}
+
+/** La società ha pasti o notti nello storico? (Se sì non si elimina: il riepilogo dei mesi passati la usa.) */
+function company_has_history(int $venueId, int $id): bool
+{
+    return (bool) q_value('SELECT 1 FROM ' . t('bookings') . ' WHERE venue_id = ? AND company_id = ? LIMIT 1', [$venueId, $id])
+        || (bool) q_value('SELECT 1 FROM ' . t('nights') . ' WHERE venue_id = ? AND company_id = ? LIMIT 1', [$venueId, $id]);
+}
+
+/**
+ * Cambia la società dell'ospite. Pasti e notti da oggi in poi passano alla nuova società;
+ * quelli dei giorni passati restano alla società che l'ospite aveva allora.
+ * Restituisce true se la società è cambiata davvero.
+ */
+function guest_company_set(int $venueId, int $guestId, ?int $companyId): bool
+{
+    $g = q_one('SELECT company_id FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$guestId, $venueId]);
+    if (!$g || ($g['company_id'] === null ? null : (int) $g['company_id']) === $companyId) {
+        return false;
+    }
+    q('UPDATE ' . t('guests') . ' SET company_id = ?, updated_at = ? WHERE id = ? AND venue_id = ?', [$companyId, now(), $guestId, $venueId]);
+    foreach (['bookings', 'nights'] as $table) {
+        q('UPDATE ' . t($table) . ' SET company_id = ? WHERE venue_id = ? AND guest_id = ? AND day >= ?', [$companyId, $venueId, $guestId, today()]);
+    }
+    return true;
+}
+
+/** Allinea pasti e notti del locale alla società attuale di ogni ospite (dati dimostrativi e importazioni). */
+function company_snapshot_sync(int $venueId): void
+{
+    foreach (['bookings', 'nights'] as $table) {
+        q('UPDATE ' . t($table) . ' x JOIN ' . t('guests') . ' g ON g.id = x.guest_id SET x.company_id = g.company_id WHERE x.venue_id = ?', [$venueId]);
+    }
 }
 
 /* =====================================================================
@@ -130,12 +167,22 @@ function guest_tags(array $g): array
     return $tags;
 }
 
-/** Tiene solo le diete previste dal locale. */
-function diets_clean(array $venue, mixed $input): string
+/**
+ * Tiene solo le diete previste dal locale, più quelle che l'ospite aveva già ($keep):
+ * se il locale rinomina o toglie una voce, l'etichetta di chi l'aveva resta finché non viene tolta a mano.
+ */
+function diets_clean(array $venue, mixed $input, array $keep = []): string
 {
-    $allowed = (array) ($venue['settings']['diets'] ?? []);
+    $allowed = diets_options($venue, $keep);
     $picked = array_values(array_intersect($allowed, is_array($input) ? array_map('strval', $input) : []));
     return implode('|', $picked);
+}
+
+/** Voci da proporre nel modulo: quelle del locale più quelle che l'ospite ha già. */
+function diets_options(array $venue, array $keep = []): array
+{
+    $all = array_merge(array_map('strval', (array) ($venue['settings']['diets'] ?? [])), array_map('strval', $keep));
+    return array_values(array_unique(array_filter(array_map('trim', $all), static fn ($d) => $d !== '' && !str_contains($d, '|'))));
 }
 
 /**
@@ -202,9 +249,54 @@ function guest_confirm(array $venue, int $guestId): bool
     return true;
 }
 
+/**
+ * Sospende l'accesso: l'ospite non entra e non prenota più.
+ * I pasti e le notti da domani in poi vengono disdetti; quelli di oggi e tutto lo storico restano,
+ * così la cucina di oggi e i riepiloghi dei mesi passati non cambiano.
+ * Restituisce ['meals' => pasti disdetti, 'nights' => notti disdette].
+ */
+function guest_suspend(int $venueId, int $guestId): array
+{
+    q('UPDATE ' . t('guests') . " SET status = 'bloccato', updated_at = ? WHERE id = ? AND venue_id = ?", [now(), $guestId, $venueId]);
+    $meals = q(
+        'UPDATE ' . t('bookings') . " SET status = 'disdetto', updated_at = ? WHERE venue_id = ? AND guest_id = ? AND day > ? AND status IN ('prenotato', 'confermato')",
+        [now(), $venueId, $guestId, today()]
+    )->rowCount();
+    $nights = q(
+        'UPDATE ' . t('nights') . " SET status = 'disdetta', updated_at = ? WHERE venue_id = ? AND guest_id = ? AND day > ? AND status <> 'disdetta'",
+        [now(), $venueId, $guestId, today()]
+    )->rowCount();
+    q(
+        'UPDATE ' . t('requests') . " SET status = 'rifiutata', staff_note = 'Accesso sospeso', handled_at = ? WHERE venue_id = ? AND guest_id = ? AND status = 'attesa'",
+        [now(), $venueId, $guestId]
+    );
+    return ['meals' => $meals, 'nights' => $nights];
+}
+
+/** Quanti pasti (non disdetti) e quante notti ha l'ospite in tutto: serve per avvisare prima di eliminarlo. */
+function guest_history_count(int $venueId, int $guestId): array
+{
+    return [
+        'meals' => (int) q_value('SELECT COUNT(*) FROM ' . t('bookings') . " WHERE venue_id = ? AND guest_id = ? AND status IN ('prenotato', 'confermato')", [$venueId, $guestId]),
+        'nights' => (int) q_value('SELECT COUNT(*) FROM ' . t('nights') . " WHERE venue_id = ? AND guest_id = ? AND status <> 'disdetta'", [$venueId, $guestId]),
+    ];
+}
+
+/**
+ * Condizione SQL per gli ospiti che entrano nei conteggi (cucina, cruscotto, riepilogo):
+ * tutti tranne chi aspetta ancora la conferma. Un ospite sospeso resta nei conti di ciò che ha già consumato.
+ */
+const PF_GUEST_COUNTED = "g.status <> 'attesa'";
+
 /* =====================================================================
  * Menù e orari limite
  * ===================================================================== */
+
+/** Giorno scritto per esteso e in minuscolo ("martedì 1 dicembre"): negli avvisi che restano, «domani» invecchia. */
+function day_abs(string $day): string
+{
+    return mb_strtolower(day_it($day));
+}
 
 /** Il locale serve quel pasto in quel giorno? */
 function meal_served(array $venue, string $day, string $meal): bool
@@ -222,8 +314,22 @@ function menu_decode(array $row): array
         'courses' => array_merge(['primo' => [], 'secondo' => [], 'contorno' => []], (array) ($d['courses'] ?? [])),
         'drinks' => array_values((array) ($d['drinks'] ?? [])),
         'extras' => array_values((array) ($d['extras'] ?? [])),
+        'price' => max(0.0, (float) ($d['price'] ?? 0)),      // prezzo del pasto quando il menù è una foto
     ];
     return $row;
+}
+
+/**
+ * Importo di un pasto confermato senza scelta dei piatti (menù in foto, pasto segnato dalla reception).
+ * Con il menù in foto vale il prezzo indicato sul menù; negli altri casi resta da definire (null).
+ */
+function meal_default_amount(array $venue, ?array $menu): ?float
+{
+    if ((string) $venue['settings']['price_mode'] === 'nessuno' || !$menu || $menu['mode'] !== 'foto') {
+        return null;
+    }
+    $p = (float) ($menu['data']['price'] ?? 0);
+    return $p > 0 ? round($p, 2) : null;
 }
 
 function menu_get(int $venueId, string $day, string $meal, bool $fresh = false): ?array
@@ -246,7 +352,22 @@ function menu_blank(array $venue): array
         'courses' => ['primo' => [], 'secondo' => [], 'contorno' => []],
         'drinks' => array_values((array) $s['drinks']),
         'extras' => array_values((array) $s['extras']),
+        'price' => 0,
     ];
+}
+
+/** Prezzo da proporre per un menù in foto: quello dell'ultimo menù in foto dello stesso pasto, altrimenti la prima formula. */
+function menu_photo_price_default(array $venue, string $meal): float
+{
+    $rows = q('SELECT data FROM ' . t('menus') . " WHERE venue_id = ? AND meal = ? AND mode = 'foto' ORDER BY day DESC LIMIT 5", [$venue['id'], $meal])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $json) {
+        $p = (float) (json_decode((string) $json, true)['price'] ?? 0);
+        if ($p > 0) {
+            return $p;
+        }
+    }
+    $s = $venue['settings'];
+    return $s['price_mode'] === 'formule' ? max(0.0, (float) (((array) $s['formulas'])[0]['price'] ?? 0)) : 0.0;
 }
 
 /** Orario limite per rispondere (timestamp). Se il menù pubblicato ne indica uno, vale quello. */
@@ -298,13 +419,30 @@ function menu_publish(array $venue, string $day, string $meal): int
     if (!$menu) {
         return 0;
     }
-    $first = $menu['status'] === 'bozza';
+    $was = (string) $menu['status'];
     q('UPDATE ' . t('menus') . " SET status = 'pubblicato', published_at = COALESCE(published_at, ?), closed_at = NULL, updated_at = ? WHERE id = ?", [now(), now(), $menu['id']]);
     $menu = menu_get((int) $venue['id'], $day, $meal, true);
-    if (!$first) {
+    $limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
+    $mealOf = $meal === 'pranzo' ? 'del pranzo' : 'della cena';
+    $href = 'menu.php?g=' . $day . '&p=' . $meal;
+    if ($was === 'chiuso') {
+        // Riapertura: chi era stato disdetto per non aver risposto torna prenotato e viene avvisato.
+        $back = q(
+            'SELECT g.*, b.id AS booking_id FROM ' . t('bookings') . ' b JOIN ' . t('guests') . " g ON g.id = b.guest_id
+             WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status = 'scaduto'",
+            [$venue['id'], $day, $meal]
+        )->fetchAll();
+        foreach ($back as $g) {
+            q('UPDATE ' . t('bookings') . " SET status = 'prenotato', updated_at = ? WHERE id = ? AND status = 'scaduto'", [now(), $g['booking_id']]);
+            if ($g['status'] === 'confermato') {
+                notice_add($venue, $g, 'Puoi ancora rispondere: menù ' . $mealOf . ' di ' . day_abs($day), 'Le risposte sono di nuovo aperte fino alle ' . $limit . '.', $href);
+            }
+        }
+        return count($back);
+    }
+    if ($was !== 'bozza') {
         return 0;
     }
-    $limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
     $guests = q(
         'SELECT g.* FROM ' . t('bookings') . ' b JOIN ' . t('guests') . " g ON g.id = b.guest_id
          WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status = 'prenotato' AND g.status = 'confermato'",
@@ -314,12 +452,96 @@ function menu_publish(array $venue, string $day, string $meal): int
         notice_add(
             $venue,
             $g,
-            'È pronto il menù ' . ($meal === 'pranzo' ? 'del pranzo' : 'della cena') . ' di ' . day_it($day, 'rel'),
+            'È pronto il menù ' . $mealOf . ' di ' . day_abs($day),
             'Guardalo e rispondi entro le ' . $limit . (!empty($venue['settings']['auto_cancel']) ? ': dopo, il pasto viene disdetto.' : '.'),
-            'menu.php?g=' . $day . '&p=' . $meal
+            $href
         );
     }
     return count($guests);
+}
+
+/**
+ * Dopo la modifica di un menù già uscito, rimette in pari le scelte fatte dagli ospiti.
+ *  - piatto o formula rinominati, o con un prezzo diverso: la scelta e l'importo si aggiornano da soli;
+ *  - piatto o formula tolti: se si può ancora rispondere, l'ospite torna «prenotato» e riceve l'avviso di scegliere di nuovo;
+ *    a risposte chiuse la scelta di prima resta com'è (e viene contata in 'stale').
+ * Restituisce ['reset' => , 'updated' => , 'stale' => ].
+ */
+function menu_reconcile(array $venue, array $menu): array
+{
+    $out = ['reset' => 0, 'updated' => 0, 'stale' => 0];
+    if ($menu['status'] === 'bozza') {
+        return $out;
+    }
+    $day = (string) $menu['day'];
+    $meal = (string) $menu['meal'];
+    if ($menu['mode'] !== 'scelta') {
+        // Menù in foto: i pasti confermati prendono il prezzo del pasto indicato sul menù.
+        $price = meal_default_amount($venue, $menu);
+        if ($price !== null) {
+            $out['updated'] = q(
+                'UPDATE ' . t('bookings') . " SET amount = ?, updated_at = ? WHERE venue_id = ? AND day = ? AND meal = ? AND status = 'confermato' AND (amount IS NULL OR amount <> ?)",
+                [$price, now(), $venue['id'], $day, $meal, $price]
+            )->rowCount();
+        }
+        return $out;
+    }
+    $data = $menu['data'];
+    $open = $menu['status'] === 'pubblicato' && meal_open($venue, $day, $meal, $menu);
+    $limit = date('H:i', meal_cutoff($venue, $day, $meal, $menu));
+    $rows = q(
+        'SELECT g.*, b.id AS booking_id, b.choices, b.amount FROM ' . t('bookings') . ' b JOIN ' . t('guests') . " g ON g.id = b.guest_id
+         WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status = 'confermato' AND b.choices <> ''",
+        [$venue['id'], $day, $meal]
+    )->fetchAll();
+    foreach ($rows as $r) {
+        $c = choices_decode((string) $r['choices']);
+        $n = $c;
+        $gone = false;
+        if ($c['formula']) {
+            $f = find_by_id($data['formulas'], (string) $c['formula']['id']);
+            $gone = !$f;
+            if ($f) {
+                $n['formula'] = ['id' => (string) $f['id'], 'name' => (string) $f['name'], 'price' => (float) ($f['price'] ?? 0)];
+            }
+        }
+        foreach ((array) $c['dishes'] as $course => $d) {
+            $x = find_by_id((array) ($data['courses'][$course] ?? []), (string) ($d['id'] ?? ''));
+            if (!$x) {
+                $gone = true;
+                continue;
+            }
+            $n['dishes'][$course] = ['id' => (string) $x['id'], 'name' => (string) $x['name'], 'price' => (float) ($x['price'] ?? 0)];
+        }
+        if ($gone) {
+            if (!$open) {
+                $out['stale']++;
+                continue;
+            }
+            q('UPDATE ' . t('bookings') . " SET status = 'prenotato', choices = '', amount = NULL, answered_at = NULL, updated_at = ? WHERE id = ?", [now(), $r['booking_id']]);
+            if ($r['status'] === 'confermato') {
+                notice_add(
+                    $venue,
+                    $r,
+                    'Il menù ' . ($meal === 'pranzo' ? 'del pranzo' : 'della cena') . ' di ' . day_abs($day) . ' è cambiato',
+                    'Un piatto che avevi scelto non c\'è più: scegli di nuovo entro le ' . $limit . '.',
+                    'menu.php?g=' . $day . '&p=' . $meal
+                );
+            }
+            $out['reset']++;
+            continue;
+        }
+        // Bevande ed extra tolti dal menù si perdono senza chiedere di nuovo: non cambiano il piatto.
+        $n['drink'] = $c['drink'] && find_by_id($data['drinks'], (string) $c['drink']['id']) ? $c['drink'] : null;
+        $n['extras'] = array_values(array_filter((array) $c['extras'], static fn ($x) => (bool) find_by_id($data['extras'], (string) ($x['id'] ?? ''))));
+        $amount = choices_amount($venue, $n, $menu);
+        $same = $n == $c && ($amount === null ? $r['amount'] === null : $r['amount'] !== null && abs((float) $r['amount'] - $amount) < 0.005);
+        if (!$same) {
+            q('UPDATE ' . t('bookings') . ' SET choices = ?, amount = ?, updated_at = ? WHERE id = ?', [json_encode($n, JSON_UNESCAPED_UNICODE), $amount, now(), $r['booking_id']]);
+            $out['updated']++;
+        }
+    }
+    return $out;
 }
 
 /** Chiude i menù arrivati all'orario limite e, se previsto, disdice chi non ha risposto. */
@@ -335,7 +557,14 @@ function menus_close_due(?int $venueId): void
         if (q('UPDATE ' . t('menus') . " SET status = 'chiuso', closed_at = ? WHERE id = ? AND status = 'pubblicato'", [now(), $m['id']])->rowCount() !== 1) {
             continue;   // già chiuso da un'altra richiesta
         }
-        menu_get((int) $venue['id'], (string) $m['day'], (string) $m['meal'], true);
+        $closed = menu_get((int) $venue['id'], (string) $m['day'], (string) $m['meal'], true);
+        // I pasti segnati dalla reception (ospite al telefono, senza smartphone) non aspettano una risposta:
+        // all'orario limite passano tra i confermati, non tra i disdetti.
+        q(
+            'UPDATE ' . t('bookings') . " SET status = 'confermato', amount = COALESCE(amount, ?), updated_at = ?
+             WHERE venue_id = ? AND day = ? AND meal = ? AND status = 'prenotato' AND source = 'staff'",
+            [meal_default_amount($venue, $closed), now(), $venue['id'], $m['day'], $m['meal']]
+        );
         if (empty($venue['settings']['auto_cancel'])) {
             continue;
         }
@@ -349,7 +578,7 @@ function menus_close_due(?int $venueId): void
             notice_add(
                 $venue,
                 $g,
-                ($m['meal'] === 'pranzo' ? 'Pranzo' : 'Cena') . ' di ' . day_it((string) $m['day'], 'rel') . ' disdetto',
+                ($m['meal'] === 'pranzo' ? 'Pranzo di ' . day_abs((string) $m['day']) . ' disdetto' : 'Cena di ' . day_abs((string) $m['day']) . ' disdetta'),
                 'Non hai risposto entro l\'orario. Se vuoi mangiare, chiama la reception.',
                 'pasti.php'
             );
@@ -428,7 +657,10 @@ function booking_toggle(array $venue, array $guest, string $day, string $meal, b
     if ($on) {
         // La reception che aggiunge un pasto a menù già uscito lo conferma direttamente.
         $status = $byStaff && (!$open || ($menu && $menu['status'] !== 'bozza')) ? 'confermato' : 'prenotato';
-        booking_write((int) $venue['id'], (int) $guest['id'], $day, $meal, $status, $byStaff ? 'staff' : 'ospite');
+        $id = booking_write((int) $venue['id'], (int) $guest['id'], $day, $meal, $status, $byStaff ? 'staff' : 'ospite');
+        if ($status === 'confermato' && ($amount = meal_default_amount($venue, $menu)) !== null) {
+            q('UPDATE ' . t('bookings') . ' SET amount = ? WHERE id = ?', [$amount, $id]);
+        }
     } else {
         q('UPDATE ' . t('bookings') . " SET status = 'disdetto', updated_at = ? WHERE id = ?", [now(), $b['id']]);
         q('UPDATE ' . t('requests') . " SET status = 'rifiutata', staff_note = 'Pasto disdetto', handled_at = ? WHERE booking_id = ? AND status = 'attesa'", [now(), $b['id']]);
@@ -439,10 +671,12 @@ function booking_toggle(array $venue, array $guest, string $day, string $meal, b
 /** Crea o riporta in vita la prenotazione (azzera scelte e varianti). */
 function booking_write(int $venueId, int $guestId, string $day, string $meal, string $status, string $source): int
 {
+    // La società è quella che l'ospite ha in questo momento: il riepilogo del mese la legge da qui.
+    $companyId = q_value('SELECT company_id FROM ' . t('guests') . ' WHERE id = ? AND venue_id = ?', [$guestId, $venueId]);
     q(
-        'INSERT INTO ' . t('bookings') . " (venue_id, guest_id, day, meal, status, choices, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)
-         ON DUPLICATE KEY UPDATE status = VALUES(status), choices = '', amount = NULL, variant = '', variant_status = '', answered_at = NULL, source = VALUES(source), updated_at = VALUES(updated_at)",
-        [$venueId, $guestId, $day, $meal, $status, $source, now(), now()]
+        'INSERT INTO ' . t('bookings') . " (venue_id, guest_id, company_id, day, meal, status, choices, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?)
+         ON DUPLICATE KEY UPDATE status = VALUES(status), company_id = VALUES(company_id), choices = '', amount = NULL, variant = '', variant_status = '', answered_at = NULL, source = VALUES(source), updated_at = VALUES(updated_at)",
+        [$venueId, $guestId, $companyId !== null ? (int) $companyId : null, $day, $meal, $status, $source, now(), now()]
     );
     return (int) q_value('SELECT id FROM ' . t('bookings') . ' WHERE guest_id = ? AND day = ? AND meal = ?', [$guestId, $day, $meal]);
 }
@@ -521,12 +755,18 @@ function choices_read(array $venue, array $menu, array $in): array
     return [$c, null];
 }
 
-/** Importo del pasto secondo il modo di prezzo del locale (null se il locale non usa prezzi). */
-function choices_amount(array $venue, array $c): ?float
+/**
+ * Importo del pasto secondo il modo di prezzo del locale (null se il locale non usa prezzi).
+ * Con il menù in foto non ci sono piatti da sommare: vale il prezzo del pasto indicato sul menù.
+ */
+function choices_amount(array $venue, array $c, ?array $menu = null): ?float
 {
     $mode = (string) $venue['settings']['price_mode'];
     if ($mode === 'nessuno') {
         return null;
+    }
+    if ($menu && $menu['mode'] === 'foto') {
+        return meal_default_amount($venue, $menu);
     }
     $sum = 0.0;
     if ($mode === 'formule' && $c['formula']) {
@@ -568,12 +808,21 @@ function choices_text(array $c): string
 }
 
 /**
- * L'ospite conferma il pasto con le sue scelte. Restituisce null oppure il messaggio d'errore.
- * $variant: testo della variante richiesta (facoltativo), da approvare.
+ * Conferma il pasto con le scelte. Restituisce null oppure il messaggio d'errore.
+ * $variant: testo della variante richiesta (facoltativo).
+ * $dropVariant: toglie la variante che c'era. Senza questo, una variante già chiesta o approvata resta
+ *   anche quando l'ospite cambia i piatti e conferma di nuovo.
+ * $byStaff: la reception risponde per conto dell'ospite, anche dopo l'orario limite; la sua variante è già approvata.
  */
-function booking_answer(array $venue, array $guest, array $menu, array $in, string $variant = ''): ?string
+function booking_answer(array $venue, array $guest, array $menu, array $in, string $variant = '', bool $dropVariant = false, bool $byStaff = false): ?string
 {
-    if ($menu['status'] !== 'pubblicato' || !meal_open($venue, (string) $menu['day'], (string) $menu['meal'], $menu)) {
+    $day = (string) $menu['day'];
+    $meal = (string) $menu['meal'];
+    if ($byStaff) {
+        if ($menu['status'] === 'bozza') {
+            return 'Il menù di questo pasto non è ancora pubblicato.';
+        }
+    } elseif ($menu['status'] !== 'pubblicato' || !meal_open($venue, $day, $meal, $menu)) {
         return 'L\'orario per rispondere è passato. Per cambiare chiama la reception.';
     }
     [$c, $err] = choices_read($venue, $menu, $in);
@@ -581,35 +830,55 @@ function booking_answer(array $venue, array $guest, array $menu, array $in, stri
         return $err;
     }
     $variant = feature('varianti', $venue) ? clean_text($variant, 500) : '';
-    $id = booking_write((int) $venue['id'], (int) $guest['id'], (string) $menu['day'], (string) $menu['meal'], 'confermato', 'ospite');
+    $prev = booking_get((int) $guest['id'], $day, $meal);
+    $had = $prev && booking_active($prev) && (string) $prev['variant'] !== '' && in_array($prev['variant_status'], ['attesa', 'approvata'], true);
+    // Resta la variante di prima se non ne arriva una nuova (o arriva identica) e nessuno ha chiesto di toglierla.
+    $keep = $had && !$dropVariant && ($variant === '' || $variant === (string) $prev['variant']);
+    if ($keep) {
+        [$variant, $vStatus] = [(string) $prev['variant'], (string) $prev['variant_status']];
+    } else {
+        $vStatus = $variant === '' ? '' : ($byStaff ? 'approvata' : 'attesa');
+    }
+    $id = booking_write((int) $venue['id'], (int) $guest['id'], $day, $meal, 'confermato', $byStaff ? 'staff' : 'ospite');
     q(
         'UPDATE ' . t('bookings') . ' SET choices = ?, amount = ?, variant = ?, variant_status = ?, answered_at = ? WHERE id = ?',
-        [json_encode($c, JSON_UNESCAPED_UNICODE), choices_amount($venue, $c), $variant, $variant !== '' ? 'attesa' : '', now(), $id]
+        [json_encode($c, JSON_UNESCAPED_UNICODE), choices_amount($venue, $c, $menu), $variant, $vStatus, now(), $id]
     );
-    q('UPDATE ' . t('requests') . " SET status = 'rifiutata', staff_note = 'Sostituita da una nuova scelta', handled_at = ? WHERE booking_id = ? AND kind = 'variante' AND status = 'attesa'", [now(), $id]);
-    if ($variant !== '') {
-        request_add((int) $venue['id'], (int) $guest['id'], 'variante', $id, (string) $menu['day'], (string) $menu['meal'], $variant);
+    if (!$keep) {
+        q(
+            'UPDATE ' . t('requests') . " SET status = 'rifiutata', staff_note = ?, handled_at = ? WHERE booking_id = ? AND kind = 'variante' AND status = 'attesa'",
+            [$variant === '' ? 'Variante tolta' : 'Sostituita da una nuova scelta', now(), $id]
+        );
+        if ($variant !== '' && !$byStaff) {
+            request_add((int) $venue['id'], (int) $guest['id'], 'variante', $id, $day, $meal, $variant);
+        }
     }
+    // Una richiesta di aggiunta o disdetta rimasta in sospeso non ha più senso: il pasto ora è confermato.
+    q(
+        'UPDATE ' . t('requests') . " SET status = 'approvata', staff_note = 'Pasto confermato', handled_at = ? WHERE guest_id = ? AND day = ? AND meal = ? AND kind = 'aggiunta' AND status = 'attesa'",
+        [now(), $guest['id'], $day, $meal]
+    );
     return null;
 }
 
 /**
  * Dati per la cucina: totali per piatto e presenti divisi per società.
- * Contano solo gli ospiti confermati dalla reception.
+ * Conta chi è stato confermato dalla reception (anche se poi sospeso): resta fuori solo chi aspetta la conferma.
+ * count['nochoice']: pasti confermati senza piatti scelti (segnati dalla reception, aggiunte approvate).
  */
 function kitchen_data(array $venue, string $day, string $meal): array
 {
     $rows = q(
         'SELECT b.*, g.first_name, g.last_name, g.phone, g.diets, g.needs, g.kitchen_note, c.name AS company, c.note AS company_note
          FROM ' . t('bookings') . ' b JOIN ' . t('guests') . ' g ON g.id = b.guest_id
-         LEFT JOIN ' . t('companies') . " c ON c.id = g.company_id
-         WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status IN ('prenotato', 'confermato') AND g.status = 'confermato'
-         ORDER BY (c.name IS NULL), c.name, g.last_name, g.first_name",
+         LEFT JOIN ' . t('companies') . " c ON c.id = b.company_id
+         WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND b.status IN ('prenotato', 'confermato') AND " . PF_GUEST_COUNTED . '
+         ORDER BY (c.name IS NULL), c.name, g.last_name, g.first_name',
         [$venue['id'], $day, $meal]
     )->fetchAll();
     $totals = [];
     $groups = [];
-    $count = ['total' => 0, 'confirmed' => 0, 'waiting' => 0, 'diets' => 0, 'variants' => 0];
+    $count = ['total' => 0, 'confirmed' => 0, 'waiting' => 0, 'diets' => 0, 'variants' => 0, 'nochoice' => 0];
     $bump = static function (array &$totals, string $section, string $name): void {
         $totals[$section][$name] = ($totals[$section][$name] ?? 0) + 1;
     };
@@ -618,6 +887,9 @@ function kitchen_data(array $venue, string $day, string $meal): array
         $tags = guest_tags($r);
         $count['total']++;
         $count[$r['status'] === 'confermato' ? 'confirmed' : 'waiting']++;
+        if ($r['status'] === 'confermato' && !$c['dishes']) {
+            $count['nochoice']++;
+        }
         if (array_filter($tags, static fn ($t) => $t['type'] === 'diet')) {
             $count['diets']++;
         }
@@ -641,6 +913,7 @@ function kitchen_data(array $venue, string $day, string $meal): array
             'booking_id' => (int) $r['id'], 'guest_id' => (int) $r['guest_id'], 'name' => guest_name($r), 'phone' => (string) $r['phone'],
             'status' => (string) $r['status'], 'tags' => $tags, 'choice' => choices_text($c), 'formula' => (string) ($c['formula']['name'] ?? ''),
             'variant' => (string) $r['variant'], 'variant_status' => (string) $r['variant_status'], 'wa_sent' => $r['wa_sent_at'] !== null,
+            'nochoice' => $r['status'] === 'confermato' && !$c['dishes'], 'source' => (string) $r['source'],
         ];
     }
     $order = array_merge(array_values(PF_COURSES), ['Bevande', 'Per finire']);
@@ -717,7 +990,7 @@ function request_handle(array $venue, int $id, bool $approve, string $note, int 
     $guest = guest_get((int) $venue['id'], (int) $r['guest_id']);
     $day = (string) $r['day'];
     $meal = (string) $r['meal'];
-    $what = ($meal === 'pranzo' ? 'pranzo' : 'cena') . ' di ' . day_it($day, 'rel');
+    $what = ($meal === 'pranzo' ? 'pranzo' : 'cena') . ' di ' . day_abs($day);
     $title = '';
     switch ((string) $r['kind']) {
         case 'variante':
@@ -732,7 +1005,10 @@ function request_handle(array $venue, int $id, bool $approve, string $note, int 
             break;
         case 'aggiunta':
             if ($approve) {
-                booking_write((int) $venue['id'], (int) $r['guest_id'], $day, $meal, 'confermato', 'staff');
+                $bid = booking_write((int) $venue['id'], (int) $r['guest_id'], $day, $meal, 'confermato', 'staff');
+                if (($amount = meal_default_amount($venue, menu_get((int) $venue['id'], $day, $meal))) !== null) {
+                    q('UPDATE ' . t('bookings') . ' SET amount = ? WHERE id = ?', [$amount, $bid]);
+                }
             }
             $title = ($approve ? 'Ti aspettiamo: ' : 'Non riusciamo ad aggiungere: ') . $what;
             break;
@@ -740,7 +1016,7 @@ function request_handle(array $venue, int $id, bool $approve, string $note, int 
             if ($approve) {
                 q('UPDATE ' . t('nights') . " SET status = 'disdetta', updated_at = ? WHERE guest_id = ? AND day = ?", [now(), $r['guest_id'], $day]);
             }
-            $title = 'Disdetta della notte di ' . day_it($day, 'rel') . ($approve ? ' accettata' : ' non accettata');
+            $title = 'Disdetta della notte di ' . day_abs($day) . ($approve ? ' accettata' : ' non accettata');
             break;
     }
     if ($guest && $title !== '') {
@@ -801,9 +1077,9 @@ function night_toggle(array $venue, array $guest, string $day, bool $on, bool $b
     }
     if ($on) {
         q(
-            'INSERT INTO ' . t('nights') . " (venue_id, guest_id, day, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE status = VALUES(status), room_id = NULL, updated_at = VALUES(updated_at)",
-            [$venue['id'], $guest['id'], $day, $byStaff ? 'confermata' : 'richiesta', now(), now()]
+            'INSERT INTO ' . t('nights') . " (venue_id, guest_id, company_id, day, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE status = VALUES(status), company_id = VALUES(company_id), room_id = NULL, updated_at = VALUES(updated_at)",
+            [$venue['id'], $guest['id'], ($cid = q_value('SELECT company_id FROM ' . t('guests') . ' WHERE id = ?', [$guest['id']])) !== null ? (int) $cid : null, $day, $byStaff ? 'confermata' : 'richiesta', now(), now()]
         );
         return 'ok';
     }
@@ -880,14 +1156,14 @@ function day_stats(array $venue, string $day): array
     $meal = static function (string $meal) use ($id, $day): array {
         $r = q_one(
             'SELECT COALESCE(SUM(b.status = \'confermato\'), 0) AS ok, COALESCE(SUM(b.status = \'prenotato\'), 0) AS wait FROM ' . t('bookings') . ' b
-             JOIN ' . t('guests') . " g ON g.id = b.guest_id WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND g.status = 'confermato'",
+             JOIN ' . t('guests') . ' g ON g.id = b.guest_id WHERE b.venue_id = ? AND b.day = ? AND b.meal = ? AND ' . PF_GUEST_COUNTED,
             [$id, $day, $meal]
         );
         return ['ok' => (int) ($r['ok'] ?? 0), 'wait' => (int) ($r['wait'] ?? 0)];
     };
     $night = q_one(
-        'SELECT COUNT(*) AS guests, COUNT(DISTINCT n.room_id) AS rooms, COUNT(DISTINCT g.company_id) AS companies FROM ' . t('nights') . ' n
-         JOIN ' . t('guests') . " g ON g.id = n.guest_id WHERE n.venue_id = ? AND n.day = ? AND n.status <> 'disdetta' AND g.status = 'confermato'",
+        'SELECT COUNT(*) AS guests, COUNT(DISTINCT n.room_id) AS rooms, COUNT(DISTINCT n.company_id) AS companies FROM ' . t('nights') . ' n
+         JOIN ' . t('guests') . " g ON g.id = n.guest_id WHERE n.venue_id = ? AND n.day = ? AND n.status <> 'disdetta' AND " . PF_GUEST_COUNTED,
         [$id, $day]
     );
     return [
@@ -899,40 +1175,74 @@ function day_stats(array $venue, string $day): array
 
 /**
  * Riepilogo del mese per società e per ospite.
- * Contano i pasti confermati e quelli prenotati non disdetti, fino a oggi compreso.
+ * Contano i pasti confermati e quelli prenotati non disdetti, fino a oggi compreso, e le notti confermate.
+ * La società è quella registrata su ogni pasto e su ogni notte: se un ospite cambia società a metà mese
+ * compare sotto tutte e due, ciascuna con i suoi pasti. Chi è stato sospeso resta nel riepilogo.
+ * 'senza' = pasti senza importo (segnati dalla reception o senza risposta): l'importo del mese è incompleto.
  */
 function report_month(int $venueId, string $ym): array
 {
     $from = $ym . '-01';
     $to = min(date('Y-m-t', (int) strtotime($from)), today());
-    $rows = q(
-        'SELECT g.id AS guest_id, g.first_name, g.last_name, c.id AS company_id, c.name AS company,
-                SUM(b.meal = \'pranzo\') AS pranzi, SUM(b.meal = \'cena\') AS cene, COUNT(*) AS pasti, COALESCE(SUM(b.amount), 0) AS totale
-         FROM ' . t('bookings') . ' b JOIN ' . t('guests') . ' g ON g.id = b.guest_id LEFT JOIN ' . t('companies') . " c ON c.id = g.company_id
-         WHERE b.venue_id = ? AND b.day BETWEEN ? AND ? AND b.status IN ('prenotato', 'confermato') AND g.status = 'confermato'
-         GROUP BY g.id, g.first_name, g.last_name, c.id, c.name ORDER BY (c.name IS NULL), c.name, g.last_name, g.first_name",
+    $names = [];
+    foreach (q('SELECT id, name FROM ' . t('companies') . ' WHERE venue_id = ?', [$venueId])->fetchAll() as $c) {
+        $names[(int) $c['id']] = (string) $c['name'];
+    }
+    $lines = [];     // "società|ospite" => riga
+    $line = static function (array $r) use (&$lines, $names): string {
+        $cid = isset($names[(int) ($r['company_id'] ?? 0)]) ? (int) $r['company_id'] : 0;
+        $k = $cid . '|' . (int) $r['guest_id'];
+        $lines[$k] ??= [
+            'company_id' => $cid, 'id' => (int) $r['guest_id'], 'name' => guest_name($r), 'sort' => mb_strtolower($r['last_name'] . ' ' . $r['first_name']),
+            'pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'senza' => 0,
+        ];
+        return $k;
+    };
+    $meals = q(
+        'SELECT g.id AS guest_id, g.first_name, g.last_name, b.company_id,
+                SUM(b.meal = \'pranzo\') AS pranzi, SUM(b.meal = \'cena\') AS cene, COUNT(*) AS pasti, COALESCE(SUM(b.amount), 0) AS totale, SUM(b.amount IS NULL) AS senza
+         FROM ' . t('bookings') . ' b JOIN ' . t('guests') . " g ON g.id = b.guest_id
+         WHERE b.venue_id = ? AND b.day BETWEEN ? AND ? AND b.status IN ('prenotato', 'confermato') AND " . PF_GUEST_COUNTED . '
+         GROUP BY g.id, g.first_name, g.last_name, b.company_id',
         [$venueId, $from, $to]
     )->fetchAll();
-    $nights = [];
-    foreach (q('SELECT guest_id, COUNT(*) AS n FROM ' . t('nights') . " WHERE venue_id = ? AND day BETWEEN ? AND ? AND status = 'confermata' GROUP BY guest_id", [$venueId, $from, $to])->fetchAll() as $n) {
-        $nights[(int) $n['guest_id']] = (int) $n['n'];
+    foreach ($meals as $r) {
+        $k = $line($r);
+        foreach (['pranzi', 'cene', 'pasti', 'senza'] as $f) {
+            $lines[$k][$f] += (int) $r[$f];
+        }
+        $lines[$k]['totale'] += (float) $r['totale'];
+    }
+    $nights = q(
+        'SELECT g.id AS guest_id, g.first_name, g.last_name, n.company_id, COUNT(*) AS notti
+         FROM ' . t('nights') . ' n JOIN ' . t('guests') . " g ON g.id = n.guest_id
+         WHERE n.venue_id = ? AND n.day BETWEEN ? AND ? AND n.status = 'confermata' AND " . PF_GUEST_COUNTED . '
+         GROUP BY g.id, g.first_name, g.last_name, n.company_id',
+        [$venueId, $from, $to]
+    )->fetchAll();
+    foreach ($nights as $r) {
+        $lines[$line($r)]['notti'] += (int) $r['notti'];     // anche chi dorme soltanto, senza pasti
     }
     $companies = [];
-    $grand = ['pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'ospiti' => 0];
-    foreach ($rows as $r) {
-        $key = (int) ($r['company_id'] ?? 0);
-        $companies[$key] ??= ['id' => $key, 'name' => $r['company'] ?? 'Senza società', 'pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'guests' => []];
-        $g = [
-            'id' => (int) $r['guest_id'], 'name' => guest_name($r), 'pranzi' => (int) $r['pranzi'], 'cene' => (int) $r['cene'],
-            'pasti' => (int) $r['pasti'], 'notti' => $nights[(int) $r['guest_id']] ?? 0, 'totale' => (float) $r['totale'],
-        ];
+    $grand = ['pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'senza' => 0, 'ospiti' => 0];
+    $people = [];
+    foreach ($lines as $g) {
+        $key = $g['company_id'];
+        $companies[$key] ??= ['id' => $key, 'name' => $key ? $names[$key] : 'Senza società', 'pranzi' => 0, 'cene' => 0, 'pasti' => 0, 'notti' => 0, 'totale' => 0.0, 'senza' => 0, 'guests' => []];
         $companies[$key]['guests'][] = $g;
-        foreach (['pranzi', 'cene', 'pasti', 'notti', 'totale'] as $k) {
-            $companies[$key][$k] += $g[$k];
-            $grand[$k] += $g[$k];
+        foreach (['pranzi', 'cene', 'pasti', 'notti', 'totale', 'senza'] as $f) {
+            $companies[$key][$f] += $g[$f];
+            $grand[$f] += $g[$f];
         }
-        $grand['ospiti']++;
+        $people[$g['id']] = true;
     }
+    $grand['ospiti'] = count($people);
+    foreach ($companies as &$c) {
+        usort($c['guests'], static fn ($a, $b) => strcmp($a['sort'], $b['sort']));
+    }
+    unset($c);
+    // Società in ordine di nome, «Senza società» in fondo.
+    uasort($companies, static fn ($a, $b) => [$a['id'] === 0, mb_strtolower($a['name'])] <=> [$b['id'] === 0, mb_strtolower($b['name'])]);
     return ['from' => $from, 'to' => $to, 'companies' => array_values($companies), 'total' => $grand];
 }
 

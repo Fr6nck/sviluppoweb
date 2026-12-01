@@ -33,7 +33,8 @@ if (is_post()) {
     $password = (string) ($_POST['password'] ?? '');
     $phone = phone_normalize($d['phone']);
     $hasDiet = diets_clean($venue, $d['diets']) !== '' || $d['needs'] !== '';
-    if ($e = spam_guard_check('guest-signup', 8)) {
+    $bucket = 'guest-signup-' . (int) $venue['id'];
+    if ($e = spam_guard_check($bucket, 60)) {
         $error = $e;
     } elseif ($d['first_name'] === '' || $d['last_name'] === '') {
         $error = 'Scrivi nome e cognome.';
@@ -45,17 +46,17 @@ if (is_post()) {
         $error = $p;
     } elseif ($hasDiet && !$d['consent']) {
         $error = 'Per indicare diete o intolleranze serve il tuo consenso al loro utilizzo.';
-    } elseif (q_value('SELECT 1 FROM ' . t('guests') . ' WHERE venue_id = ? AND phone = ?', [$venue['id'], $phone])) {
-        $error = 'Con questo cellulare esiste già una registrazione: accedi con la tua password.';
     } elseif (!captcha_check(post('captcha_t'), post('captcha'))) {
         $error = 'Le cifre di verifica non corrispondono. Riprova con il nuovo codice.';
         $captchaError = true;
+    } elseif (q_value('SELECT 1 FROM ' . t('guests') . ' WHERE venue_id = ? AND phone = ?', [$venue['id'], $phone])) {
+        $error = 'Con questo cellulare esiste già una registrazione: accedi con la tua password.';
     } else {
         [$id, $err] = guest_create($venue, $d + ['password' => $password]);
         if ($id === null) {
             $error = (string) $err;
         } else {
-            pf_rate_hit('guest-signup');
+            pf_rate_hit($bucket);
             guest_session_open((int) $id, (string) $venue['slug']);
             $name = trim($d['first_name'] . ' ' . $d['last_name']);
             pf_event((int) $venue['id'], 'ospite_registrato', $name . ($d['company'] !== '' ? ' · ' . $d['company'] : ''), 'ospite', (int) $id, $name);

@@ -109,6 +109,12 @@ function require_role(string $role): array
 
 /* ---------- Blocco dopo tentativi errati ---------- */
 
+/**
+ * $email è la chiave dell'accesso: l'email per il pannello del sito, "s:email" per lo staff, "g:locale:cellulare" per gli ospiti.
+ * Il blocco per account scatta dopo CM_LOGIN_MAX_FAILS errori. Quello per connessione conta solo la stessa area:
+ * staff e ospiti di un locale escono spesso dallo stesso Wi-Fi, quindi lì la soglia è alta (ferma uno script,
+ * non una squadra che sbaglia la password il primo giorno) e non tocca mai l'accesso del fornitore.
+ */
 function login_locked(string $email): bool
 {
     $since = date('Y-m-d H:i:s', time() - CM_LOGIN_LOCK_MINUTES * 60);
@@ -116,11 +122,24 @@ function login_locked(string $email): bool
         'SELECT COUNT(*) FROM ' . t('login_attempts') . ' WHERE email = ? AND success = 0 AND created_at > ?',
         [mb_strtolower($email), $since]
     );
+    if ($byEmail >= CM_LOGIN_MAX_FAILS) {
+        return true;
+    }
+    $platform = (bool) preg_match('/^[sg]:/', $email);
     $byIp = (int) q_value(
-        'SELECT COUNT(*) FROM ' . t('login_attempts') . ' WHERE ip_hash = ? AND success = 0 AND created_at > ?',
+        'SELECT COUNT(*) FROM ' . t('login_attempts') . ' WHERE ip_hash = ? AND success = 0 AND created_at > ? AND '
+            . ($platform ? "(email LIKE 's:%' OR email LIKE 'g:%')" : "email NOT LIKE 's:%' AND email NOT LIKE 'g:%'"),
         [ip_hash(), $since]
     );
-    return $byEmail >= CM_LOGIN_MAX_FAILS || $byIp >= CM_LOGIN_MAX_FAILS * 3;
+    return $byIp >= CM_LOGIN_MAX_FAILS * ($platform ? 20 : 3);
+}
+
+/** Azzera gli errori contati per una chiave (dopo che la password è stata reimpostata con successo). */
+function login_clear(string ...$keys): void
+{
+    foreach ($keys as $k) {
+        q('DELETE FROM ' . t('login_attempts') . ' WHERE email = ? AND success = 0', [mb_strtolower($k)]);
+    }
 }
 
 function login_record(string $email, bool $success): void

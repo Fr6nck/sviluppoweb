@@ -19,6 +19,20 @@ if ($download !== '') {
     super_send_file($path, basename($path), str_ends_with($path, '.gz') ? 'application/gzip' : 'application/sql');
 }
 
+if (get_param('immagini') === '1') {
+    // Le immagini caricate non stanno nel database: si scaricano a parte, in uno zip creato al momento.
+    try {
+        $zip = uploads_zip();
+    } catch (Throwable $e) {
+        pf_flash('error', $e->getMessage());
+        redirect('backup.php');
+    }
+    register_shutdown_function(static fn () => @unlink($zip));
+    pf_event(null, 'immagini_scaricate', '');
+    audit('piattaforma_immagini_scaricate', '');
+    super_send_file($zip, 'chimangia-immagini-' . date('Ymd-Hi') . '.zip', 'application/zip');
+}
+
 if (is_post()) {
     pf_csrf_check();
     switch (post('azione')) {
@@ -67,12 +81,17 @@ $list = backup_list();
 $auto = (bool) setting('pf_backup_auto', true);
 $keep = (int) setting('pf_backup_keep', 7);
 $sum = array_sum(array_column($list, 'size'));
+$ba = backup_auto_status();
+$images = count(array_filter(glob(CM_ROOT . '/uploads/*') ?: [], static fn ($f) => is_file($f) && preg_match('/\.(jpe?g|png|webp|gif|svg|avif)$/i', $f)));
 
 ui_super_start('Backup del *database*', 'backup.php', [
     'eyebrow' => $list ? 'Ultimo: ' . date('d/m/Y H:i', $list[0]['time']) : 'Ancora nessun backup',
     'lead' => 'Ogni backup contiene tutto: sito, locali, ospiti, menù e prenotazioni. I file restano nella cartella dati privata, mai raggiungibile dal web.',
     'actions' => ui_post_btn('backup.php', ['azione' => 'crea'], icon('database', 18) . 'Crea un backup adesso', 'btn btn-dark'),
 ]);
+if ($ba['state'] === 'bad') {
+    echo '<div class="notice notice-error" role="alert"><strong>Il backup automatico non sta funzionando:</strong> ' . e($ba['text']) . '. Intanto creane uno a mano con il pulsante qui sopra.</div>';
+}
 ?>
 <div class="grid-2">
   <section class="card card-white">
@@ -104,6 +123,7 @@ ui_super_start('Backup del *database*', 'backup.php', [
   <div class="stack">
     <section class="card card-cream" id="impostazioni">
       <div class="card-head"><h2>Backup automatico</h2><span><?= $auto ? ui_tag('Ogni giorno', 'diet') : ui_tag('Spento', 'soft') ?></span></div>
+      <p class="small<?= $ba['state'] === 'bad' ? '' : ' muted' ?>" id="esito-backup">Esito: <?= e($ba['text']) ?>. Un backup compare nell'elenco solo quando è completo.</p>
       <form method="post" action="backup.php" class="form" novalidate>
         <?= csrf_field() ?>
         <input type="hidden" name="azione" value="impostazioni">
@@ -111,6 +131,11 @@ ui_super_start('Backup del *database*', 'backup.php', [
         <?= ui_field('keep', 'Quanti backup automatici tenere', (string) $keep, ['type' => 'number', 'required' => true, 'attrs' => 'min="1" max="60" step="1" inputmode="numeric"', 'hint' => 'I più vecchi vengono cancellati. Quelli manuali restano finché non li elimini tu.']) ?>
         <div class="row"><button type="submit" class="btn btn-dark">Salva</button></div>
       </form>
+    </section>
+    <section class="card" id="immagini">
+      <div class="card-head"><h2>Immagini caricate</h2><p><?= $images ?> file</p></div>
+      <p class="small muted">Le foto dei menù e le immagini del sito non stanno nel database: il backup qui accanto non le contiene. Scaricale insieme a un backup, soprattutto prima di un aggiornamento.</p>
+      <div class="row actions-row"><a class="btn btn-small btn-line" href="backup.php?immagini=1"><?= icon('download', 16) ?>Scarica le immagini (zip)</a></div>
     </section>
     <section class="card">
       <div class="card-head"><h2>Solo i contenuti del sito?</h2></div>
@@ -126,7 +151,7 @@ ui_super_start('Backup del *database*', 'backup.php', [
     <div class="step"><span class="step-n" aria-hidden="true">1</span><h3>Scarica il file</h3><p>Da questa pagina scarica il backup che ti serve e, se finisce con .gz, lascialo così: phpMyAdmin lo legge compresso.</p></div>
     <div class="step"><span class="step-n" aria-hidden="true">2</span><h3>Metti in manutenzione</h3><p>Accendi la modalità manutenzione in «Sistema e manutenzione», così nessuno scrive dati mentre lavori.</p></div>
     <div class="step"><span class="step-n" aria-hidden="true">3</span><h3>Importa da phpMyAdmin</h3><p>Nel pannello dell'hosting apri phpMyAdmin, scegli il database del sito, poi «Importa» e carica il file. Le tabelle vengono ricreate com'erano.</p></div>
-    <div class="step"><span class="step-n" aria-hidden="true">4</span><h3>Riapri</h3><p>Controlla che il pannello si apra, poi spegni la manutenzione. Le foto in uploads/ non sono nel backup: copiale a parte via FTP.</p></div>
+    <div class="step"><span class="step-n" aria-hidden="true">4</span><h3>Riapri</h3><p>Controlla che il pannello si apra, poi spegni la manutenzione. Le immagini non sono nel backup del database: scarica lo zip da «Immagini caricate» e, per ripristinarle, estrailo nella cartella del sito.</p></div>
   </div>
 </section>
 <?php

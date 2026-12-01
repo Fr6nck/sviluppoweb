@@ -31,8 +31,20 @@ $where = ['g.venue_id = ?'];
 $args = [$vid];
 if ($qStr !== '') {
     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $qStr) . '%';
-    $where[] = '(g.first_name LIKE ? OR g.last_name LIKE ? OR CONCAT(g.first_name, \' \', g.last_name) LIKE ? OR g.phone LIKE ? OR g.email LIKE ?)';
-    array_push($args, $like, $like, $like, '%' . preg_replace('/\D/', '', $qStr) . '%', $like);
+    $cond = ['g.first_name LIKE ?', 'g.last_name LIKE ?', "CONCAT(g.first_name, ' ', g.last_name) LIKE ?", "CONCAT(g.last_name, ' ', g.first_name) LIKE ?", 'g.email LIKE ?'];
+    $vals = [$like, $like, $like, $like, $like];
+    // Il cellulare si cerca solo se ci sono almeno tre cifre: senza cifre il confronto varrebbe per tutti.
+    $digits = preg_replace('/\D/', '', $qStr) ?? '';
+    if (strlen($digits) >= 3) {
+        $cond[] = 'g.phone LIKE ?';
+        $vals[] = '%' . $digits . '%';
+        if (strlen($digits) >= 11 && str_starts_with($digits, '39')) {      // scritto con il prefisso +39
+            $cond[] = 'g.phone LIKE ?';
+            $vals[] = '%' . substr($digits, 2) . '%';
+        }
+    }
+    $where[] = '(' . implode(' OR ', $cond) . ')';
+    array_push($args, ...$vals);
 }
 if ($fCompany > 0) {
     $where[] = 'g.company_id = ?';
@@ -42,13 +54,16 @@ if ($fStatus !== '') {
     $where[] = 'g.status = ?';
     $args[] = $fStatus;
 }
-$rows = q(
-    'SELECT g.*, c.name AS company FROM ' . t('guests') . ' g LEFT JOIN ' . t('companies') . ' c ON c.id = g.company_id
-     WHERE ' . implode(' AND ', $where) . ' ORDER BY g.last_name, g.first_name LIMIT 500',
-    $args
-)->fetchAll();
+$sqlFrom = ' FROM ' . t('guests') . ' g LEFT JOIN ' . t('companies') . ' c ON c.id = g.company_id WHERE ' . implode(' AND ', $where);
+$sqlOrder = ' ORDER BY g.last_name, g.first_name, g.id';
+$total = (int) q_value('SELECT COUNT(*)' . $sqlFrom, $args);
+$perPage = 50;
+$pages = max(1, (int) ceil($total / $perPage));
+$page = max(1, min($pages, (int) get_param('pag')));
 
 if (get_param('csv') === '1') {
+    // L'esportazione contiene tutti gli ospiti che corrispondono ai filtri, non solo la pagina mostrata.
+    $rows = q('SELECT g.*, c.name AS company' . $sqlFrom . $sqlOrder, $args)->fetchAll();
     $out = [];
     foreach ($rows as $r) {
         $out[] = [$r['last_name'], $r['first_name'], phone_show((string) $r['phone']), $r['email'], (string) ($r['company'] ?? ''),
@@ -57,6 +72,7 @@ if (get_param('csv') === '1') {
     pf_event($vid, 'ospiti_esportati', count($out) . ' righe');
     csv_download('ospiti-' . $v['slug'] . '-' . date('Ymd') . '.csv', ['Cognome', 'Nome', 'Cellulare', 'Email', 'Società', 'Diete', 'Altre esigenze', 'Stato', 'Registrato il'], $out);
 }
+$rows = q('SELECT g.*, c.name AS company' . $sqlFrom . $sqlOrder . ' LIMIT ' . $perPage . ' OFFSET ' . (($page - 1) * $perPage), $args)->fetchAll();
 
 $companies = feature('societa', $v) ? companies_all($vid) : [];
 $actions = '<a class="btn btn-line" href="ospiti.php?' . e(http_build_query(['q' => $qStr, 's' => $fCompany ?: '', 'st' => $fStatus, 'csv' => 1])) . '">' . icon('download', 18) . 'Esporta CSV</a>';
@@ -105,7 +121,10 @@ if ($rows) {
             . '<td data-th="Stato">' . ui_tag($statuses[$r['status']] ?? (string) $r['status'], ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$r['status']] ?? '') . '</td>'
             . '<td data-th="Ultimo accesso">' . e($r['last_login_at'] ? data_it((string) $r['last_login_at']) : 'mai') . '</td></tr>';
     }
-    echo '</tbody></table></div><p class="small muted">' . count($rows) . (count($rows) === 1 ? ' ospite' : ' ospiti') . (count($rows) === 500 ? ' (primi 500: restringi la ricerca)' : '') . '</p>';
+    $first = ($page - 1) * $perPage + 1;
+    echo '</tbody></table></div><p class="small muted" data-total="' . $total . '">' . ($total === 1 ? '1 ospite' : $total . ' ospiti')
+        . ($pages > 1 ? ' · da ' . $first . ' a ' . ($first + count($rows) - 1) : '') . ($qStr !== '' || $fCompany || $fStatus ? ' · con i filtri scelti' : '') . '</p>'
+        . ui_pager($page, $pages, 'ospiti.php?' . http_build_query(array_filter(['q' => $qStr, 's' => $fCompany ?: '', 'st' => $fStatus], static fn ($x) => $x !== '')) . ($qStr !== '' || $fCompany || $fStatus ? '&' : '') . 'pag=');
 } else {
     echo ui_empty($qStr !== '' || $fCompany || $fStatus ? 'Nessun ospite corrisponde alla ricerca.' : 'Ancora nessun ospite. Manda il collegamento ai tuoi clienti oppure aggiungili da qui.', 'users');
 }
