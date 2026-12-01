@@ -445,3 +445,90 @@ function menus_remind_due(): int
     }
     return $n;
 }
+
+/* =====================================================================
+ * Menù: allergeni, piatti già usati, settimana
+ * ===================================================================== */
+
+/** I 14 allergeni da dichiarare (regolamento UE 1169/2011). */
+const PF_ALLERGENS = ['Glutine', 'Crostacei', 'Uova', 'Pesce', 'Arachidi', 'Soia', 'Latte', 'Frutta a guscio', 'Sedano', 'Senape', 'Sesamo', 'Solfiti', 'Lupini', 'Molluschi'];
+
+/**
+ * Allergeni scritti a mano ("glutine, latte e uova") → elenco pulito. I nomi riconosciuti prendono la forma ufficiale,
+ * con qualche sinonimo comune; il resto si tiene com'è (al massimo 30 caratteri a voce).
+ */
+function allergens_clean(string $text): array
+{
+    $syn = ['frutta secca' => 'Frutta a guscio', 'noci' => 'Frutta a guscio', 'nocciole' => 'Frutta a guscio', 'mandorle' => 'Frutta a guscio', 'lattosio' => 'Latte',
+        'latticini' => 'Latte', 'arachide' => 'Arachidi', 'uovo' => 'Uova', 'mollusco' => 'Molluschi', 'crostaceo' => 'Crostacei', 'lupino' => 'Lupini', 'solfito' => 'Solfiti', 'anidride solforosa' => 'Solfiti'];
+    $out = [];
+    foreach (preg_split('/[,;\/]+|\s+e\s+/u', mb_strtolower($text)) ?: [] as $t) {
+        $t = trim(clean_text($t, 30));
+        if ($t === '') {
+            continue;
+        }
+        $hit = $syn[$t] ?? null;
+        foreach (PF_ALLERGENS as $a) {
+            if ($hit === null && (mb_strtolower($a) === $t || (mb_strlen($t) >= 4 && str_starts_with(mb_strtolower($a), $t)))) {
+                $hit = $a;
+            }
+        }
+        $out[] = $hit ?? mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+    }
+    return array_slice(array_values(array_unique($out)), 0, 14);
+}
+
+/** Piatti usati nei menù degli ultimi quattro mesi, per portata: [portata => [nome => [prezzo, allergeni]]], i più recenti prima. */
+function dishes_used(int $venueId): array
+{
+    $out = ['primo' => [], 'secondo' => [], 'contorno' => []];
+    $rows = q('SELECT data FROM ' . t('menus') . " WHERE venue_id = ? AND mode = 'scelta' AND day >= ? ORDER BY day DESC LIMIT 240", [$venueId, day_add(today(), -120)])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $json) {
+        $d = json_decode((string) $json, true);
+        foreach ((array) ($d['courses'] ?? []) as $course => $list) {
+            if (!isset($out[$course])) {
+                continue;
+            }
+            foreach ((array) $list as $x) {
+                $name = trim((string) ($x['name'] ?? ''));
+                if ($name !== '' && !isset($out[$course][$name]) && count($out[$course]) < 150) {
+                    $out[$course][$name] = [(float) ($x['price'] ?? 0), (array) ($x['allergens'] ?? [])];
+                }
+            }
+        }
+    }
+    return $out;
+}
+
+/** Lunedì della settimana del giorno dato. */
+function week_monday(string $day): string
+{
+    return day_add($day, 1 - (int) date('N', (int) strtotime($day)));
+}
+
+/** Cosa manca per pubblicare un menù (null se si può pubblicare). */
+function menu_publish_problem(array $venue, array $menu): ?string
+{
+    $day = (string) $menu['day'];
+    $meal = (string) $menu['meal'];
+    if ($day < today()) {
+        return 'giorno passato';
+    }
+    if (!meal_served($venue, $day, $meal)) {
+        return 'locale chiuso';
+    }
+    if ($menu['mode'] === 'foto') {
+        if ((string) $menu['photo'] === '') {
+            return 'manca la foto';
+        }
+    } elseif (array_sum(array_map('count', $menu['data']['courses'])) === 0) {
+        return 'nessun piatto';
+    } elseif (feature('formule', $venue) && $venue['settings']['price_mode'] === 'formule' && !$menu['data']['formulas']) {
+        return 'nessuna formula';
+    }
+    $time = $menu['cutoff'] ? hm((string) $menu['cutoff']) : (string) $venue['settings']['cutoff_' . $meal];
+    if (cutoff_at($venue, $day, $meal, $time) <= time()) {
+        return 'orario limite passato';
+    }
+    return null;
+}

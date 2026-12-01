@@ -632,6 +632,8 @@ details[open] > summary { margin-bottom: 18px; }
 details.small > summary { text-decoration: underline; text-underline-offset: 3px; color: var(--tenue); }
 .sub { display: block; font-size: 13px; color: var(--tenue); }
 .dish-row.no-price { grid-template-columns: minmax(0, 1fr) 44px; }
+.dish-row .dish-allergens { grid-column: 1 / -1; min-height: 38px; font-size: 14px; padding-top: 6px; padding-bottom: 6px; margin-top: -2px; }
+.dish-row + .dish-row { padding-top: 10px; border-top: 1px dashed var(--linea); }
 button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: pointer; gap: 6px; }
 .status-line { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--r-s); background: var(--crema-scura); font-size: 15px; }
 .status-line.live { background: var(--ok-bg); color: var(--ok); }
@@ -723,6 +725,10 @@ button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: point
 .reg-pick { display: inline-flex; align-items: center; margin-right: 4px; }
 .reg-pick input { width: 20px; height: 20px; accent-color: var(--blu); }
 .bulk-bar { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.week-label { font: 400 22px/1.2 var(--font-display); color: var(--blu); padding: 0 6px; }
+.week-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; border-radius: 12px; color: var(--blu); text-decoration: none; transition: background-color .15s ease; }
+.week-cell:hover, .week-cell:focus-visible { background: var(--crema-scura); }
+.week-table td { vertical-align: top; }
 .pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; max-height: 520px; overflow-y: auto; margin-top: 12px; padding: 4px 2px; }
 .pick-list .check { min-height: 40px; }
 .only-sm { display: none; }

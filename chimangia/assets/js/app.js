@@ -135,6 +135,35 @@
     $$('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
 
+  /* ---------- Piatti già usati: scegliendone uno si riempiono prezzo e allergeni (se vuoti) ---------- */
+  d.addEventListener('change', function (e) {
+    var input = e.target;
+    if (!input.matches || !input.matches('[data-dish-name]') || !input.list) { return; }
+    var opt = null;
+    Array.prototype.forEach.call(input.list.options, function (o) { if (o.value === input.value) { opt = o; } });
+    if (!opt) { return; }
+    var row = input.closest('[data-row]');
+    var price = row && row.querySelector('input[name$="[price][]"]');
+    var all = row && row.querySelector('[data-allergens]');
+    if (price && price.value === '' && opt.getAttribute('data-price')) { price.value = opt.getAttribute('data-price'); }
+    if (all && all.value === '' && opt.getAttribute('data-allergens')) { all.value = opt.getAttribute('data-allergens'); }
+  });
+
+  /* ---------- Pagine che si aggiornano da sole (cucina, cruscotto) ---------- */
+  // Solo con la scheda in vista e senza nulla a metà: niente campi toccati, finestre o menu aperti.
+  var auto = $('[data-autorefresh]');
+  if (auto) {
+    var every = Math.max(30, parseInt(auto.getAttribute('data-autorefresh'), 10) || 60) * 1000;
+    var since = Date.now();
+    var busy = false;
+    d.addEventListener('input', function () { busy = true; });
+    setInterval(function () {
+      if (busy || d.visibilityState !== 'visible' || Date.now() - since < every) { return; }
+      if ($('dialog[open], .bsheet:target, details[open] form, input:focus, textarea:focus, select:focus')) { return; }
+      window.location.reload();
+    }, 10000);
+  }
+
   /* ---------- «Tutti / Nessuno» per un elenco di caselle ---------- */
   $$('[data-tick]').forEach(function (btn) {
     btn.addEventListener('click', function () {

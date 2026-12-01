@@ -30,6 +30,7 @@ $hello = $hour < 13 ? 'Buongiorno' : ($hour < 18 ? 'Buon pomeriggio' : 'Buonaser
 
 $actions = can('stampe', $me) ? '<a class="btn btn-line" href="stampa.php?tipo=cucina&amp;g=' . $today . '" target="_blank" rel="noopener">' . icon('printer', 18) . 'Stampa foglio cucina</a>' : '';
 ui_staff_start($hello . ', ecco *la giornata*', 'index.php', ['eyebrow' => day_it($today, 'full'), 'actions' => $actions]);
+echo '<span data-autorefresh="120" hidden></span>';
 
 /* ---------- Primi passi (solo finché servono) ---------- */
 $guests = (int) q_value('SELECT COUNT(*) FROM ' . t('guests') . ' WHERE venue_id = ?', [$vid]);

@@ -45,6 +45,8 @@ $showNotes = can('note', $me);
 
 $actions = can('stampe', $me) ? '<a class="btn btn-line" href="stampa.php?tipo=cucina&amp;g=' . $day . '" target="_blank" rel="noopener">' . icon('printer', 18) . 'Stampa il foglio</a>' : '';
 ui_staff_start('In cucina, *' . day_it($day, 'rel') . '*', 'cucina.php', ['eyebrow' => 'Cucina', 'actions' => $actions, 'narrow' => true]);
+// Il tablet in cucina resta acceso: i numeri si aggiornano da soli ogni minuto.
+echo '<span data-autorefresh="60" hidden></span>';
 
 echo '<div class="row-between">' . ui_day_nav($day, 'cucina.php?p=' . $meal . '&g=');
 $tabs = [];

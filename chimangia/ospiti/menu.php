@@ -192,7 +192,7 @@ if (!$open) {
             echo '<div><p class="req-kind">' . e(PF_COURSES[$course]) . '</p><ul>';
             foreach ($data['courses'][$course] as $x) {
                 $mineDish = (string) ($saved['dishes'][$course]['id'] ?? '') === (string) $x['id'] && $active;
-                echo '<li' . ($mineDish ? ' class="is-mine"' : '') . '>' . e((string) $x['name']) . ($mineDish ? ' <span class="sr-only">(la tua scelta)</span>' . icon('check', 16) : '') . '</li>';
+                echo '<li' . ($mineDish ? ' class="is-mine"' : '') . '>' . e((string) $x['name']) . (!empty($x['allergens']) ? ' <small class="muted">(' . e(mb_strtolower(implode(', ', (array) $x['allergens']))) . ')</small>' : '') . ($mineDish ? ' <span class="sr-only">(la tua scelta)</span>' . icon('check', 16) : '') . '</li>';
             }
             echo '</ul></div>';
         }

@@ -99,7 +99,7 @@ function choice_fields_html(array $venue, array $menu, array $sel, bool $hasBook
             $p = (float) ($dish['price'] ?? 0);
             $anyPrice = $anyPrice || ($dishPrices && $p > 0);
             $h .= '<label class="opt"><input type="radio" name="dish[' . $course . ']" value="' . e((string) $dish['id']) . '"' . ($dishPrices ? $attr($p) : '') . ((string) $dish['id'] === $picked ? ' checked' : '') . '>'
-                . '<span><span class="o-main">' . e((string) $dish['name']) . '</span>' . ($dishPrices && $price($p) !== '' ? '<span class="o-price">' . e($price($p)) . '</span>' : '') . '</span></label>';
+                . '<span><span class="o-main">' . e((string) $dish['name']) . (!empty($dish['allergens']) ? '<small>Allergeni: ' . e(mb_strtolower(implode(', ', (array) $dish['allergens']))) . '</small>' : '') . '</span>' . ($dishPrices && $price($p) !== '' ? '<span class="o-price">' . e($price($p)) . '</span>' : '') . '</span></label>';
         }
         if (!$uses) {
             $h .= '<label class="opt"><input type="radio" name="dish[' . $course . ']" value=""><span><span class="o-main muted">Non lo prendo</span></span></label>';

@@ -65,14 +65,19 @@ if (is_post()) {
     $photo = (string) ($menu['photo'] ?? '');
 
     if ($azione === 'copia') {
-        $src = q_one('SELECT * FROM ' . t('menus') . " WHERE venue_id = ? AND meal = ? AND day < ? AND mode = 'scelta' ORDER BY day DESC LIMIT 1", [$vid, $meal, $day]);
+        $src = (int) post('da') > 0
+            ? q_one('SELECT * FROM ' . t('menus') . " WHERE id = ? AND venue_id = ? AND mode = 'scelta'", [(int) post('da'), $vid])
+            : q_one('SELECT * FROM ' . t('menus') . " WHERE venue_id = ? AND meal = ? AND day < ? AND mode = 'scelta' ORDER BY day DESC LIMIT 1", [$vid, $meal, $day]);
+        if ($src && (string) $src['day'] === $day && (string) $src['meal'] === $meal) {
+            $src = null;
+        }
         if ($src) {
             $srcD = menu_decode($src);
             menu_save($v, $day, $meal, ['mode' => 'scelta', 'cutoff' => $menu['cutoff'] ?? null, 'show_prices' => (bool) $src['show_prices'], 'note' => '', 'data' => $srcD['data'], 'photo' => $photo]);
             $live = $menu && $menu['status'] !== 'bozza';
             $note = $live ? reconcile_note(menu_reconcile($v, (array) menu_get($vid, $day, $meal, true))) : '';
             pf_event($vid, 'menu_copiato', PF_MEALS[$meal] . ' ' . $day . ' ← ' . $src['day']);
-            pf_flash('ok', 'Copiato il menù di ' . day_it((string) $src['day'], 'rel') . '. ' . ($live ? 'Il menù era già uscito: i piatti nuovi sono subito visibili.' . $note : 'Controlla i piatti e pubblica.'));
+            pf_flash('ok', 'Copiato il menù ' . ($src['meal'] === 'pranzo' ? 'del pranzo' : 'della cena') . ' di ' . day_it((string) $src['day'], 'rel') . '. ' . ($live ? 'Il menù era già uscito: i piatti nuovi sono subito visibili.' . $note : 'Controlla i piatti e pubblica.'));
         } else {
             pf_flash('info', 'Non c\'è ancora un menù precedente da copiare.');
         }
@@ -137,9 +142,10 @@ if (is_post()) {
         }
     }
     foreach (array_keys(PF_COURSES) as $course) {
-        foreach (rows_from_post($_POST['dish'][$course] ?? null, ['name', 'id', 'price']) as $r) {
+        foreach (rows_from_post($_POST['dish'][$course] ?? null, ['name', 'id', 'price', 'allergens']) as $r) {
             if ($r['name'] !== '') {
-                $data['courses'][$course][] = ['id' => row_id($r['id']), 'name' => clean_text($r['name'], 120), 'price' => $dishPrices ? max(0, to_number($r['price'])) : 0];
+                $data['courses'][$course][] = ['id' => row_id($r['id']), 'name' => clean_text($r['name'], 120), 'price' => $dishPrices ? max(0, to_number($r['price'])) : 0,
+                    'allergens' => allergens_clean($r['allergens'])];
             }
         }
     }
@@ -212,7 +218,27 @@ $waiting = (int) q_value(
 $hasDishes = array_sum(array_map('count', $data['courses'])) > 0;
 $copyAsk = !$hasDishes && $status !== 'pubblicato' && $status !== 'chiuso' ? '' : 'Sostituire i piatti di questo menù con quelli dell\'ultimo menù? Quello che hai scritto qui e non hai salvato va perso.'
     . ($status === 'pubblicato' || $status === 'chiuso' ? ' Il menù è già uscito: chi ha scelto un piatto che non ci sarà più viene avvisato di scegliere di nuovo.' : '');
-$actions = can('presenti', $me) ? '<a class="btn btn-line" href="cucina.php?g=' . $day . '&amp;p=' . $meal . '">' . icon('pot', 18) . 'Vedi in cucina</a>' : '';
+$actions = '<a class="btn btn-line" href="settimana.php?w=' . week_monday($day) . '">' . icon('calendar', 18) . 'Settimana</a>'
+    . (can('presenti', $me) ? '<a class="btn btn-line" href="cucina.php?g=' . $day . '&amp;p=' . $meal . '">' . icon('pot', 18) . 'Vedi in cucina</a>' : '');
+// Menù da cui copiare: gli ultimi a scelta, di qualsiasi giorno e pasto (prima quelli dello stesso pasto).
+$sources = '';
+foreach (q('SELECT id, day, meal, data FROM ' . t('menus') . " WHERE venue_id = ? AND mode = 'scelta' AND NOT (day = ? AND meal = ?) ORDER BY (meal = ?) DESC, ABS(DATEDIFF(day, ?)) LIMIT 30", [$vid, $day, $meal, $meal, $day])->fetchAll() as $m) {
+    $dd = json_decode((string) $m['data'], true);
+    $n = array_sum(array_map('count', array_map(static fn ($x) => (array) $x, (array) ($dd['courses'] ?? []))));
+    if ($n > 0) {
+        $sources .= '<option value="' . (int) $m['id'] . '">' . e(PF_MEALS[$m['meal']] . ' di ' . day_it((string) $m['day'], 'short') . ' · ' . ($n === 1 ? '1 piatto' : $n . ' piatti')) . '</option>';
+    }
+}
+// Suggerimenti mentre si scrive: i piatti già usati, con il loro prezzo e gli allergeni.
+$used = dishes_used($vid);
+$lists = '<datalist id="dl-allergeni">' . implode('', array_map(static fn ($a) => '<option value="' . e($a) . '">', PF_ALLERGENS)) . '</datalist>';
+foreach ($used as $course => $items) {
+    $lists .= '<datalist id="dl-' . $course . '">';
+    foreach ($items as $name => [$price, $all]) {
+        $lists .= '<option value="' . e($name) . '" data-price="' . ($price > 0 ? e(number_format($price, 2, ',', '')) : '') . '" data-allergens="' . e(implode(', ', $all)) . '">';
+    }
+    $lists .= '</datalist>';
+}
 ui_staff_start('Componi *il menù*', 'menu.php', ['eyebrow' => 'Menù e pasti', 'actions' => $actions]);
 echo '<div class="row-between">' . ui_day_nav($day, 'menu.php?p=' . $meal . '&g=');
 $tabs = [];
@@ -231,9 +257,10 @@ echo '<p class="status-line' . ($status === 'pubblicato' ? ' live' : '') . '">' 
 $dishRow = static function (string $course, array $d = []) use ($dishPrices): string {
     $label = PF_COURSE_ONE[$course];
     return '<div class="dish-row' . ($dishPrices ? '' : ' no-price') . '" data-row><input type="hidden" name="dish[' . $course . '][id][]" value="' . e((string) ($d['id'] ?? '')) . '">'
-        . '<input type="text" name="dish[' . $course . '][name][]" value="' . e((string) ($d['name'] ?? '')) . '" maxlength="120" aria-label="' . $label . ': nome del piatto" placeholder="Nome del piatto">'
+        . '<input type="text" name="dish[' . $course . '][name][]" value="' . e((string) ($d['name'] ?? '')) . '" maxlength="120" aria-label="' . $label . ': nome del piatto" placeholder="Nome del piatto" list="dl-' . $course . '" autocomplete="off" data-dish-name>'
         . ($dishPrices ? '<input type="text" inputmode="decimal" name="dish[' . $course . '][price][]" value="' . ((float) ($d['price'] ?? 0) > 0 ? e(number_format((float) $d['price'], 2, ',', '')) : '') . '" aria-label="' . $label . ': prezzo in euro" placeholder="Prezzo €">' : '')
-        . '<button type="button" class="round" data-remove-row aria-label="Togli questo piatto">' . icon('trash', 18) . '</button></div>';
+        . '<button type="button" class="round" data-remove-row aria-label="Togli questo piatto">' . icon('trash', 18) . '</button>'
+        . '<input type="text" class="dish-allergens" name="dish[' . $course . '][allergens][]" value="' . e(implode(', ', (array) ($d['allergens'] ?? []))) . '" maxlength="200" aria-label="' . $label . ': allergeni" placeholder="Allergeni, es. glutine, latte" list="dl-allergeni" data-allergens></div>';
 };
 $formulaRow = static function (array $f = []): string {
     $h = '<div class="formula-row" data-row><input type="hidden" name="formula[id][]" value="' . e((string) ($f['id'] ?? '')) . '">'
@@ -246,7 +273,7 @@ $formulaRow = static function (array $f = []): string {
         . '<button type="button" class="round" data-remove-row aria-label="Togli questa formula">' . icon('trash', 18) . '</button></div>';
 };
 
-echo '<form method="post" action="menu.php" enctype="multipart/form-data" class="grid-2">' . csrf_field()
+echo $lists . '<form method="post" action="menu.php" enctype="multipart/form-data" class="grid-2">' . csrf_field()
     . '<input type="hidden" name="g" value="' . $day . '"><input type="hidden" name="p" value="' . $meal . '"><div class="stack">';
 
 if ($canScelta && $canFoto) {
@@ -307,7 +334,8 @@ echo '</div><aside class="stack menu-aside"><section class="card card-cream"><di
     . ui_field('note', 'Nota per gli ospiti', (string) ($menu['note'] ?? ''), ['attrs' => 'maxlength="255"', 'placeholder' => 'Es. oggi pesce fresco'])
     . '<button type="submit" name="azione" value="pubblica" class="btn btn-dark btn-block">' . ($status === 'pubblicato' ? 'Salva le modifiche' : 'Pubblica' . ($waiting ? ' e avvisa ' . $waiting . ($waiting === 1 ? ' ospite' : ' ospiti') : '')) . '</button>'
     . ($status !== 'pubblicato' ? '<button type="submit" name="azione" value="salva" class="btn btn-line btn-block">Salva come bozza</button>' : '')
-    . ($canScelta ? '<button type="submit" name="azione" value="copia" class="btn btn-line btn-block" formnovalidate' . ($copyAsk !== '' ? ' data-confirm="' . e($copyAsk) . '"' : '') . '>' . icon('copy', 18) . 'Copia l\'ultimo menù</button>' : '')
+    . ($canScelta && $sources ? '<div class="field"><label for="f-da">Copia i piatti da</label><select id="f-da" name="da">' . $sources . '</select></div>'
+        . '<button type="submit" name="azione" value="copia" class="btn btn-line btn-block" formnovalidate' . ($copyAsk !== '' ? ' data-confirm="' . e($copyAsk) . '"' : '') . '>' . icon('copy', 18) . 'Copia</button>' : '')
     . ($status === 'pubblicato' ? '<button type="submit" name="azione" value="ritira" class="btn btn-danger btn-block" formnovalidate data-confirm="Ritirare il menù? Gli ospiti non lo vedono più finché non lo pubblichi di nuovo. Le risposte già date restano.">Ritira il menù</button>' : '')
     . '</div></section>';
 
