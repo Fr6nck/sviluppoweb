@@ -56,15 +56,14 @@ if ($k['totals']) {
         }
         echo '</div>';
     }
-    echo '</div>';
-    $mode = (string) ($menu['mode'] ?? 'scelta');
-    $missing = $mode === 'scelta' ? $c['nochoice'] + ($live ? $c['waiting'] : 0) : 0;
-    if ($live && $missing > 0) {
-        // I totali per piatto coprono solo chi ha scelto: il resto dei coperti va detto, altrimenti i conti non tornano.
-        echo '<p class="co-note">' . icon('info', 16) . ($missing === 1 ? '1 coperto è' : $missing . ' coperti sono') . ' senza piatti scelti'
-            . ($c['nochoice'] ? ' (' . $c['nochoice'] . ($c['nochoice'] === 1 ? ' segnato' : ' segnati') . ' dalla reception)' : '') . ': non ' . ($missing === 1 ? 'è' : 'sono') . ' nei totali qui sopra.</p>';
-    }
-    echo '</section>';
+    echo '</div></section>';
+}
+// I totali per piatto coprono solo chi ha scelto: il resto dei coperti va detto, altrimenti i conti non tornano.
+$missing = (string) ($menu['mode'] ?? 'scelta') === 'scelta' && $live ? $c['nochoice'] + $c['waiting'] : 0;
+if ($missing > 0) {
+    echo '<p class="co-note" id="senza-piatti">' . icon('info', 16) . ($missing === 1 ? '1 coperto è' : $missing . ' coperti sono') . ' senza piatti scelti'
+        . ($c['nochoice'] ? ' (' . $c['nochoice'] . ($c['nochoice'] === 1 ? ' segnato' : ' segnati') . ' dalla reception)' : '')
+        . ($k['totals'] ? ': non ' . ($missing === 1 ? 'è' : 'sono') . ' nei totali per piatto.' : '.') . '</p>';
 }
 
 if (!$k['groups']) {

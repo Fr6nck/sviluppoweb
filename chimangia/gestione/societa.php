@@ -81,7 +81,7 @@ if (!$rows) {
             . ui_field('name', 'Nome', (string) $c['name'], ['required' => true, 'id' => 'n' . $cid]) . ui_field('contact', 'Contatto per i conti', (string) $c['contact'], ['id' => 'c' . $cid])
             . ui_field('note', 'Nota per la cucina', (string) $c['note'], ['id' => 'k' . $cid, 'class' => 'full']) . '</div><div><button type="submit" class="btn btn-small btn-dark">Salva</button></div></form>';
         if (count($rows) > 1) {
-            echo '<form method="post" action="societa.php" class="row" data-confirm="Unire questa società a quella scelta? Gli ospiti vengono spostati e questa viene eliminata.">' . csrf_field()
+            echo '<form method="post" action="societa.php" class="row" data-confirm="Unire questa società a quella scelta? Sono la stessa società? Ospiti e storico passano a quella scelta e questa viene eliminata.">' . csrf_field()
                 . '<input type="hidden" name="azione" value="unisci"><input type="hidden" name="id" value="' . $cid . '"><label for="in' . $cid . '" class="small">È un doppione? Uniscila a</label><select class="grow" id="in' . $cid . '" name="in"><option value="">Scegli…</option>';
             foreach ($rows as $o) {
                 if ((int) $o['id'] !== $cid) {
@@ -91,7 +91,7 @@ if (!$rows) {
             echo '</select><button type="submit" class="btn btn-small btn-line">Unisci</button></form>';
         }
         echo '<div class="row"><a class="btn btn-small btn-line" href="ospiti.php?s=' . $cid . '">Vedi gli ospiti</a>'
-            . ui_post_btn('societa.php', ['azione' => 'elimina', 'id' => $cid], 'Elimina', 'btn btn-small btn-danger', 'Eliminare la società? Gli ospiti restano, senza società.') . '</div></div></details>';
+            . ui_post_btn('societa.php', ['azione' => 'elimina', 'id' => $cid], 'Elimina', 'btn btn-small btn-danger', 'Eliminare la società? Gli ospiti restano, senza società. Se ha pasti o notti nello storico non si può eliminare: va unita a un\'altra.') . '</div></div></details>';
     }
     echo '</div>';
 }

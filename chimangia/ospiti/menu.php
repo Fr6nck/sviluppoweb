@@ -79,7 +79,7 @@ $error = '';
 
 if (is_post()) {
     pf_csrf_check();
-    $act = post('azione');
+    $act = post('azione') ?: 'conferma';      // Invio da tastiera: nessun pulsante premuto, vale «Confermo»
     if ($act === 'variante' && !$canVariant) {
         $act = 'conferma';
     }
@@ -93,7 +93,7 @@ if (is_post()) {
             if ($error === '') {
                 $vs = (string) (booking_get((int) $me['id'], $day, $meal)['variant_status'] ?? '');
                 if ($waitingReg) {
-                    $msg = 'Scelta salvata. Arriva in cucina appena la reception conferma la tua registrazione.';
+                    $msg = ($menu['mode'] === 'foto' ? 'Presenza salvata' : 'Scelta salvata') . '. Arriva in cucina appena la reception conferma la tua registrazione.';
                 } else {
                     $msg = $Word . ' confermat' . $done . '. ' . ($vs === 'attesa' ? 'La variante va approvata: ti avvisiamo della risposta.' : ($vs === 'approvata' ? 'La variante approvata resta valida. Buon appetito!' : 'Buon appetito!'));
                 }
@@ -220,7 +220,7 @@ $anyPrice = false;
 
 // Primo pulsante del modulo (nascosto): con Invio da tastiera vale «Confermo», mai «Disdico».
 echo '<form method="post" action="' . e($here) . '" class="stack-s" data-choice="' . e($effMode) . '" data-once novalidate>' . csrf_field()
-    . '<button type="submit" name="azione" value="conferma" class="sr-only" tabindex="-1" aria-hidden="true">Confermo</button>';
+    . '<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>';
 
 if ($menu['mode'] === 'foto') {
     echo '<section class="card stack-s"><h2>Il menù del giorno</h2>';

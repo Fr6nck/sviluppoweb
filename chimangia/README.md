@@ -101,10 +101,10 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 2. **Condivide il collegamento** dell'area ospiti (lo trova nel cruscotto, con il pulsante per WhatsApp).
 3. **Gli ospiti si registrano** con cellulare e password (anche qui CAPTCHA), indicano società, diete e intolleranze, e segnano notti, pranzi e cene. Finché la reception non li conferma, non contano in cucina.
 4. **Il locale pubblica il menù** del pasto: piatti a scelta (con formule a prezzo fisso o prezzo per piatto) oppure una foto. Chi ha prenotato viene avvisato nell'area ospiti e, se attivo, per email.
-5. **L'ospite risponde** entro l'orario limite: sceglie i piatti, chiede una variante o disdice. All'orario limite il menù si chiude da solo e chi non ha risposto viene disdetto (si può spegnere).
+5. **L'ospite risponde** entro l'orario limite: sceglie i piatti, chiede una variante o disdice. All'orario limite il menù si chiude da solo e chi non ha risposto viene disdetto (si può spegnere). I pasti segnati dalla reception per conto dell'ospite non vengono disdetti: all'orario limite passano tra i confermati.
 6. **Dopo l'orario** l'ospite non cambia più da solo: disdette e aggiunte diventano *Richieste* che lo staff approva o rifiuta.
 7. **La cucina** vede i totali per piatto e i presenti divisi per società, con diete, note e varianti; il foglio si stampa.
-8. **A fine mese** il riepilogo per società dà pasti, notti e importi, esportabile per Excel.
+8. **A fine mese** il riepilogo per società dà pasti, notti e importi, esportabile per Excel. Ogni pasto e ogni notte restano alla società che l'ospite aveva quel giorno.
 
 ### Pannello del locale (`/gestione/`)
 | Voce | Cosa si fa | Permesso |
@@ -113,7 +113,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | **Cucina** | Piatti da preparare e presenti per pranzo e cena; foto rapida del menù; varianti da approvare. | presenti |
 | **Registrazioni** | Conferma dei nuovi ospiti, camera, doppioni di società da unire. | conferma |
 | **Richieste** | Disdette e aggiunte dopo l'orario, varianti, notti: approva o rifiuta con nota interna. | richieste |
-| **Ospiti** | Elenco, ricerca, scheda, pasti e notti inseriti per conto dell'ospite, nuova password, esportazione CSV. | conferma |
+| **Ospiti** | Elenco a pagine, ricerca, scheda, pasti e notti inseriti per conto dell'ospite, scelta dei piatti al suo posto, nuova password, esportazione CSV completa. | conferma |
 | **Società** | Nota per la cucina, contatto, unione dei doppioni. | società |
 | **Camere** | Occupazione della settimana, notti da assegnare, elenco camere (modulo Hotel). | camere |
 | **Menù e pasti** | Composizione del menù, orario limite, bozza, pubblicazione, copia dell'ultimo menù. | menù |
@@ -122,6 +122,17 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | **Impostazioni** | Dati del locale, pasti serviti, orari limite, giorni di chiusura, prezzi e formule, diete, messaggi. | impostazioni |
 | **Staff** | Accessi di reception e cucina, ruoli, collegamento per la password. | staff |
 | **Abbonamento** | Stato della prova o del piano, clienti del mese, richiesta di attivazione. | titolare |
+
+#### Regole che tengono giusti i numeri (dalla 5.2)
+- **Chi conta:** in cucina, nel cruscotto e nel riepilogo contano tutti gli ospiti confermati dalla reception, anche se poi sospesi. Resta fuori solo chi aspetta ancora la conferma.
+- **Sospendere un ospite** blocca l'accesso e disdice pasti e notti da domani in poi; quelli di oggi e lo storico restano. **Eliminarlo** cancella anche lo storico: la finestra di conferma dice quanti pasti spariscono dai riepiloghi.
+- **Società:** l'ospite confermato non la cambia da solo. Quando la cambia la reception, vale da oggi in poi; i pasti passati restano alla società di prima. Una società con pasti nello storico non si elimina: si unisce a un'altra, e lo storico la segue.
+- **Pasti senza piatti:** un pasto segnato dalla reception o un'aggiunta approvata non hanno piatti né importo. La cucina dice quanti coperti non sono nei totali per piatto, il riepilogo conta a parte i pasti senza importo, e dalla scheda dell'ospite (*Scegli i piatti*) la reception li completa, anche dopo l'orario limite o nei giorni passati.
+- **Menù in foto:** ha un *Prezzo del pasto*, che diventa l'importo di ogni presenza confermata.
+- **Menù già pubblicato:** una modifica non valida (nessun piatto, orario limite nel passato) viene rifiutata e il menù in linea resta com'era. Se un piatto cambia nome o prezzo, le scelte già fatte si aggiornano; se viene tolto, chi l'aveva scelto torna «prenotato» e riceve l'avviso di scegliere di nuovo. Riaprire un menù chiuso riporta a «prenotato» i pasti disdetti per mancata risposta.
+- **Griglie dei pasti:** sia l'ospite sia la reception salvano solo le caselle che hanno cambiato; una pagina rimasta aperta non tocca il resto.
+- **Varianti:** la variante chiesta o approvata resta quando l'ospite cambia i piatti; si toglie con la sua casella. *Disdico* chiede conferma.
+- **Diete:** se il locale rinomina o toglie una voce, quella di chi l'aveva resta finché non viene tolta a mano.
 
 I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sempre tutti i permessi; per gli altri ruoli i permessi si regolano locale per locale dal super admin. Ogni controllo è fatto lato server.
 
@@ -133,7 +144,7 @@ I ruoli sono **Amministrazione**, **Reception** e **Cucina**. Il titolare ha sem
 - **Entra nel pannello:** accesso di assistenza al pannello di un locale, con un collegamento monouso valido un minuto; resta scritto nel registro come «fornitore».
 - **Funzioni e permessi predefiniti** per i locali nuovi, durata della prova, registrazioni aperte o chiuse, avviso a tutti i locali.
 - **Sistema e manutenzione:** controlli (PHP, estensioni, cartelle, email, lavori periodici), modalità manutenzione della piattaforma, coda delle email, registro degli errori.
-- **Backup:** copia completa del database (`.sql.gz`) a richiesta e ogni giorno in automatico, con il numero di copie da tenere. Per ripristinare si importa il file da phpMyAdmin.
+- **Backup:** copia completa del database (`.sql.gz`) a richiesta e ogni giorno in automatico, con il numero di copie da tenere. Un backup compare nell'elenco solo quando è completo (viene scritto con un nome provvisorio e rinominato alla fine); se quello automatico non riesce, il motivo compare in *Clienti*, in *Backup* e in *Sistema*, e si riprova dopo tre ore. Le immagini caricate si scaricano a parte, in uno zip. Per ripristinare si importa il file da phpMyAdmin.
 - **Registro:** tutto quello che succede nei locali, con filtro.
 - **Esportazione ed eliminazione** dei dati di un locale (JSON), per le richieste sulla privacy.
 
@@ -151,6 +162,8 @@ Chiusura dei menù all'orario limite, invio delle email in coda, pulizie e backu
 ### Cosa non c'è (ancora)
 - **Pagamenti online:** l'attivazione del piano è una richiesta al fornitore, che cambia lo stato del locale a mano.
 - **Notifiche push:** gli avvisi arrivano nell'area ospiti e per email; su WhatsApp lo staff invia a mano il messaggio già pronto.
+- **Ripristino del database dal pannello:** si fa da phpMyAdmin con il file scaricato.
+- **Correzione dei giorni passati:** dalla scheda dell'ospite si possono completare i piatti di un pasto passato, ma non aggiungere o togliere un pasto di ieri.
 
 ---
 
@@ -177,7 +190,7 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 
 ## 5. Aggiornare senza perdere i contenuti
 
-1. Da *Backup* scarica un backup JSON. Per sicurezza copia anche la cartella `uploads/`.
+1. Da *Backup* scarica un backup JSON. Da *Super admin → Backup* crea un backup del database e scarica lo zip delle immagini.
 2. Carica i file della nuova versione **sovrascrivendo** quelli esistenti, ma senza toccare:
    - `config.php`;
    - la cartella `uploads/`;
@@ -185,6 +198,8 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 3. Apri il sito o un pannello: se la versione è cambiata, il database viene aggiornato da solo. Le tabelle mancanti vengono create e i contenuti esistenti non vengono toccati.
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
+
+La 5.2 aggiunge una colonna alle tabelle dei pasti e delle notti (la società di quel giorno). Ai pasti e alle notti già presenti viene assegnata la società che l'ospite ha al momento dell'aggiornamento: prima non era registrata.
 
 Lo zip prodotto da `build-zip.php` non contiene mai `config.php`, `uploads/`, cache, log, sessioni e backup, quindi si può estrarre sopra un'installazione esistente.
 

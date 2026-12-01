@@ -8,7 +8,7 @@ require __DIR__ . '/_comuni.php';
 
 $token = is_post() ? post('t') : get_param('t');
 $row = pf_token_find('guest_reset', $token);
-$guest = $row ? q_one('SELECT id, venue_id, first_name FROM ' . t('guests') . " WHERE id = ? AND status <> 'bloccato'", [$row['subject_id']]) : null;
+$guest = $row ? q_one('SELECT id, venue_id, first_name, phone FROM ' . t('guests') . " WHERE id = ? AND status <> 'bloccato'", [$row['subject_id']]) : null;
 $venue = $guest ? venue_get((int) $guest['venue_id']) : null;
 if ($venue) {
     $GLOBALS['pf_guest_venue'] = $venue;

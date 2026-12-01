@@ -685,7 +685,7 @@ function migrate_per_chi_photos(): void
 /** La tabella ha già quella colonna? */
 function schema_has_column(string $table, string $column): bool
 {
-    return (bool) q('SHOW COLUMNS FROM `' . t($table) . '` LIKE ' . db()->quote($column))->fetch();
+    return (bool) q('SHOW COLUMNS FROM ' . t($table) . ' LIKE ' . db()->quote($column))->fetch();
 }
 
 /**
@@ -699,7 +699,7 @@ function migrate_company_snapshot(): void
         if (schema_has_column($table, 'company_id')) {
             continue;
         }
-        db()->exec('ALTER TABLE `' . t($table) . '` ADD COLUMN company_id INT UNSIGNED NULL AFTER guest_id');
-        db()->exec('UPDATE `' . t($table) . '` x JOIN `' . t('guests') . '` g ON g.id = x.guest_id SET x.company_id = g.company_id');
+        db()->exec('ALTER TABLE ' . t($table) . ' ADD COLUMN company_id INT UNSIGNED NULL AFTER guest_id');
+        db()->exec('UPDATE ' . t($table) . ' x JOIN ' . t('guests') . ' g ON g.id = x.guest_id SET x.company_id = g.company_id');
     }
 }

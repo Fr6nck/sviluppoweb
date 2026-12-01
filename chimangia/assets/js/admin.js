@@ -81,6 +81,8 @@
     var label = el.textContent.replace(/\s+/g, ' ').trim();
     cmConfirm(el.getAttribute('data-confirm'), label, /btn-danger/.test(el.className), function () {
       if (el.form && el.form.requestSubmit && (el.type === 'submit' || el.tagName === 'BUTTON')) {
+        // app.js chiede conferma anche per i pulsanti con data-confirm: qui la risposta c'è già stata.
+        el.form.setAttribute('data-confirmed', '1');
         el.form.requestSubmit(el);
       } else if (el.form) {
         el.form.submit();
