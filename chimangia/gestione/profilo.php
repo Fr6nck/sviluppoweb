@@ -19,6 +19,12 @@ if (is_post()) {
             pf_flash('ok', 'Ti abbiamo scritto di nuovo a ' . $me['email'] . '. Controlla anche la posta indesiderata.');
             redirect('index.php');
             // no break
+        case 'avvisi':
+            $on = post('notify') === '1';
+            // Da adesso: le novità già in attesa non arrivano per email, solo quelle nuove.
+            q('UPDATE ' . t('staff') . ' SET notify = ?, notify_at = ?, updated_at = ? WHERE id = ?', [$on ? 1 : 0, now(), now(), $me['id']]);
+            pf_flash('ok', $on ? 'Ti scriviamo a ' . $me['email'] . ' quando arrivano registrazioni o richieste (al massimo un\'email ogni 15 minuti).' : 'Avvisi per email spenti.');
+            break;
         case 'nome':
             $name = clean_text(post('name'), 120);
             if (mb_strlen($name) >= 2) {
@@ -50,6 +56,12 @@ echo '<section class="card"><div class="card-head"><h2>I miei dati</h2></div><fo
     . ui_field('name', 'Nome e cognome', (string) $me['name'], ['required' => true, 'autocomplete' => 'name'])
     . ui_field('email-ro', 'Email di accesso', (string) $me['email'], ['type' => 'email', 'attrs' => 'readonly', 'hint' => 'Per cambiarla scrivici: serve a riconoscerti.'])
     . '<div><button type="submit" class="btn btn-dark">Salva</button></div></form></section>';
+if (can('conferma', $me) || can('richieste', $me)) {
+    $notify = (int) q_value('SELECT notify FROM ' . t('staff') . ' WHERE id = ?', [$me['id']]) === 1;
+    echo '<section class="card"><div class="card-head"><h2>Avvisi per email</h2></div><form method="post" action="profilo.php" class="form">' . csrf_field() . '<input type="hidden" name="azione" value="avvisi">'
+        . ui_switch('notify', 'Scrivimi quando c\'è qualcosa da gestire', $notify, 'Nuove registrazioni' . (can('richieste', $me) ? ' e richieste dopo l\'orario limite' : '') . ', a ' . $me['email'] . '. Al massimo un\'email ogni 15 minuti, con tutto insieme.')
+        . '<div><button type="submit" class="btn btn-dark">Salva</button></div></form></section>';
+}
 echo '<section class="card"><div class="card-head"><h2>Cambia password</h2></div><form method="post" action="profilo.php" class="form">' . csrf_field() . '<input type="hidden" name="azione" value="password">'
     . ui_field('attuale', 'Password attuale', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password'])
     . ui_field('nuova', 'Nuova password', '', ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password', 'hint' => 'Almeno 10 caratteri, con lettere e numeri.'])

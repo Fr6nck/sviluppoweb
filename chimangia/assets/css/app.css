@@ -719,6 +719,12 @@ button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: point
 .g-main .action-bar { margin: 0 -2px; }
 .pf-guest .action-bar { bottom: calc(86px + env(safe-area-inset-bottom)); }
 
+.table tr.row-mark td { background: var(--zaff-chiaro); }
+.reg-pick { display: inline-flex; align-items: center; margin-right: 4px; }
+.reg-pick input { width: 20px; height: 20px; accent-color: var(--blu); }
+.bulk-bar { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; max-height: 520px; overflow-y: auto; margin-top: 12px; padding: 4px 2px; }
+.pick-list .check { min-height: 40px; }
 .only-sm { display: none; }
 .fold-card > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
 .fold-card > summary::-webkit-details-marker { display: none; }

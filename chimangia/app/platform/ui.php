@@ -61,6 +61,7 @@ function icon(string $name, int $size = 20): string
         'link' => '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
         'history' => '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 5v4h4"/><path d="M12 8v4l3 2"/>',
         'download' => '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+        'upload' => '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
         'eye' => '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
         'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.700 3.800 5.700 3.800 9s-1.300 6.300-3.800 9c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/>',
         'list' => '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
@@ -149,6 +150,7 @@ function staff_nav(array $me): array
     $add(can('stampe', $me), 'stampe.php', 'Prospetti e stampe', 'printer', 'Conti');
     $add(can('impostazioni', $me), 'impostazioni.php', 'Impostazioni', 'settings', 'Il locale');
     $add(can('staff', $me), 'staff.php', 'Staff e permessi', 'key', 'Il locale');
+    $add(can('staff', $me), 'registro.php', 'Registro attività', 'history', 'Il locale');
     $add((int) $me['is_owner'] === 1 || $me['role'] === 'admin', 'abbonamento.php', 'Abbonamento', 'card', 'Il locale');
     $add(true, 'profilo.php', 'Il mio profilo', 'user', 'Il locale');
     return $items;

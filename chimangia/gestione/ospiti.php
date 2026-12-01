@@ -75,7 +75,9 @@ if (get_param('csv') === '1') {
 $rows = q('SELECT g.*, c.name AS company' . $sqlFrom . $sqlOrder . ' LIMIT ' . $perPage . ' OFFSET ' . (($page - 1) * $perPage), $args)->fetchAll();
 
 $companies = feature('societa', $v) ? companies_all($vid) : [];
-$actions = '<a class="btn btn-line" href="ospiti.php?' . e(http_build_query(['q' => $qStr, 's' => $fCompany ?: '', 'st' => $fStatus, 'csv' => 1])) . '">' . icon('download', 18) . 'Esporta CSV</a>';
+$actions = '<a class="btn btn-line" href="prenota.php">' . icon('calendar', 18) . 'Prenota in blocco</a>'
+    . '<a class="btn btn-line" href="importa.php">' . icon('upload', 18) . 'Importa</a>'
+    . '<a class="btn btn-line" href="ospiti.php?' . e(http_build_query(['q' => $qStr, 's' => $fCompany ?: '', 'st' => $fStatus, 'csv' => 1])) . '">' . icon('download', 18) . 'Esporta CSV</a>';
 ui_staff_start('I tuoi *ospiti*', 'ospiti.php', ['actions' => $actions]);
 
 echo '<details class="card card-cream"' . ($formError ? ' open' : '') . '><summary class="btn btn-dark">' . icon('plus', 18) . 'Nuovo ospite</summary>';

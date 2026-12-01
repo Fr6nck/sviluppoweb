@@ -912,6 +912,8 @@ function pf_tick(bool $force = false): void
         setting_set('pf_tick_at', time());
         @set_time_limit(60);
         menus_close_due(null);
+        menus_remind_due();
+        staff_digest_due();
         pf_mail_flush(10);
         if ((string) setting('pf_daily_at', '') !== today()) {
             setting_set('pf_daily_at', today());

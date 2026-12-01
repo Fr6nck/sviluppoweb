@@ -30,6 +30,7 @@ if (is_post()) {
             $name = clean_text(post('name'), 160);
             if (company_get($vid, $id) && mb_strlen($name) >= 2) {
                 q('UPDATE ' . t('companies') . ' SET name = ?, note = ?, contact = ?, verified = 1 WHERE id = ? AND venue_id = ?', [$name, clean_text(post('note'), 255), clean_text(post('contact'), 190), $id, $vid]);
+                pf_event($vid, 'societa_modificata', $name);
                 pf_flash('ok', 'Società salvata.');
             }
             break;

@@ -23,7 +23,7 @@ $meals = array_values(array_intersect(array_keys(PF_MEALS), (array) $v['settings
 if (is_post()) {
     pf_csrf_check();
     // Dopo l'azione si torna alla parte della scheda da cui è partita.
-    $back = ['pasti' => 'pasti', 'notti' => 'notti', 'togli_notte' => 'notti'][post('azione')] ?? 'dati';
+    $back = ['pasti' => 'pasti', 'notti' => 'notti', 'togli_notte' => 'notti', 'pasti_passati' => 'storico&m=' . substr(post('mese'), 0, 7)][post('azione')] ?? 'dati';
     $self = 'ospite.php?id=' . $id . '&t=' . $back;
     switch (post('azione')) {
         case 'salva':
@@ -111,14 +111,41 @@ if (is_post()) {
             }
             pf_flash('ok', $n > 0 ? 'Pasti aggiornati (' . $n . ($n === 1 ? ' modifica' : ' modifiche') . ').' : 'Nessuna modifica.');
             break;
+        case 'pasti_passati':
+            // Chi ha mangiato senza prenotare, chi aveva prenotato e non è venuto: si corregge il mese in corso e quello prima.
+            $ym = preg_match('/^\d{4}-\d{2}$/', post('mese')) ? post('mese') : '';
+            if (!can('prezzi', $me) || !in_array($ym, [date('Y-m'), date('Y-m', strtotime(date('Y-m-01') . ' -1 month'))], true)) {
+                pf_flash('error', 'Si possono correggere solo il mese in corso e quello prima, con il permesso di vedere prezzi e riepiloghi.');
+                break;
+            }
+            $want = is_array($_POST['passato'] ?? null) ? $_POST['passato'] : [];
+            $was = is_array($_POST['era'] ?? null) ? $_POST['era'] : [];
+            $changed = [];
+            foreach ($was as $k => $before) {
+                [$d, $m] = array_pad(explode('|', (string) $k), 2, '');
+                if (!valid_day($d) || !isset(PF_MEALS[$m]) || substr($d, 0, 7) !== $ym || $d >= today() || isset($want[$k]) === ((string) $before === '1')) {
+                    continue;
+                }
+                if (booking_toggle($v, $g, $d, $m, isset($want[$k]), true) === 'ok') {
+                    $changed[] = (isset($want[$k]) ? '+' : '−') . ' ' . PF_MEALS[$m] . ' ' . day_it($d, 'short');
+                }
+            }
+            if ($changed) {
+                pf_event($vid, 'pasti_passati_corretti', guest_name($g) . ': ' . implode(', ', $changed));
+            }
+            pf_flash('ok', $changed ? 'Corretti ' . (count($changed) === 1 ? '1 pasto' : count($changed) . ' pasti') . ': il riepilogo del mese è aggiornato.' : 'Nessuna modifica.');
+            break;
         case 'notti':
             if ($hotel && can('camere', $me) && valid_day(post('dal')) && valid_day(post('al')) && post('al') >= post('dal')) {
                 for ($d = post('dal'), $i = 0; $d <= post('al') && $i < 62; $d = day_add($d, 1), $i++) {
                     night_toggle($v, $g, $d, true, true);
                 }
-                nights_assign($vid, $id, post('camera') !== '' ? (int) post('camera') : null);
+                [, $full] = nights_assign_checked($vid, $id, post('camera') !== '' ? (int) post('camera') : null);
                 pf_event($vid, 'notti_assegnate', guest_name($g) . ' ' . post('dal') . ' → ' . post('al'));
                 pf_flash('ok', 'Notti salvate.');
+                if ($full) {
+                    pf_flash('warn', room_full_text($vid, (int) post('camera'), $full));
+                }
             } else {
                 pf_flash('error', 'Controlla le date: la partenza non può venire prima dell\'arrivo.');
             }
@@ -254,6 +281,37 @@ if ($hotel) {
     echo '</section>';
 }
 
+}
+
+if ($tab === 'storico' && can('prezzi', $me)) {
+    // Correzioni: un mese per volta, solo il mese in corso e quello prima, fino a ieri.
+    $ym = in_array(get_param('m'), [date('Y-m'), date('Y-m', strtotime(date('Y-m-01') . ' -1 month'))], true) ? get_param('m') : date('Y-m');
+    $prevYm = date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
+    $first = $ym . '-01';
+    $last = min(date('Y-m-t', (int) strtotime($first)), day_add(today(), -1));
+    if ($last >= $first) {
+        $pb = bookings_of_guest($id, $first, $last);
+        echo '<details class="card"' . (get_param('m') !== '' ? ' open' : '') . '><summary class="card-head"><h2>Correggi i giorni passati</h2><p>Chi ha mangiato senza prenotare, chi non è venuto</p></summary>'
+            . '<div class="row">' . ui_seg([['ospite.php?id=' . $id . '&t=storico&m=' . $prevYm, ucfirst(month_it($prevYm)), $ym === $prevYm], ['ospite.php?id=' . $id . '&t=storico&m=' . date('Y-m'), ucfirst(month_it(date('Y-m'))), $ym === date('Y-m')]], 'Mese') . '</div>'
+            . '<form method="post" action="ospite.php" data-confirm="Salvare le correzioni? Cambiano il riepilogo del mese.">' . csrf_field()
+            . '<input type="hidden" name="azione" value="pasti_passati"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="mese" value="' . e($ym) . '"><div class="meal-list">';
+        for ($d = $last; $d >= $first; $d = day_add($d, -1)) {
+            echo '<div class="meal-day"><div class="meal-date"><b>' . e(PF_DAYS_SHORT[(int) date('N', (int) strtotime($d))]) . ' ' . (int) date('j', (int) strtotime($d)) . '</b>' . e(mb_substr(PF_MONTHS[(int) date('n', (int) strtotime($d))], 0, 3)) . '</div>';
+            foreach (array_keys(PF_MEALS) as $m) {
+                if (!in_array($m, $meals, true)) {
+                    echo '<span></span>';
+                    continue;
+                }
+                $b = $pb[$d . '|' . $m] ?? null;
+                $on = booking_active($b);
+                echo '<input type="hidden" name="era[' . $d . '|' . $m . ']" value="' . ($on ? '1' : '0') . '"><label class="mealbox' . ($on ? ' answered' : '') . '"><input type="checkbox" name="passato[' . $d . '|' . $m . ']" value="1"' . ($on ? ' checked' : '') . '>'
+                    . '<span>' . PF_MEALS[$m] . ($b && !$on ? '<small>' . e(['disdetto' => 'disdetto', 'scaduto' => 'senza risposta'][$b['status']] ?? '') . '</small>' : '') . '</span></label>';
+            }
+            echo '</div>';
+        }
+        echo '</div><p class="hint">Un pasto aggiunto qui non ha piatti: se il menù era a scelta, completalo con «Scegli i piatti» qui sotto. Ogni correzione resta nel registro attività.</p>'
+            . '<p><button type="submit" class="btn btn-dark">Salva le correzioni</button></p></form></details>';
+    }
 }
 
 if ($tab === 'storico') {

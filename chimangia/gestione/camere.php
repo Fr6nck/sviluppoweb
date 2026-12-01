@@ -22,26 +22,33 @@ if (is_post()) {
                 pf_flash('error', 'Questa camera c\'è già.');
             } else {
                 q('INSERT INTO ' . t('rooms') . ' (venue_id, name, beds, note, active) VALUES (?, ?, ?, ?, 1)', [$vid, $name, $beds, clean_text(post('note'), 160)]);
+                pf_event($vid, 'camera_aggiunta', $name . ' · ' . $beds . ($beds === 1 ? ' posto' : ' posti'));
                 pf_flash('ok', 'Camera ' . $name . ' aggiunta.');
             }
             break;
         case 'salva':
             if ($name !== '') {
                 q('UPDATE ' . t('rooms') . ' SET name = ?, beds = ?, note = ?, active = ? WHERE id = ? AND venue_id = ?', [$name, $beds, clean_text(post('note'), 160), post('active') === '1' ? 1 : 0, $id, $vid]);
+                pf_event($vid, 'camera_modificata', $name . ' · ' . $beds . ($beds === 1 ? ' posto' : ' posti') . (post('active') === '1' ? '' : ' · non in uso'));
                 pf_flash('ok', 'Camera salvata.');
             }
             break;
         case 'elimina':
             q('UPDATE ' . t('nights') . ' SET room_id = NULL WHERE venue_id = ? AND room_id = ?', [$vid, $id]);
+            $rn = (string) q_value('SELECT name FROM ' . t('rooms') . ' WHERE id = ? AND venue_id = ?', [$id, $vid]);
             q('DELETE FROM ' . t('rooms') . ' WHERE id = ? AND venue_id = ?', [$id, $vid]);
+            pf_event($vid, 'camera_eliminata', $rn);
             pf_flash('info', 'Camera eliminata. Le notti che aveva tornano da assegnare.');
             break;
         case 'assegna':
             $g = guest_get($vid, (int) post('ospite'));
             if ($g) {
-                nights_assign($vid, (int) $g['id'], post('camera') !== '' ? (int) post('camera') : null);
+                [, $full] = nights_assign_checked($vid, (int) $g['id'], post('camera') !== '' ? (int) post('camera') : null);
                 pf_event($vid, 'camera_assegnata', guest_name($g));
                 pf_flash('ok', 'Notti di ' . guest_name($g) . ' confermate.');
+                if ($full) {
+                    pf_flash('warn', room_full_text($vid, (int) post('camera'), $full));
+                }
             }
             break;
     }

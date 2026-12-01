@@ -54,7 +54,7 @@ function range_short(string $from, string $to): string
  * Tabella "Registrazioni da confermare" (cruscotto e pagina dedicata). $back: pagina a cui tornare dopo l'azione.
  * Poche colonne, perché nel cruscotto sta accanto alle richieste: società sotto il nome, notti e pasti insieme.
  */
-function registrations_table(array $me, array $rows, string $back): string
+function registrations_table(array $me, array $rows, string $back, bool $bulk = false): string
 {
     $v = $me['venue'];
     $hotel = feature('hotel', $v);
@@ -64,7 +64,9 @@ function registrations_table(array $me, array $rows, string $back): string
         . (can('note', $me) ? '<th>Diete</th>' : '') . ($canRooms ? '<th>Camera</th>' : '') . '<th><span class="sr-only">Azioni</span></th></tr></thead><tbody>';
     foreach ($rows as $r) {
         $id = (int) $r['id'];
-        $h .= '<tr><td data-th="Ospite"><div class="person-cell">' . ui_avatar(guest_name($r)) . '<div><strong>' . e(guest_name($r)) . '</strong><span class="sub">' . e(phone_show((string) $r['phone'])) . '</span>';
+        $h .= '<tr><td data-th="Ospite"><div class="person-cell">'
+            . ($bulk ? '<label class="reg-pick"><input type="checkbox" name="ids[]" value="' . $id . '" form="conf-tutte"><span class="sr-only">Seleziona ' . e(guest_name($r)) . '</span></label>' : '')
+            . ui_avatar(guest_name($r)) . '<div><strong>' . e(guest_name($r)) . '</strong><span class="sub">' . e(phone_show((string) $r['phone'])) . '</span>';
         if (feature('societa', $v) && $r['company']) {
             $h .= '<span class="sub">' . icon('building', 14) . ' ' . e((string) $r['company']) . '</span>';
             if ($r['similar'] && can('societa', $me)) {

@@ -135,6 +135,17 @@
     $$('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
 
+  /* ---------- «Tutti / Nessuno» per un elenco di caselle ---------- */
+  $$('[data-tick]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var form = btn.closest('form') || d;
+      var on = btn.getAttribute('data-to') === '1';
+      $$('input[type=checkbox]', form).forEach(function (cb) {
+        if (cb.name === btn.getAttribute('data-tick') && !cb.disabled) { cb.checked = on; }
+      });
+    });
+  });
+
   /* ---------- Schede scorrevoli su telefono: quella aperta resta in vista ---------- */
   $$('.tabs-scroll [aria-current]').forEach(function (a) {
     var box = a.closest('.tabs-scroll');
