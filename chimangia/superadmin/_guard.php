@@ -68,33 +68,12 @@ function super_read_features(): array
 /** Tabella permessi × ruoli. $perms: "permesso:ruolo" => bool. I campi si chiamano perm[permesso:ruolo]. */
 function super_perm_matrix(array $perms): string
 {
-    $html = '<div class="table-wrap"><table class="table matrix"><thead><tr><th scope="col">Permesso</th>';
-    foreach (pf_roles() as $role) {
-        // Su schermi stretti resta la sigla; il nome intero rimane per i lettori di schermo.
-        $html .= '<th scope="col"><span class="m-long">' . e($role) . '</span><span class="m-short" aria-hidden="true">' . e(mb_substr($role, 0, 3)) . '.</span></th>';
-    }
-    $html .= '</tr></thead><tbody>';
-    foreach (pf_perms() as $p => $label) {
-        $html .= '<tr><td>' . e($label) . '</td>';
-        foreach (pf_roles() as $r => $role) {
-            $k = $p . ':' . $r;
-            $html .= '<td>' . ui_check('perm[' . $k . ']', '<span class="sr-only">' . e($label . ' · ' . $role) . '</span>', !empty($perms[$k])) . '</td>';
-        }
-        $html .= '</tr>';
-    }
-    return $html . '</tbody></table></div>';
+    return ui_perm_matrix($perms);
 }
 
 function super_read_perms(): array
 {
-    $in = is_array($_POST['perm'] ?? null) ? $_POST['perm'] : [];
-    $out = [];
-    foreach (array_keys(pf_perms()) as $p) {
-        foreach (array_keys(pf_roles()) as $r) {
-            $out[$p . ':' . $r] = isset($in[$p . ':' . $r]);
-        }
-    }
-    return $out;
+    return perm_matrix_read();
 }
 
 /**

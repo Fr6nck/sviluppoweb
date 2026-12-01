@@ -73,9 +73,17 @@ $reqByBooking = [];
 foreach (q('SELECT id, booking_id FROM ' . t('requests') . " WHERE venue_id = ? AND kind = 'variante' AND status = 'attesa' AND day = ? AND meal = ?", [$vid, $day, $meal])->fetchAll() as $r) {
     $reqByBooking[(int) $r['booking_id']] = (int) $r['id'];
 }
+// Con molti coperti l'elenco per persona diventa lunghissimo: ogni società si apre con un tocco.
+// Restano aperte da sole quelle con una variante da approvare.
+$fold = $c['total'] > 40;
 foreach ($k['groups'] as $g) {
     $n = count($g['people']);
-    echo '<section class="card"><div class="card-head"><h2>' . e($g['company']) . '</h2><p>' . $n . ($n === 1 ? ' persona' : ' persone') . '</p></div>';
+    $todo = count(array_filter($g['people'], static fn ($p) => $p['variant'] !== '' && $p['variant_status'] === 'attesa'));
+    $special = count(array_filter($g['people'], static fn ($p) => $p['variant'] !== '' || ($showNotes && $p['tags'])));
+    $sub = $n . ($n === 1 ? ' persona' : ' persone') . ($fold && $special ? ' · ' . $special . ' con diete, note o varianti' : '');
+    echo $fold
+        ? '<details class="card fold-card"' . ($todo ? ' open' : '') . '><summary class="card-head"><h2>' . e($g['company']) . '</h2><p>' . $sub . '</p></summary>'
+        : '<section class="card"><div class="card-head"><h2>' . e($g['company']) . '</h2><p>' . $sub . '</p></div>';
     if ($g['note'] !== '') {
         echo '<p class="co-note">' . icon('info', 16) . 'Nota società: ' . e($g['note']) . '</p>';
     }
@@ -102,6 +110,6 @@ foreach ($k['groups'] as $g) {
         }
         echo '</div>';
     }
-    echo '</div></section>';
+    echo '</div>' . ($fold ? '</details>' : '</section>');
 }
 ui_shell_end();

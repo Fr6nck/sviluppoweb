@@ -112,14 +112,17 @@ echo '</select><button type="submit" class="btn btn-line">' . icon('search', 18)
 
 echo '<section class="card">';
 if ($rows) {
-    echo '<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>Ospite</th><th>Cellulare</th>' . ($companies ? '<th>Società</th>' : '') . (can('note', $me) ? '<th>Diete e note</th>' : '') . '<th>Stato</th><th>Ultimo accesso</th></tr></thead><tbody>';
+    echo '<div class="table-wrap"><table class="table stack-sm compact-sm"><thead><tr><th>Ospite</th><th>Cellulare</th>' . ($companies ? '<th>Società</th>' : '') . (can('note', $me) ? '<th>Diete e note</th>' : '') . '<th>Stato</th><th>Ultimo accesso</th></tr></thead><tbody>';
     foreach ($rows as $r) {
-        echo '<tr><td data-th="Ospite"><a class="person-link" href="ospite.php?id=' . (int) $r['id'] . '">' . ui_avatar(guest_name($r)) . '<strong>' . e(guest_name($r)) . '</strong></a></td>'
-            . '<td data-th="Cellulare" class="nowrap">' . e(phone_show((string) $r['phone'])) . '</td>'
-            . ($companies ? '<td data-th="Società">' . e((string) ($r['company'] ?? '—')) . '</td>' : '')
-            . (can('note', $me) ? '<td data-th="Diete e note"><div class="tags">' . (ui_guest_tags(guest_tags($r)) ?: '<span class="muted">—</span>') . '</div></td>' : '')
+        // Su telefono restano nome (con società e cellulare sotto) e stato; il resto si vede aprendo la scheda.
+        $tags = can('note', $me) ? ui_guest_tags(guest_tags($r)) : '';
+        echo '<tr><td data-th="Ospite"><a class="person-link" href="ospite.php?id=' . (int) $r['id'] . '">' . ui_avatar(guest_name($r)) . '<span><strong>' . e(guest_name($r)) . '</strong>'
+            . '<span class="sub only-sm">' . e(trim((string) ($r['company'] ?? '') . ' · ' . phone_show((string) $r['phone']), ' ·')) . '</span></span></a></td>'
+            . '<td data-th="Cellulare" class="nowrap hide-sm">' . e(phone_show((string) $r['phone'])) . '</td>'
+            . ($companies ? '<td data-th="Società" class="hide-sm">' . e((string) ($r['company'] ?? '—')) . '</td>' : '')
+            . (can('note', $me) ? '<td data-th="Diete e note" class="' . ($tags !== '' ? 'wide-sm' : 'hide-sm') . '"><div class="tags">' . ($tags ?: '<span class="muted">—</span>') . '</div></td>' : '')
             . '<td data-th="Stato">' . ui_tag($statuses[$r['status']] ?? (string) $r['status'], ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$r['status']] ?? '') . '</td>'
-            . '<td data-th="Ultimo accesso">' . e($r['last_login_at'] ? data_it((string) $r['last_login_at']) : 'mai') . '</td></tr>';
+            . '<td data-th="Ultimo accesso" class="hide-sm">' . e($r['last_login_at'] ? data_it((string) $r['last_login_at']) : 'mai') . '</td></tr>';
     }
     $first = ($page - 1) * $perPage + 1;
     echo '</tbody></table></div><p class="small muted" data-total="' . $total . '">' . ($total === 1 ? '1 ospite' : $total . ' ospiti')

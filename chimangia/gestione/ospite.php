@@ -22,7 +22,9 @@ $meals = array_values(array_intersect(array_keys(PF_MEALS), (array) $v['settings
 
 if (is_post()) {
     pf_csrf_check();
-    $self = 'ospite.php?id=' . $id;
+    // Dopo l'azione si torna alla parte della scheda da cui è partita.
+    $back = ['pasti' => 'pasti', 'notti' => 'notti', 'togli_notte' => 'notti'][post('azione')] ?? 'dati';
+    $self = 'ospite.php?id=' . $id . '&t=' . $back;
     switch (post('azione')) {
         case 'salva':
             $first = clean_text(post('first_name'), 80);
@@ -132,11 +134,23 @@ if (is_post()) {
 }
 
 $statusTag = ui_tag(['confermato' => 'Confermato', 'attesa' => 'Da confermare', 'bloccato' => 'Sospeso'][$g['status']] ?? '', ['confermato' => 'ok', 'attesa' => 'zaff', 'bloccato' => 'err'][$g['status']] ?? '');
-ui_staff_start(guest_name($g), 'ospiti.php', ['eyebrow' => 'Scheda ospite' . ($g['company'] ? ' · ' . $g['company'] : ''), 'back' => 'ospiti.php', 'back_label' => 'Ospiti']);
+// Quattro parti, una alla volta: su telefono la scheda era una pagina sola lunga più di cinquemila pixel.
+$tabs = ['pasti' => 'Pasti', 'dati' => 'Dati e accesso'] + ($hotel ? ['notti' => 'Notti'] : []) + ['storico' => 'Storico'];
+$tab = isset($tabs[get_param('t')]) ? get_param('t') : ($g['status'] === 'attesa' ? 'dati' : 'pasti');
+$contact = (feature('whatsapp', $v) ? '<a class="btn btn-line" target="_blank" rel="noopener" href="' . e(phone_wa((string) $g['phone'])) . '">' . icon('message', 18) . 'WhatsApp</a>' : '')
+    . '<a class="btn btn-line" href="tel:' . e((string) $g['phone']) . '">' . icon('phone', 18) . 'Chiama</a>';
+ui_staff_start(guest_name($g), 'ospiti.php', ['eyebrow' => 'Scheda ospite' . ($g['company'] ? ' · ' . $g['company'] : ''), 'back' => 'ospiti.php', 'back_label' => 'Ospiti', 'actions' => $contact, 'narrow' => true]);
 echo '<div class="row">' . ui_avatar(guest_name($g), 'avatar-lg') . $statusTag . '<span class="muted small">Registrato il ' . e(data_it((string) $g['created_at'], false)) . ' · ultimo accesso: ' . e($g['last_login_at'] ? data_it((string) $g['last_login_at']) : 'mai') . '</span></div>';
+$seg = [];
+foreach ($tabs as $k => $label) {
+    $seg[] = ['ospite.php?id=' . $id . '&t=' . $k, $label, $k === $tab];
+}
+echo '<div class="tabs-scroll">' . ui_seg($seg, 'Parti della scheda') . '</div>';
+if ($g['status'] === 'attesa' && $tab !== 'dati') {
+    echo '<div class="info-line">' . icon('clock') . '<span>Registrazione da confermare: finché non la confermi i suoi pasti non arrivano in cucina. ' . ui_post_btn('ospite.php', ['azione' => 'conferma', 'id' => $id], 'Conferma', 'btn btn-small btn-dark') . '</span></div>';
+}
 
-echo '<div class="grid-2"><div class="stack">';
-
+if ($tab === 'dati') {
 /* ---------- Dati ---------- */
 echo '<section class="card"><div class="card-head"><h2>Dati</h2></div><form method="post" action="ospite.php" class="form" novalidate>' . csrf_field()
     . '<input type="hidden" name="azione" value="salva"><input type="hidden" name="id" value="' . $id . '"><div class="form-grid">'
@@ -159,6 +173,25 @@ if (feature('societa', $v)) {
     echo '</datalist>';
 }
 
+/* ---------- Azioni ---------- */
+$hc = guest_history_count($vid, $id);
+$lost = array_filter([$hc['meals'] ? ($hc['meals'] === 1 ? '1 pasto' : $hc['meals'] . ' pasti') : '', $hc['nights'] ? ($hc['nights'] === 1 ? '1 notte' : $hc['nights'] . ' notti') : '']);
+$delText = 'Eliminare per sempre ' . guest_name($g) . '?'
+    . ($lost ? ' Spariscono anche ' . implode(' e ', $lost) . ' dai riepiloghi, mesi passati compresi. Se vuoi solo che non acceda più, usa «Sospendi l\'accesso»: lo storico resta.' : ' Non si può annullare.');
+echo '<section class="card card-cream"><div class="card-head"><h2>Accesso</h2></div><div class="stack-s">';
+if ($g['status'] === 'attesa') {
+    echo ui_post_btn('ospite.php', ['azione' => 'conferma', 'id' => $id], 'Conferma la registrazione', 'btn btn-dark btn-block');
+}
+echo ui_post_btn('ospite.php', ['azione' => 'password', 'id' => $id], 'Dai una nuova password', 'btn btn-line btn-block', 'Creare una nuova password provvisoria? Quella attuale smette di funzionare.')
+    . ($g['status'] === 'bloccato'
+        ? ui_post_btn('ospite.php', ['azione' => 'riattiva', 'id' => $id], 'Riattiva l\'accesso', 'btn btn-line btn-block')
+        : ui_post_btn('ospite.php', ['azione' => 'sospendi', 'id' => $id], 'Sospendi l\'accesso', 'btn btn-line btn-block', 'Sospendere l\'accesso di ' . guest_name($g) . '? Non potrà più entrare né prenotare, e i suoi pasti e le sue notti da domani in poi vengono disdetti. Quelli di oggi e lo storico restano.'))
+    . ui_post_btn('ospite.php', ['azione' => 'elimina', 'id' => $id], 'Elimina l\'ospite', 'btn btn-danger btn-block', $delText)
+    . '</div></section>';
+
+}
+
+if ($tab === 'pasti') {
 /* ---------- Pasti per suo conto ---------- */
 $bk = bookings_of_guest($id, $days[0], $days[count($days) - 1]);
 echo '<section class="card"><div class="card-head"><h2>Pasti dei prossimi giorni</h2><p>Per chi prenota per telefono: valgono anche dopo l\'orario limite e non vengono disdetti se l\'ospite non risponde</p></div>'
@@ -189,6 +222,9 @@ foreach ($days as $d) {
 }
 echo '</div><p><button type="submit" class="btn btn-dark">Salva i pasti</button></p></form></section>';
 
+}
+
+if ($tab === 'notti') {
 /* ---------- Notti ---------- */
 if ($hotel) {
     $nights = q('SELECT n.*, r.name AS room FROM ' . t('nights') . ' n LEFT JOIN ' . t('rooms') . " r ON r.id = n.room_id WHERE n.guest_id = ? AND n.day >= ? AND n.status <> 'disdetta' ORDER BY n.day", [$id, today()])->fetchAll();
@@ -218,32 +254,13 @@ if ($hotel) {
     echo '</section>';
 }
 
-echo '</div><div class="stack">';
-
-/* ---------- Azioni ---------- */
-$hc = guest_history_count($vid, $id);
-$lost = array_filter([$hc['meals'] ? ($hc['meals'] === 1 ? '1 pasto' : $hc['meals'] . ' pasti') : '', $hc['nights'] ? ($hc['nights'] === 1 ? '1 notte' : $hc['nights'] . ' notti') : '']);
-$delText = 'Eliminare per sempre ' . guest_name($g) . '?'
-    . ($lost ? ' Spariscono anche ' . implode(' e ', $lost) . ' dai riepiloghi, mesi passati compresi. Se vuoi solo che non acceda più, usa «Sospendi l\'accesso»: lo storico resta.' : ' Non si può annullare.');
-echo '<section class="card card-cream"><div class="card-head"><h2>Azioni</h2></div><div class="stack-s">';
-if ($g['status'] === 'attesa') {
-    echo ui_post_btn('ospite.php', ['azione' => 'conferma', 'id' => $id], 'Conferma la registrazione', 'btn btn-dark btn-block');
 }
-if (feature('whatsapp', $v)) {
-    echo '<a class="btn btn-line btn-block" target="_blank" rel="noopener" href="' . e(phone_wa((string) $g['phone'])) . '">' . icon('message', 18) . 'Scrivi su WhatsApp</a>';
-}
-echo '<a class="btn btn-line btn-block" href="tel:' . e((string) $g['phone']) . '">' . icon('phone', 18) . 'Chiama ' . e(phone_show((string) $g['phone'])) . '</a>'
-    . ui_post_btn('ospite.php', ['azione' => 'password', 'id' => $id], 'Dai una nuova password', 'btn btn-line btn-block', 'Creare una nuova password provvisoria? Quella attuale smette di funzionare.')
-    . ($g['status'] === 'bloccato'
-        ? ui_post_btn('ospite.php', ['azione' => 'riattiva', 'id' => $id], 'Riattiva l\'accesso', 'btn btn-line btn-block')
-        : ui_post_btn('ospite.php', ['azione' => 'sospendi', 'id' => $id], 'Sospendi l\'accesso', 'btn btn-line btn-block', 'Sospendere l\'accesso di ' . guest_name($g) . '? Non potrà più entrare né prenotare, e i suoi pasti e le sue notti da domani in poi vengono disdetti. Quelli di oggi e lo storico restano.'))
-    . ui_post_btn('ospite.php', ['azione' => 'elimina', 'id' => $id], 'Elimina l\'ospite', 'btn btn-danger btn-block', $delText)
-    . '</div></section>';
 
+if ($tab === 'storico') {
 /* ---------- Storico ---------- */
 $money = (string) $v['settings']['price_mode'] !== 'nessuno';
-$hist = q('SELECT * FROM ' . t('bookings') . ' WHERE guest_id = ? AND day < ? ORDER BY day DESC, meal LIMIT 30', [$id, today()])->fetchAll();
-echo '<section class="card"><div class="card-head"><h2>Ultimi pasti</h2></div>';
+$hist = q('SELECT * FROM ' . t('bookings') . ' WHERE guest_id = ? AND day < ? ORDER BY day DESC, meal LIMIT 90', [$id, today()])->fetchAll();
+echo '<section class="card"><div class="card-head"><h2>Pasti passati</h2><p>Gli ultimi 90</p></div>';
 if ($hist) {
     echo '<div class="list-line">';
     foreach ($hist as $b) {
@@ -263,5 +280,6 @@ if ($hist) {
 } else {
     echo '<p class="muted small">Ancora nessun pasto passato.</p>';
 }
-echo '</section></div></div>';
+echo '</section>';
+}
 ui_shell_end();

@@ -18,6 +18,10 @@ if (!$v) {
     exit;
 }
 $self = 'cliente.php?id=' . $id;
+// La scheda è divisa in cinque parti: una sola alla volta, così su telefono non è una pagina infinita.
+$tabs = ['dati' => 'Dati e stato', 'funzioni' => 'Funzioni e permessi', 'staff' => 'Staff', 'attivita' => 'Attività', 'privacy' => 'Dati e privacy'];
+$tab = isset($tabs[get_param('t')]) ? get_param('t') : 'dati';
+$to = static fn (string $t): string => $self . ($t !== 'dati' ? '&t=' . $t : '');
 $plans = pf_plans();
 $form = [
     'name' => (string) $v['name'], 'kind' => (string) $v['kind'], 'email' => (string) $v['email'], 'phone' => (string) $v['phone'],
@@ -115,13 +119,13 @@ if (is_post()) {
             $on = array_keys(array_filter($features));
             pf_event($id, 'funzioni_aggiornate', count($on) . ' su ' . count($features) . ' accese: ' . implode(', ', $on));
             pf_flash('ok', 'Funzioni aggiornate: ' . count($on) . ' su ' . count($features) . ' accese.');
-            redirect($self . '#funzioni');
+            redirect($to('funzioni'));
             // no break
         case 'permessi':
             venue_patch($id, 'perms', super_read_perms());
             pf_event($id, 'permessi_aggiornati', 'matrice dei ruoli');
             pf_flash('ok', 'Permessi dei ruoli aggiornati.');
-            redirect($self . '#permessi');
+            redirect($to('funzioni') . '#permessi');
             // no break
         case 'password':
             $s = q_one('SELECT * FROM ' . t('staff') . ' WHERE id = ? AND venue_id = ? AND active = 1', [(int) post('staff'), $id]);
@@ -132,7 +136,45 @@ if (is_post()) {
             } else {
                 pf_flash('error', 'Utente non trovato o disattivato.');
             }
-            redirect($self . '#staff');
+            redirect($to('staff'));
+            // no break
+        case 'staff_email':
+            // L'email è il nome utente dello staff: se è stata scritta male alla registrazione, o cambia, la corregge il fornitore.
+            $s = q_one('SELECT * FROM ' . t('staff') . ' WHERE id = ? AND venue_id = ?', [(int) post('staff'), $id]);
+            $new = mb_strtolower(clean_text(post('email'), 190));
+            if (!$s) {
+                pf_flash('error', 'Utente non trovato.');
+            } elseif (!filter_var($new, FILTER_VALIDATE_EMAIL)) {
+                pf_flash('error', 'L\'indirizzo email non è valido.');
+            } elseif ($new === (string) $s['email']) {
+                pf_flash('info', 'L\'email è già questa.');
+            } elseif (q_value('SELECT 1 FROM ' . t('staff') . ' WHERE email = ? AND id <> ?', [$new, $s['id']])) {
+                pf_flash('error', 'Questa email è già usata da un altro utente dello staff (di questo o di un altro locale).');
+            } else {
+                q('UPDATE ' . t('staff') . ' SET email = ?, updated_at = ? WHERE id = ?', [$new, now(), $s['id']]);
+                login_clear('s:' . $s['email'], 's:' . $new);
+                pf_event($id, 'email_di_accesso_cambiata', $s['name'] . ': ' . $s['email'] . ' → ' . $new);
+                audit('piattaforma_staff_email', $v['name'] . ' · ' . $s['email'] . ' → ' . $new);
+                pf_flash('ok', $s['name'] . ' ora entra con ' . $new . '. La password resta la stessa: se serve, mandagli il collegamento per sceglierne una nuova.');
+            }
+            redirect($to('staff'));
+            // no break
+        case 'titolare':
+            // Passaggio di titolarità (cessione del locale, titolare registrato con l'account sbagliato).
+            $s = q_one('SELECT * FROM ' . t('staff') . ' WHERE id = ? AND venue_id = ? AND active = 1', [(int) post('staff'), $id]);
+            if (!$s || (int) $s['is_owner'] === 1) {
+                pf_flash('error', 'Scegli un utente attivo che non sia già il titolare.');
+            } else {
+                $old = (string) q_value('SELECT name FROM ' . t('staff') . ' WHERE venue_id = ? AND is_owner = 1', [$id]);
+                db()->beginTransaction();
+                q('UPDATE ' . t('staff') . " SET is_owner = 0, role = 'admin', updated_at = ? WHERE venue_id = ? AND is_owner = 1", [now(), $id]);
+                q('UPDATE ' . t('staff') . ' SET is_owner = 1, updated_at = ? WHERE id = ?', [now(), $s['id']]);
+                db()->commit();
+                pf_event($id, 'titolare_cambiato', ($old !== '' ? $old : '—') . ' → ' . $s['name']);
+                audit('piattaforma_titolare', $v['name'] . ' · ' . ($old !== '' ? $old : '—') . ' → ' . $s['name']);
+                pf_flash('ok', $s['name'] . ' è il nuovo titolare: ha tutti i permessi. ' . ($old !== '' ? $old . ' resta nello staff come Amministrazione.' : ''));
+            }
+            redirect($to('staff'));
             // no break
         case 'esporta':
             $data = venue_export($id);
@@ -149,7 +191,7 @@ if (is_post()) {
         case 'elimina':
             if (post('conferma') !== (string) $v['name']) {
                 pf_flash('error', 'Il nome scritto non corrisponde: il locale non è stato eliminato.');
-                redirect($self . '#elimina');
+                redirect($to('privacy') . '#elimina');
             }
             venue_delete($id);
             pf_event(null, 'locale_eliminato', $v['name'] . ' (' . $v['slug'] . ')');
@@ -170,29 +212,37 @@ $meals = (int) q_value(
     'SELECT COUNT(*) FROM ' . t('bookings') . " WHERE venue_id = ? AND day BETWEEN ? AND ? AND status IN ('prenotato', 'confermato')",
     [$id, day_add(today(), -30), today()]
 );
-$staff = q('SELECT id, name, email, role, is_owner, active, last_login_at FROM ' . t('staff') . ' WHERE venue_id = ? ORDER BY is_owner DESC, active DESC, name', [$id])->fetchAll();
-$lastLogin = (string) (q_value('SELECT MAX(last_login_at) FROM ' . t('staff') . ' WHERE venue_id = ?', [$id]) ?? '');
-$events = q('SELECT * FROM ' . t('events') . ' WHERE venue_id = ? ORDER BY id DESC LIMIT 30', [$id])->fetchAll();
 $days = venue_trial_days($v);
-$featuresOn = count(array_filter($v['features']));
+$mailFailed = (int) q_value('SELECT COUNT(*) FROM ' . t('outbox') . ' WHERE venue_id = ? AND sent_at IS NULL AND attempts >= 3', [$id]);
 
 $enter = '<form method="post" action="cliente.php" class="inline-form">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="azione" value="entra">'
     . '<button type="submit" class="btn btn-dark">' . icon('eye', 18) . 'Entra nel pannello</button></form>';
 ui_super_start($v['name'], 'index.php', [
-    'eyebrow' => 'Configurazione del cliente',
+    'eyebrow' => 'Scheda del cliente · ' . (pf_statuses()[$v['status']] ?? (string) $v['status']),
     'back' => 'index.php', 'back_label' => 'Clienti',
     'actions' => $enter,
 ]);
 $quick = static fn (string $az, string $label, string $class = 'btn btn-small btn-line', string $confirm = ''): string
     => ui_post_btn('cliente.php', ['id' => $id, 'azione' => $az], $label, $class, $confirm);
 
-echo '<div class="kpis">'
-    . ui_kpi('Stato', pf_statuses()[$v['status']] ?? (string) $v['status'], $days !== null ? ($days > 0 ? ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') : 'prova scaduta') : ($plans[$v['plan']][0] ?? ''), $v['status'] === 'attivo' ? 'navy' : ($v['status'] === 'prova' ? 'zaff' : ''))
-    . ui_kpi('Clienti del mese', $used, 'su ' . $limit . ' compresi nel piano')
-    . ui_kpi('Ospiti registrati', (int) $guests['n'], (int) $guests['wait'] > 0 ? (int) $guests['wait'] . ' da confermare' : 'tutti confermati')
-    . ui_kpi('Pasti prenotati', number_format($meals, 0, ',', '.'), 'negli ultimi 30 giorni')
-    . '</div>';
-?>
+$seg = [];
+foreach ($tabs as $k => $label) {
+    $seg[] = $k === 'attivita' && $mailFailed > 0 ? [$to($k), $label, $k === $tab, $mailFailed] : [$to($k), $label, $k === $tab];
+}
+echo '<div class="tabs-scroll">' . ui_seg($seg, 'Parti della scheda') . '</div>';
+
+/* =====================================================================
+ * Dati e stato
+ * ===================================================================== */
+if ($tab === 'dati') {
+    $lastLogin = (string) (q_value('SELECT MAX(last_login_at) FROM ' . t('staff') . ' WHERE venue_id = ?', [$id]) ?? '');
+    echo '<div class="kpis">'
+        . ui_kpi('Stato', pf_statuses()[$v['status']] ?? (string) $v['status'], $days !== null ? ($days > 0 ? ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') : 'prova scaduta') : ($plans[$v['plan']][0] ?? ''), $v['status'] === 'attivo' ? 'navy' : ($v['status'] === 'prova' ? 'zaff' : ''))
+        . ui_kpi('Clienti del mese', $used, 'su ' . $limit . ' compresi nel piano')
+        . ui_kpi('Ospiti registrati', (int) $guests['n'], (int) $guests['wait'] > 0 ? (int) $guests['wait'] . ' da confermare' : 'tutti confermati')
+        . ui_kpi('Pasti prenotati', number_format($meals, 0, ',', '.'), 'negli ultimi 30 giorni')
+        . '</div>';
+    ?>
 <div class="grid-2">
   <section class="card card-white" id="dati">
     <div class="card-head"><h2>Dati e stato</h2><p>Codice: <?= e($v['slug']) ?></p></div>
@@ -204,7 +254,7 @@ echo '<div class="kpis">'
       <div class="form-grid">
         <?= ui_field('name', 'Nome del locale', $form['name'], ['required' => true, 'attrs' => 'maxlength="160"']) ?>
         <?= ui_field('kind', 'Tipo di locale', $form['kind'], ['type' => 'select', 'options' => pf_kinds()]) ?>
-        <?= ui_field('email', 'Email del locale', $form['email'], ['type' => 'email', 'required' => true]) ?>
+        <?= ui_field('email', 'Email del locale', $form['email'], ['type' => 'email', 'required' => true, 'hint' => 'È il contatto del locale. L\'email con cui il titolare entra si cambia nella scheda Staff.']) ?>
         <?= ui_field('phone', 'Telefono', $form['phone'], ['type' => 'tel', 'attrs' => 'maxlength="40"']) ?>
         <?= ui_field('address', 'Indirizzo', $form['address'], ['attrs' => 'maxlength="255"']) ?>
         <?= ui_field('vat', 'Partita IVA', $form['vat'], ['attrs' => 'maxlength="40"']) ?>
@@ -212,7 +262,7 @@ echo '<div class="kpis">'
         <?= ui_field('billing', 'Fatturazione', $form['billing'], ['type' => 'select', 'options' => ['mensile' => 'Mensile', 'annuale' => 'Annuale']]) ?>
         <?= ui_field('status', 'Stato', $form['status'], ['type' => 'select', 'options' => pf_statuses()]) ?>
         <?= ui_field('trial', 'Fine della prova', $form['trial'], ['type' => 'date', 'hint' => 'Conta solo per i locali in prova.']) ?>
-        <?= ui_field('notes', 'Note interne', $form['notes'], ['type' => 'textarea', 'rows' => 4, 'class' => 'full', 'hint' => 'Le vede solo il fornitore, mai il locale.']) ?>
+        <?= ui_field('notes', 'Note interne', $form['notes'], ['type' => 'textarea', 'rows' => 4, 'class' => 'full', 'hint' => 'Le vede solo il fornitore, mai il locale: non entrano nemmeno nell\'esportazione dei dati.']) ?>
       </div>
       <div class="row"><button type="submit" class="btn btn-dark">Salva i dati</button></div>
     </form>
@@ -253,7 +303,15 @@ echo '<div class="kpis">'
     </section>
   </div>
 </div>
+    <?php
+}
 
+/* =====================================================================
+ * Funzioni e permessi
+ * ===================================================================== */
+if ($tab === 'funzioni') {
+    $featuresOn = count(array_filter($v['features']));
+    ?>
 <section class="card card-white" id="funzioni">
   <div class="card-head"><h2>Funzioni attive</h2><p><?= $featuresOn ?> su <?= count(pf_features()) ?> accese</p></div>
   <form method="post" action="cliente.php" class="form">
@@ -272,32 +330,71 @@ echo '<div class="kpis">'
     <input type="hidden" name="id" value="<?= $id ?>">
     <input type="hidden" name="azione" value="permessi">
     <?= super_perm_matrix($v['perms']) ?>
-    <p class="hint">Il titolare ha sempre tutti i permessi, qualunque cosa sia scritta qui: non può chiudersi fuori dal proprio pannello.</p>
+    <p class="hint">Il titolare ha sempre tutti i permessi, qualunque cosa sia scritta qui. Dalla 5.3 può regolare questa tabella anche lui, da «Staff e permessi» nel suo pannello.</p>
     <div class="row"><button type="submit" class="btn btn-dark">Salva i permessi</button></div>
   </form>
 </section>
+    <?php
+}
 
-<section class="card card-white" id="staff">
-  <div class="card-head"><h2>Staff del locale</h2><p><?= count($staff) ?> <?= count($staff) === 1 ? 'utente' : 'utenti' ?></p></div>
-  <?php if (!$staff): ?>
-    <?= ui_empty('Questo locale non ha utenti.', 'users') ?>
+/* =====================================================================
+ * Staff: accessi, email di accesso, titolare
+ * ===================================================================== */
+if ($tab === 'staff') {
+    $staff = q('SELECT id, name, email, role, is_owner, active, last_login_at FROM ' . t('staff') . ' WHERE venue_id = ? ORDER BY is_owner DESC, active DESC, name', [$id])->fetchAll();
+    echo '<section class="card card-white" id="staff"><div class="card-head"><h2>Staff del locale</h2><p>' . count($staff) . (count($staff) === 1 ? ' utente' : ' utenti') . '</p></div>';
+    if (!$staff) {
+        echo ui_empty('Questo locale non ha utenti.', 'users');
+    }
+    echo '<div class="list-line">';
+    foreach ($staff as $s) {
+        $sid = (int) $s['id'];
+        $owner = (int) $s['is_owner'] === 1;
+        $on = (int) $s['active'] === 1;
+        echo '<div class="staff-row" id="s' . $sid . '"><div class="row-between"><div class="person-cell">' . ui_avatar((string) $s['name']) . '<div><strong>' . e($s['name']) . '</strong>'
+            . '<span class="sub">' . e($s['email']) . ' · ultimo accesso: ' . e($s['last_login_at'] ? data_it((string) $s['last_login_at']) : 'mai') . '</span></div></div>'
+            . '<span class="tags">' . ($owner ? ui_tag('Titolare', 'zaff') : ui_tag(pf_roles()[$s['role']] ?? (string) $s['role'])) . ($on ? '' : ui_tag('Disattivato', 'soft')) . '</span></div>'
+            . '<details class="fold-inline"><summary>Assistenza</summary><div class="stack-s">'
+            . '<form method="post" action="cliente.php" class="row">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="azione" value="staff_email"><input type="hidden" name="staff" value="' . $sid . '">'
+            . '<label class="sr-only" for="em' . $sid . '">Email di accesso di ' . e($s['name']) . '</label><input class="grow" type="email" id="em' . $sid . '" name="email" value="' . e($s['email']) . '" required maxlength="190" autocomplete="off">'
+            . '<button type="submit" class="btn btn-small btn-line">Cambia l\'email di accesso</button></form><div class="row">'
+            . ($on ? ui_post_btn('cliente.php', ['id' => $id, 'azione' => 'password', 'staff' => $sid], icon('key', 16) . 'Invia il collegamento per la password') : '')
+            . ($on && !$owner ? ui_post_btn('cliente.php', ['id' => $id, 'azione' => 'titolare', 'staff' => $sid], 'Rendi titolare', 'btn btn-small btn-line',
+                'Rendere ' . $s['name'] . ' titolare di ' . $v['name'] . '? Avrà tutti i permessi; il titolare di adesso resta nello staff come Amministrazione.') : '')
+            . '</div></div></details></div>';
+    }
+    echo '</div><p class="hint">L\'email è il nome con cui ogni persona entra. Cambiarla non cambia la password. Per aggiungere o togliere persone si entra nel pannello del locale, in «Staff e permessi».</p></section>';
+}
+
+/* =====================================================================
+ * Attività: eventi ed email del locale
+ * ===================================================================== */
+if ($tab === 'attivita') {
+    $events = q('SELECT * FROM ' . t('events') . ' WHERE venue_id = ? ORDER BY id DESC LIMIT 30', [$id])->fetchAll();
+    $mails = q('SELECT * FROM ' . t('outbox') . ' WHERE venue_id = ? ORDER BY id DESC LIMIT 30', [$id])->fetchAll();
+    ?>
+<section class="card" id="email">
+  <div class="card-head"><h2>Email del locale</h2><p>Le ultime 30 · restano 30 giorni</p></div>
+  <?php if (!$mails): ?>
+    <?= ui_empty('Nessuna email in coda o spedita di recente per questo locale.', 'message') ?>
   <?php else: ?>
   <div class="table-wrap">
     <table class="table stack-sm">
-      <thead><tr><th scope="col">Nome</th><th scope="col">Email</th><th scope="col">Ruolo</th><th scope="col">Ultimo accesso</th><th scope="col"><span class="sr-only">Azioni</span></th></tr></thead>
+      <thead><tr><th scope="col">Quando</th><th scope="col">A</th><th scope="col">Oggetto</th><th scope="col">Esito</th></tr></thead>
       <tbody>
-      <?php foreach ($staff as $s): ?>
+      <?php foreach ($mails as $m): ?>
         <tr>
-          <td data-th="Nome"><strong><?= e($s['name']) ?></strong></td>
-          <td data-th="Email"><?= e($s['email']) ?></td>
-          <td data-th="Ruolo"><span class="tags"><?= (int) $s['is_owner'] === 1 ? ui_tag('Titolare', 'zaff') : ui_tag(pf_roles()[$s['role']] ?? (string) $s['role']) ?><?= (int) $s['active'] === 1 ? '' : ui_tag('Disattivato', 'soft') ?></span></td>
-          <td data-th="Ultimo accesso"><?= e($s['last_login_at'] ? data_it((string) $s['last_login_at']) : 'mai') ?></td>
-          <td class="actions"><?= (int) $s['active'] === 1 ? ui_post_btn('cliente.php', ['id' => $id, 'azione' => 'password', 'staff' => (int) $s['id']], icon('key', 16) . 'Invia collegamento password') : '' ?></td>
+          <td data-th="Quando" class="nowrap"><?= e(data_it((string) $m['created_at'])) ?></td>
+          <td data-th="A"><?= e((string) $m['to_email']) ?></td>
+          <td data-th="Oggetto"><?= e((string) $m['subject']) ?></td>
+          <td data-th="Esito"><?= $m['sent_at'] !== null ? ui_tag('Spedita alle ' . date('H:i', (int) strtotime((string) $m['sent_at'])), 'ok')
+              : ((int) $m['attempts'] >= 3 ? ui_tag('Non riuscita', 'err') . '<span class="sub">' . e((string) $m['error']) . '</span>' : ui_tag('In coda', 'zaff') . ((string) $m['error'] !== '' ? '<span class="sub">' . e((string) $m['error']) . '</span>' : '')) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   </div>
+  <?php if ($mailFailed > 0): ?><p class="hint">Le email non riuscite si rimettono in coda da <a href="sistema.php#email">Sistema</a>.</p><?php endif; ?>
   <?php endif; ?>
 </section>
 
@@ -323,16 +420,23 @@ echo '<div class="kpis">'
   </div>
   <?php endif; ?>
 </section>
+    <?php
+}
 
+/* =====================================================================
+ * Dati e privacy: esportazione ed eliminazione
+ * ===================================================================== */
+if ($tab === 'privacy') {
+    ?>
 <div class="grid-even">
   <section class="card">
     <div class="card-head"><h2>Esporta i dati</h2></div>
-    <p class="small muted">Un file JSON con tutto ciò che riguarda il locale: staff, ospiti, società, camere, menù, prenotazioni, richieste e registro. Le password non sono comprese.</p>
+    <p class="small muted">Un file JSON con tutto ciò che riguarda il locale: staff, ospiti, società, camere, menù, prenotazioni, richieste e registro. Le password e le tue note interne non sono comprese: lo puoi consegnare al cliente così com'è.</p>
     <div class="row actions-row"><?= $quick('esporta', icon('download', 16) . 'Scarica il file JSON') ?></div>
   </section>
   <section class="card danger" id="elimina">
     <div class="card-head"><h2>Elimina il locale</h2></div>
-    <p class="small">Cancella per sempre il locale con staff, ospiti, menù, prenotazioni e foto. Non si può annullare: prima scarica i dati.</p>
+    <p class="small">Cancella per sempre il locale con staff, ospiti, menù, prenotazioni e foto. Non si può annullare: prima scarica i dati. Le copie nei backup già fatti restano finché quei backup non vengono eliminati.</p>
     <form method="post" action="cliente.php" class="form" data-confirm="Eliminare per sempre <?= e($v['name']) ?> con tutti i suoi dati?">
       <?= csrf_field() ?>
       <input type="hidden" name="id" value="<?= $id ?>">
@@ -342,5 +446,6 @@ echo '<div class="kpis">'
     </form>
   </section>
 </div>
-<?php
+    <?php
+}
 ui_shell_end();

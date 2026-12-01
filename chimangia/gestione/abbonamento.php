@@ -9,6 +9,12 @@ $me = staff_require();
 $v = $me['venue'];
 $vid = (int) $v['id'];
 if ((int) $me['is_owner'] !== 1 && $me['role'] !== 'admin') {
+    if (!venue_live($v)) {
+        $owner = (string) q_value('SELECT name FROM ' . t('staff') . ' WHERE venue_id = ? AND is_owner = 1', [$vid]);
+        ui_die('Servizio sospeso', ($v['status'] === 'prova' ? 'Il periodo di prova di ' . $v['name'] . ' è terminato' : 'Il servizio di ' . $v['name'] . ' è sospeso')
+            . ': per ora il pannello non si può usare e gli ospiti non possono prenotare. Per riattivarlo serve il titolare' . ($owner !== '' ? ' (' . $owner . ')' : '')
+            . ': avvisalo. I dati sono al sicuro e tornano com\'erano appena il piano è attivo.', 403, ['profilo.php', 'Il mio profilo']);
+    }
     ui_die('Accesso non consentito', 'L\'abbonamento lo gestisce il titolare.', 403);
 }
 $plans = pf_plans();

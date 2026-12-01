@@ -346,6 +346,14 @@ dialog.confirm[open] { animation: pop-in .28s var(--ease); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 
 /* ---------- Barra delle azioni che resta in vista ---------- */
+.tabs-scroll { overflow-x: auto; scrollbar-width: none; margin: 0 -4px 4px; padding: 4px; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-scroll .seg { flex-wrap: nowrap; width: max-content; }
+.tabs-scroll .seg a { white-space: nowrap; }
+.staff-row { display: flex; flex-direction: column; gap: 8px; }
+.fold-inline > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--tenue); text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.fold-inline > summary::-webkit-details-marker { display: none; }
+.fold-inline[open] > summary { margin-bottom: 10px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
 .pager-label { font-size: 14px; color: var(--tenue); min-width: 9ch; text-align: center; }
 .pager .round-gap { width: 44px; height: 44px; }
@@ -711,6 +719,24 @@ button.tag, .inline-form > .tag { border: 0; font-family: inherit; cursor: point
 .g-main .action-bar { margin: 0 -2px; }
 .pf-guest .action-bar { bottom: calc(86px + env(safe-area-inset-bottom)); }
 
+.only-sm { display: none; }
+.fold-card > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
+.fold-card > summary::-webkit-details-marker { display: none; }
+.fold-card > summary::after { content: ''; width: 9px; height: 9px; margin-left: 10px; flex-shrink: 0; border-right: 2px solid var(--tenue); border-bottom: 2px solid var(--tenue); transform: rotate(-45deg); transition: transform .2s ease; }
+.fold-card[open] > summary::after { transform: rotate(45deg); }
+.fold-card[open] > summary { margin-bottom: 14px; }
+@media (max-width: 640px) { .only-sm { display: block; } .hide-phone { display: none; } }
+.found { padding: 14px 16px; border-radius: 16px; background: var(--tile); margin-bottom: 14px; }
+/* Elenchi lunghi su telefono: una riga per voce (nome a sinistra, stato a destra), senza le colonne secondarie. */
+@media (max-width: 640px) {
+  .compact-sm tbody { gap: 6px !important; }
+  table.table.compact-sm tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 10px 12px; border-radius: 14px; }
+  table.table.compact-sm td { width: auto; padding: 0; }
+  table.table.compact-sm td[data-th]::before { content: none; }
+  table.table.compact-sm td:first-child { flex: 1 1 55%; min-width: 0; }
+  table.table.compact-sm td.hide-sm { display: none; }
+  table.table.compact-sm td.wide-sm { flex: 1 1 100%; }
+}
 /* Tabelle su telefono: ogni riga diventa una scheda bianca. */
 @media (max-width: 640px) {
   .stack-sm tbody { display: flex; flex-direction: column; gap: 10px; }

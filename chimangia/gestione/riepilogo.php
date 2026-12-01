@@ -54,17 +54,17 @@ if (!$r['companies']) {
     echo ui_empty('In questo mese non ci sono pasti né notti.', 'chart');
 } else {
     $cols = 5 + ($hotel ? 1 : 0) + ($money ? 1 : 0);
-    echo '<div class="table-wrap"><table class="table"><thead><tr><th>Ospite</th><th class="num">Pranzi</th><th class="num">Cene</th><th class="num">Pasti</th>' . ($hotel ? '<th class="num">Notti</th>' : '') . ($money ? '<th class="num">Importo</th>' : '') . '</tr></thead><tbody>';
+    echo '<div class="table-wrap"><table class="table"><thead><tr><th>Ospite</th><th class="num hide-phone">Pranzi</th><th class="num hide-phone">Cene</th><th class="num">Pasti</th>' . ($hotel ? '<th class="num">Notti</th>' : '') . ($money ? '<th class="num">Importo</th>' : '') . '</tr></thead><tbody>';
     foreach ($r['companies'] as $c) {
-        echo '<tr class="table-group"><td>' . e((string) $c['name']) . ' <span class="muted small">· ' . count($c['guests']) . (count($c['guests']) === 1 ? ' ospite' : ' ospiti') . '</span></td><td class="num">' . $c['pranzi'] . '</td><td class="num">' . $c['cene'] . '</td><td class="num">' . $c['pasti'] . '</td>'
+        echo '<tr class="table-group"><td>' . e((string) $c['name']) . ' <span class="muted small">· ' . count($c['guests']) . (count($c['guests']) === 1 ? ' ospite' : ' ospiti') . '</span></td><td class="num hide-phone">' . $c['pranzi'] . '</td><td class="num hide-phone">' . $c['cene'] . '</td><td class="num">' . $c['pasti'] . '</td>'
             . ($hotel ? '<td class="num">' . $c['notti'] . '</td>' : '') . ($money ? '<td class="num">' . e(euro($c['totale'])) . '</td>' : '') . '</tr>';
         foreach ($c['guests'] as $g) {
-            echo '<tr><td><a href="ospite.php?id=' . $g['id'] . '">' . e($g['name']) . '</a></td><td class="num">' . $g['pranzi'] . '</td><td class="num">' . $g['cene'] . '</td><td class="num">' . $g['pasti'] . '</td>'
+            echo '<tr><td><a href="ospite.php?id=' . $g['id'] . '">' . e($g['name']) . '</a></td><td class="num hide-phone">' . $g['pranzi'] . '</td><td class="num hide-phone">' . $g['cene'] . '</td><td class="num">' . $g['pasti'] . '</td>'
                 . ($hotel ? '<td class="num">' . $g['notti'] . '</td>' : '')
                 . ($money ? '<td class="num">' . e(euro($g['totale'])) . ($g['senza'] > 0 ? '<br><small class="muted">' . $g['senza'] . ' senza importo</small>' : '') . '</td>' : '') . '</tr>';
         }
     }
-    echo '</tbody><tfoot><tr><td>Totale</td><td class="num">' . $tt['pranzi'] . '</td><td class="num">' . $tt['cene'] . '</td><td class="num">' . $tt['pasti'] . '</td>' . ($hotel ? '<td class="num">' . $tt['notti'] . '</td>' : '')
+    echo '</tbody><tfoot><tr><td>Totale</td><td class="num hide-phone">' . $tt['pranzi'] . '</td><td class="num hide-phone">' . $tt['cene'] . '</td><td class="num">' . $tt['pasti'] . '</td>' . ($hotel ? '<td class="num">' . $tt['notti'] . '</td>' : '')
         . ($money ? '<td class="num">' . e(euro($tt['totale'])) . '</td>' : '') . '</tr></tfoot></table></div>';
 }
 echo '<p class="small muted">Contano i pasti confermati e quelli prenotati e non disdetti, fino a ' . e(day_it($r['to'], 'short')) . ', e le notti confermate. Ogni pasto resta alla società che l\'ospite aveva quel giorno: '

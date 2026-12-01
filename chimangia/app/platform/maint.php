@@ -327,6 +327,7 @@ function venue_export(int $venueId): array
     if (!$venue) {
         return [];
     }
+    unset($venue['notes']);      // note interne del fornitore: non sono dati del cliente
     $out = ['esportato_il' => now(), 'versione' => CM_VERSION, 'locale' => $venue];
     foreach (PF_VENUE_TABLES as $table) {
         if ($table === 'outbox') {
@@ -342,14 +343,33 @@ function venue_export(int $venueId): array
     return $out;
 }
 
-/** Elimina il locale con tutti i suoi dati e le foto dei menù. Irreversibile. */
+/**
+ * Elimina il locale con tutti i suoi dati e le foto dei menù. Irreversibile.
+ * Le righe si cancellano in un'unica transazione (o tutte o nessuna); le foto solo dopo, a cancellazione riuscita.
+ */
 function venue_delete(int $venueId): void
 {
-    foreach (q('SELECT photo FROM ' . t('menus') . " WHERE venue_id = ? AND photo <> ''", [$venueId])->fetchAll(PDO::FETCH_COLUMN) as $photo) {
+    $photos = q('SELECT photo FROM ' . t('menus') . " WHERE venue_id = ? AND photo <> ''", [$venueId])->fetchAll(PDO::FETCH_COLUMN);
+    $pdo = db();
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
+    try {
+        foreach (PF_VENUE_TABLES as $table) {
+            q('DELETE FROM ' . t($table) . ' WHERE venue_id = ?', [$venueId]);
+        }
+        q('DELETE FROM ' . t('venues') . ' WHERE id = ?', [$venueId]);
+        if ($own) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($own) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    foreach ($photos as $photo) {
         pf_image_delete((string) $photo);
     }
-    foreach (PF_VENUE_TABLES as $table) {
-        q('DELETE FROM ' . t($table) . ' WHERE venue_id = ?', [$venueId]);
-    }
-    q('DELETE FROM ' . t('venues') . ' WHERE id = ?', [$venueId]);
 }

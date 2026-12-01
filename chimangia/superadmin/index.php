@@ -112,6 +112,28 @@ $rows = q(
      FROM ' . t('venues') . ' v WHERE ' . $sqlWhere . ' ORDER BY v.created_at DESC, v.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per),
     $args
 )->fetchAll();
+// Assistenza: la stessa ricerca trova anche chi lavora nei locali e gli ospiti, ovunque siano registrati.
+$staffHits = [];
+$guestHits = [];
+if (mb_strlen($text) >= 3) {
+    $staffHits = q(
+        'SELECT s.id, s.name, s.email, s.is_owner, s.venue_id, v.name AS venue FROM ' . t('staff') . ' s JOIN ' . t('venues') . ' v ON v.id = s.venue_id
+         WHERE s.name LIKE ? OR s.email LIKE ? ORDER BY s.name LIMIT 20',
+        [$like, $like]
+    )->fetchAll();
+    $cond = ["CONCAT(g.first_name, ' ', g.last_name) LIKE ?", "CONCAT(g.last_name, ' ', g.first_name) LIKE ?", 'g.email LIKE ?'];
+    $vals = [$like, $like, $like];
+    $digits = preg_replace('/\D/', '', $text) ?? '';
+    if (strlen($digits) >= 4) {
+        $cond[] = 'g.phone LIKE ?';
+        $vals[] = '%' . (strlen($digits) >= 11 && str_starts_with($digits, '39') ? substr($digits, 2) : $digits) . '%';
+    }
+    $guestHits = q(
+        'SELECT g.id, g.first_name, g.last_name, g.phone, g.status, g.venue_id, v.name AS venue FROM ' . t('guests') . ' g JOIN ' . t('venues') . ' v ON v.id = g.venue_id
+         WHERE ' . implode(' OR ', $cond) . ' ORDER BY g.last_name, g.first_name LIMIT 20',
+        $vals
+    )->fetchAll();
+}
 $plans = pf_plans();
 $qs = static fn (int $p): string => 'index.php?' . http_build_query(array_filter(['q' => $text, 'stato' => $state, 'p' => $p > 1 ? $p : null], static fn ($x) => $x !== null && $x !== ''));
 
@@ -129,6 +151,89 @@ echo '<div class="kpis">'
     . ui_kpi('Pasti prenotati', number_format($meals, 0, ',', '.'), 'negli ultimi 30 giorni')
     . '</div>';
 
+?>
+<details class="card card-cream fold"<?= $error !== '' ? ' open' : '' ?>>
+  <summary>Nuovo cliente</summary>
+  <?php if ($error !== ''): ?><div class="notice notice-error" role="alert"><?= e($error) ?></div><?php endif; ?>
+  <form method="post" action="index.php" class="form" novalidate data-once>
+    <?= csrf_field() ?>
+    <input type="hidden" name="azione" value="nuovo">
+    <div class="form-grid">
+      <?= ui_field('venue', 'Nome del locale', $new['venue'], ['required' => true, 'attrs' => 'maxlength="160"']) ?>
+      <?= ui_field('kind', 'Tipo di locale', $new['kind'], ['type' => 'select', 'options' => pf_kinds()]) ?>
+      <?= ui_field('owner', 'Nome e cognome del titolare', $new['owner'], ['required' => true, 'attrs' => 'maxlength="120"']) ?>
+      <?= ui_field('email', 'Email del titolare', $new['email'], ['type' => 'email', 'required' => true, 'hint' => 'Riceve il collegamento per scegliere la password.']) ?>
+      <?= ui_field('status', 'Parte come', $new['status'], ['type' => 'select', 'options' => ['prova' => 'In prova (' . (int) setting('pf_trial_days', PF_TRIAL_DAYS) . ' giorni)', 'attivo' => 'Attivo da subito']]) ?>
+      <?= ui_switch('hotel', 'Modulo Hotel', $new['hotel'], 'Notti di pernotto e camere') ?>
+    </div>
+    <div class="row"><button type="submit" class="btn btn-dark"><?= icon('plus', 18) ?>Crea il locale</button></div>
+  </form>
+</details>
+
+<section class="card card-white">
+  <div class="card-head">
+    <h2>Locali</h2>
+    <p><?= $total ?> <?= $total === 1 ? 'locale' : 'locali' ?><?= $text !== '' || $state !== '' ? ' con questi filtri' : '' ?></p>
+  </div>
+  <form method="get" action="index.php" class="row filters" role="search">
+    <label class="sr-only" for="q">Cerca un locale, una persona dello staff o un ospite</label>
+    <input class="grow" type="search" id="q" name="q" value="<?= e($text) ?>" placeholder="Locale, email dello staff, nome o cellulare di un ospite">
+    <label class="sr-only" for="stato">Stato</label>
+    <select class="grow" id="stato" name="stato" data-autosubmit>
+      <option value="">Tutti gli stati</option>
+      <?php foreach (pf_statuses() + ['scadute' => 'Prove scadute'] as $k => $label): ?>
+      <option value="<?= e($k) ?>"<?= $state === $k ? ' selected' : '' ?>><?= e($label) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <button type="submit" class="btn btn-line"><?= icon('search', 18) ?>Cerca</button>
+    <?php if ($text !== '' || $state !== ''): ?><a class="btn btn-small btn-line" href="index.php">Togli i filtri</a><?php endif; ?>
+  </form>
+  <?php if ($staffHits || $guestHits): ?>
+  <div class="found" id="persone">
+    <p class="label">Persone trovate</p>
+    <div class="list-line">
+      <?php foreach ($staffHits as $h): ?>
+      <div class="row-between"><span><strong><?= e($h['name']) ?></strong> <span class="muted small"><?= e($h['email']) ?></span></span>
+        <span class="tags"><?= ui_tag((int) $h['is_owner'] === 1 ? 'Titolare' : 'Staff', (int) $h['is_owner'] === 1 ? 'zaff' : '') ?><a href="cliente.php?id=<?= (int) $h['venue_id'] ?>&amp;t=staff#s<?= (int) $h['id'] ?>"><?= e($h['venue']) ?></a></span></div>
+      <?php endforeach; ?>
+      <?php foreach ($guestHits as $h): ?>
+      <div class="row-between"><span><strong><?= e(guest_name($h)) ?></strong> <span class="muted small"><?= e(phone_show((string) $h['phone'])) ?></span></span>
+        <span class="tags"><?= ui_tag(['confermato' => 'Ospite', 'attesa' => 'Ospite da confermare', 'bloccato' => 'Ospite sospeso'][$h['status']] ?? 'Ospite', 'soft') ?><a href="cliente.php?id=<?= (int) $h['venue_id'] ?>"><?= e($h['venue']) ?></a></span></div>
+      <?php endforeach; ?>
+    </div>
+    <p class="hint">Fino a 20 persone dello staff e 20 ospiti. Per aprire la scheda di un ospite entra nel pannello del suo locale.</p>
+  </div>
+  <?php endif; ?>
+  <?php if (!$rows): ?>
+    <?= ui_empty($text !== '' || $state !== '' ? 'Nessun locale corrisponde a questi filtri.' : 'Non ci sono ancora locali. Creane uno qui sopra, oppure aspetta la prima registrazione dal sito.', 'building') ?>
+  <?php else: ?>
+  <div class="table-wrap">
+    <table class="table stack-sm compact-sm">
+      <thead><tr><th scope="col">Locale</th><th scope="col">Tipo</th><th scope="col">Stato</th><th scope="col">Piano</th><th scope="col">Prova</th><th scope="col" class="num">Clienti del mese</th><th scope="col" class="num">Ospiti</th><th scope="col">Creato</th></tr></thead>
+      <tbody>
+      <?php foreach ($rows as $v):
+          $limit = (int) ($plans[$v['plan']][1] ?? 0);
+          $used = venue_usage((int) $v['id']);
+          $days = venue_trial_days($v);
+          ?>
+        <tr>
+          <td data-th="Locale"><a href="cliente.php?id=<?= (int) $v['id'] ?>"><strong><?= e($v['name']) ?></strong></a><?= venue_is_demo($v) ? ' ' . ui_tag('Demo', 'zaff') : '' ?><span class="sub"><?= e($v['slug']) ?><?= $v['email_verified_at'] === null ? ' · email da confermare' : '' ?></span></td>
+          <td data-th="Tipo" class="hide-sm"><?= e(pf_kinds()[$v['kind']] ?? $v['kind']) ?></td>
+          <td data-th="Stato"><?= super_status_tag($v) ?></td>
+          <td data-th="Piano" class="hide-sm"><?= e($plans[$v['plan']][0] ?? $v['plan']) ?><span class="sub"><?= e($v['billing']) ?></span></td>
+          <td data-th="Prova" class="hide-sm"><?php if ($v['status'] === 'prova' && $v['trial_ends_at'] !== null): ?><?= e(data_it((string) $v['trial_ends_at'], false)) ?><span class="sub"><?= $days > 0 ? ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') : 'scaduta' ?></span><?php else: ?>—<?php endif; ?></td>
+          <td data-th="Clienti del mese" class="num hide-sm"><?= $limit > 0 && $used > $limit ? ui_tag($used . ' su ' . $limit, 'err') : e($used . ' su ' . $limit) ?></td>
+          <td data-th="Ospiti" class="num hide-sm"><?= (int) $v['guests'] ?></td>
+          <td data-th="Creato" class="nowrap hide-sm"><?= e(data_it((string) $v['created_at'], false)) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?= ui_pager($page, $pages, 'index.php?' . http_build_query(array_filter(['q' => $text, 'stato' => $state], static fn ($x) => $x !== '')) . ($text !== '' || $state !== '' ? '&' : '') . 'p=') ?>
+  <?php endif; ?>
+</section>
+<?php
 /* ---------- Locale demo ---------- */
 $demo = demo_info();
 echo '<section class="card card-navy" id="demo" aria-labelledby="demo-t"><div class="card-head"><h2 id="demo-t">Locale demo</h2><p>'
@@ -158,79 +263,4 @@ if ($demo) {
         . '<div>' . ui_post_btn('index.php', ['azione' => 'demo_crea'], icon('plus', 16) . 'Crea il locale demo', 'btn btn-zaff') . '</div></div>';
 }
 echo '</section>';
-?>
-<details class="card card-cream fold"<?= $error !== '' ? ' open' : '' ?>>
-  <summary>Nuovo cliente</summary>
-  <?php if ($error !== ''): ?><div class="notice notice-error" role="alert"><?= e($error) ?></div><?php endif; ?>
-  <form method="post" action="index.php" class="form" novalidate data-once>
-    <?= csrf_field() ?>
-    <input type="hidden" name="azione" value="nuovo">
-    <div class="form-grid">
-      <?= ui_field('venue', 'Nome del locale', $new['venue'], ['required' => true, 'attrs' => 'maxlength="160"']) ?>
-      <?= ui_field('kind', 'Tipo di locale', $new['kind'], ['type' => 'select', 'options' => pf_kinds()]) ?>
-      <?= ui_field('owner', 'Nome e cognome del titolare', $new['owner'], ['required' => true, 'attrs' => 'maxlength="120"']) ?>
-      <?= ui_field('email', 'Email del titolare', $new['email'], ['type' => 'email', 'required' => true, 'hint' => 'Riceve il collegamento per scegliere la password.']) ?>
-      <?= ui_field('status', 'Parte come', $new['status'], ['type' => 'select', 'options' => ['prova' => 'In prova (' . (int) setting('pf_trial_days', PF_TRIAL_DAYS) . ' giorni)', 'attivo' => 'Attivo da subito']]) ?>
-      <?= ui_switch('hotel', 'Modulo Hotel', $new['hotel'], 'Notti di pernotto e camere') ?>
-    </div>
-    <div class="row"><button type="submit" class="btn btn-dark"><?= icon('plus', 18) ?>Crea il locale</button></div>
-  </form>
-</details>
-
-<section class="card card-white">
-  <div class="card-head">
-    <h2>Locali</h2>
-    <p><?= $total ?> <?= $total === 1 ? 'locale' : 'locali' ?><?= $text !== '' || $state !== '' ? ' con questi filtri' : '' ?></p>
-  </div>
-  <form method="get" action="index.php" class="row filters" role="search">
-    <label class="sr-only" for="q">Cerca per nome, codice o email</label>
-    <input class="grow" type="search" id="q" name="q" value="<?= e($text) ?>" placeholder="Cerca per nome, codice o email">
-    <label class="sr-only" for="stato">Stato</label>
-    <select class="grow" id="stato" name="stato" data-autosubmit>
-      <option value="">Tutti gli stati</option>
-      <?php foreach (pf_statuses() + ['scadute' => 'Prove scadute'] as $k => $label): ?>
-      <option value="<?= e($k) ?>"<?= $state === $k ? ' selected' : '' ?>><?= e($label) ?></option>
-      <?php endforeach; ?>
-    </select>
-    <button type="submit" class="btn btn-line"><?= icon('search', 18) ?>Cerca</button>
-    <?php if ($text !== '' || $state !== ''): ?><a class="btn btn-small btn-line" href="index.php">Togli i filtri</a><?php endif; ?>
-  </form>
-  <?php if (!$rows): ?>
-    <?= ui_empty($text !== '' || $state !== '' ? 'Nessun locale corrisponde a questi filtri.' : 'Non ci sono ancora locali. Creane uno qui sopra, oppure aspetta la prima registrazione dal sito.', 'building') ?>
-  <?php else: ?>
-  <div class="table-wrap">
-    <table class="table stack-sm">
-      <thead><tr><th scope="col">Locale</th><th scope="col">Tipo</th><th scope="col">Stato</th><th scope="col">Piano</th><th scope="col">Prova</th><th scope="col" class="num">Clienti del mese</th><th scope="col" class="num">Ospiti</th><th scope="col">Creato</th></tr></thead>
-      <tbody>
-      <?php foreach ($rows as $v):
-          $limit = (int) ($plans[$v['plan']][1] ?? 0);
-          $used = venue_usage((int) $v['id']);
-          $days = venue_trial_days($v);
-          ?>
-        <tr>
-          <td data-th="Locale"><a href="cliente.php?id=<?= (int) $v['id'] ?>"><strong><?= e($v['name']) ?></strong></a><?= venue_is_demo($v) ? ' ' . ui_tag('Demo', 'zaff') : '' ?><span class="sub"><?= e($v['slug']) ?><?= $v['email_verified_at'] === null ? ' · email da confermare' : '' ?></span></td>
-          <td data-th="Tipo"><?= e(pf_kinds()[$v['kind']] ?? $v['kind']) ?></td>
-          <td data-th="Stato"><?= super_status_tag($v) ?></td>
-          <td data-th="Piano"><?= e($plans[$v['plan']][0] ?? $v['plan']) ?><span class="sub"><?= e($v['billing']) ?></span></td>
-          <td data-th="Prova"><?php if ($v['status'] === 'prova' && $v['trial_ends_at'] !== null): ?><?= e(data_it((string) $v['trial_ends_at'], false)) ?><span class="sub"><?= $days > 0 ? ($days === 1 ? 'manca 1 giorno' : 'mancano ' . $days . ' giorni') : 'scaduta' ?></span><?php else: ?>—<?php endif; ?></td>
-          <td data-th="Clienti del mese" class="num"><?= $limit > 0 && $used > $limit ? ui_tag($used . ' su ' . $limit, 'err') : e($used . ' su ' . $limit) ?></td>
-          <td data-th="Ospiti" class="num"><?= (int) $v['guests'] ?></td>
-          <td data-th="Creato" class="nowrap"><?= e(data_it((string) $v['created_at'], false)) ?></td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <?php if ($pages > 1): ?>
-  <nav class="pager" aria-label="Pagine">
-    <span>Pagina <?= $page ?> di <?= $pages ?></span>
-    <span class="row">
-      <?php if ($page > 1): ?><a class="btn btn-small btn-line" href="<?= e($qs($page - 1)) ?>"><?= icon('chev-left', 16) ?>Precedente</a><?php endif; ?>
-      <?php if ($page < $pages): ?><a class="btn btn-small btn-line" href="<?= e($qs($page + 1)) ?>">Successiva<?= icon('chev-right', 16) ?></a><?php endif; ?>
-    </span>
-  </nav>
-  <?php endif; ?>
-  <?php endif; ?>
-</section>
-<?php
 ui_shell_end();

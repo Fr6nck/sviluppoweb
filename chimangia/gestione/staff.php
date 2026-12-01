@@ -15,6 +15,17 @@ if (is_post()) {
     $id = (int) post('id');
     $target = $id ? q_one('SELECT * FROM ' . t('staff') . ' WHERE id = ? AND venue_id = ?', [$id, $vid]) : null;
     switch (post('azione')) {
+        case 'permessi':
+            // Solo il titolare: chi gestisce lo staff con un ruolo non deve potersi dare da solo altri permessi.
+            if ((int) $me['is_owner'] !== 1) {
+                pf_flash('error', 'I permessi dei ruoli li cambia solo il titolare.');
+                break;
+            }
+            venue_patch($vid, 'perms', perm_matrix_read());
+            pf_event($vid, 'permessi_aggiornati', 'dal titolare');
+            pf_flash('ok', 'Permessi aggiornati: valgono da subito per chi ha quel ruolo.');
+            redirect('staff.php#permessi');
+            // no break
         case 'nuovo':
             $name = clean_text(post('name'), 120);
             $email = mb_strtolower(post('email'));
@@ -61,7 +72,7 @@ if (is_post()) {
 }
 
 $rows = q('SELECT * FROM ' . t('staff') . ' WHERE venue_id = ? ORDER BY is_owner DESC, name', [$vid])->fetchAll();
-ui_staff_start('Lo *staff*', 'staff.php', ['lead' => 'Ognuno entra con la sua email e vede solo quello che gli serve.']);
+ui_staff_start('Staff e *permessi*', 'staff.php', ['lead' => 'Ognuno entra con la sua email e vede solo quello che gli serve.']);
 
 echo '<div class="grid-2"><section class="card"><div class="card-head"><h2>Chi può entrare</h2></div><div class="list-line">';
 foreach ($rows as $r) {
@@ -88,17 +99,27 @@ echo '<div class="stack"><section class="card card-cream"><div class="card-head"
     . ui_field('email', 'Email', '', ['type' => 'email', 'required' => true, 'hint' => 'Riceve un collegamento per scegliere la password.'])
     . ui_field('role', 'Ruolo', 'reception', ['type' => 'select', 'options' => $roles]) . '<div><button type="submit" class="btn btn-dark">' . icon('plus', 18) . 'Aggiungi</button></div></form></section>';
 
-echo '<section class="card"><div class="card-head"><h2>Cosa può fare ogni ruolo</h2></div><div class="table-wrap"><table class="table matrix"><thead><tr><th>Permesso</th>';
-foreach ($roles as $lab) {
-    echo '<th>' . e($lab) . '</th>';
-}
-echo '</tr></thead><tbody>';
-foreach (pf_perms() as $p => $lab) {
-    echo '<tr><td>' . e($lab) . '</td>';
-    foreach (array_keys($roles) as $role) {
-        echo '<td>' . (!empty($v['perms'][$p . ':' . $role]) ? icon('check', 18) . '<span class="sr-only">sì</span>' : '<span class="muted">—</span><span class="sr-only">no</span>') . '</td>';
+echo '</div></div>';
+
+echo '<section class="card" id="permessi"><div class="card-head"><h2>Cosa può fare ogni ruolo</h2><p>' . ((int) $me['is_owner'] === 1 ? 'Spunta per dare il permesso, togli per negarlo' : 'Li regola il titolare') . '</p></div>';
+if ((int) $me['is_owner'] === 1) {
+    echo '<form method="post" action="staff.php" class="form">' . csrf_field() . '<input type="hidden" name="azione" value="permessi">' . ui_perm_matrix((array) $v['perms'])
+        . '<p class="hint">Tu, come titolare, hai sempre tutti i permessi. Una pagina compare nel menu di una persona solo se il suo ruolo ha il permesso che le serve.</p>'
+        . '<div class="row"><button type="submit" class="btn btn-dark">Salva i permessi</button></div></form>';
+} else {
+    echo '<div class="table-wrap"><table class="table matrix"><thead><tr><th>Permesso</th>';
+    foreach ($roles as $lab) {
+        echo '<th>' . e($lab) . '</th>';
     }
-    echo '</tr>';
+    echo '</tr></thead><tbody>';
+    foreach (pf_perms() as $p => $lab) {
+        echo '<tr><td>' . e($lab) . '</td>';
+        foreach (array_keys($roles) as $role) {
+            echo '<td>' . (!empty($v['perms'][$p . ':' . $role]) ? icon('check', 18) . '<span class="sr-only">sì</span>' : '<span class="muted">—</span><span class="sr-only">no</span>') . '</td>';
+        }
+        echo '</tr>';
+    }
+    echo '</tbody></table></div>';
 }
-echo '</tbody></table></div><p class="small muted">Per cambiare i permessi di un ruolo scrivici: li regoliamo noi per il tuo locale.</p></section></div></div>';
+echo '</section>';
 ui_shell_end();

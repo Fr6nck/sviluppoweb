@@ -548,12 +548,13 @@ function ui_plain_page(string $title, string $html): void
         . '<h1>' . ui_title($title) . '</h1>' . $html . '</main></body></html>';
 }
 
-function ui_die(string $title, string $text, int $code = 200): never
+/** $link: [indirizzo, etichetta] del pulsante di ritorno (per le pagine in cui «indietro» riporterebbe allo stesso messaggio). */
+function ui_die(string $title, string $text, int $code = 200, array $link = ['index.php', 'Torna indietro']): never
 {
     if ($code !== 200) {
         http_response_code($code);
     }
-    ui_plain_page($title, '<p class="lead">' . e($text) . '</p><p><a class="btn btn-line" href="index.php">' . icon('back', 16) . 'Torna indietro</a></p>');
+    ui_plain_page($title, '<p class="lead">' . e($text) . '</p><p><a class="btn btn-line" href="' . e((string) $link[0]) . '">' . icon('back', 16) . e((string) $link[1]) . '</a></p>');
     exit;
 }
 
@@ -667,6 +668,39 @@ function ui_post_btn(string $action, array $fields, string $label, string $class
         $html .= '<input type="hidden" name="' . e((string) $k) . '" value="' . e((string) $v) . '">';
     }
     return $html . '<button type="submit" class="' . e($class) . '">' . $label . '</button></form>';
+}
+
+/** Tabella permesso × ruolo con le caselle da spuntare. */
+function ui_perm_matrix(array $perms): string
+{
+    $html = '<div class="table-wrap"><table class="table matrix"><thead><tr><th scope="col">Permesso</th>';
+    foreach (pf_roles() as $role) {
+        // Su schermi stretti resta la sigla; il nome intero rimane per i lettori di schermo.
+        $html .= '<th scope="col"><span class="m-long">' . e($role) . '</span><span class="m-short" aria-hidden="true">' . e(mb_substr($role, 0, 3)) . '.</span></th>';
+    }
+    $html .= '</tr></thead><tbody>';
+    foreach (pf_perms() as $p => $label) {
+        $html .= '<tr><td>' . e($label) . '</td>';
+        foreach (pf_roles() as $r => $role) {
+            $k = $p . ':' . $r;
+            $html .= '<td>' . ui_check('perm[' . $k . ']', '<span class="sr-only">' . e($label . ' · ' . $role) . '</span>', !empty($perms[$k])) . '</td>';
+        }
+        $html .= '</tr>';
+    }
+    return $html . '</tbody></table></div>';
+}
+
+/** Legge la tabella dei permessi inviata con il modulo: "permesso:ruolo" => bool, per tutte le combinazioni. */
+function perm_matrix_read(): array
+{
+    $in = is_array($_POST['perm'] ?? null) ? $_POST['perm'] : [];
+    $out = [];
+    foreach (array_keys(pf_perms()) as $p) {
+        foreach (array_keys(pf_roles()) as $r) {
+            $out[$p . ':' . $r] = isset($in[$p . ':' . $r]);
+        }
+    }
+    return $out;
 }
 
 /** Pagine di un elenco lungo: precedente, «Pagina 2 di 17», successiva. $base finisce con "pag=". */
