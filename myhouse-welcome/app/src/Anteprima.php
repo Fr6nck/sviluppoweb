@@ -19,7 +19,8 @@ final class Anteprima
 {
     public const L = 1200;
     public const A = 630;
-    private const VERSIONE = 1;
+    /** 9Y · 2: il marchio «Welcome MyHouse» (le anteprime salvate prima si rifanno da sole). */
+    private const VERSIONE = 2;
 
     public static function cartella(): string { return MHW_APP . '/storage/anteprime'; }
 
@@ -87,7 +88,7 @@ final class Anteprima
         return $img;
     }
 
-    /** Il marchio «welcome myhouse» in bianco, in basso a destra (assets/email/marchio-email.png). */
+    /** Il marchio «Welcome MyHouse» in bianco, in basso a destra (assets/email/marchio-email.png). */
     private static function marchio(\GdImage $img): void
     {
         $f = MHW_APP . '/public/assets/email/marchio-email.png';

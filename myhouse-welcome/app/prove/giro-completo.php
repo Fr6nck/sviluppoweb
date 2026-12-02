@@ -409,7 +409,7 @@ prova('7A · indirizzi puliti: il link di conferma è senza index.php', $lv !== 
 $html7 = glob("$DOVE/app/storage/logs/email/*.html") ?: [];
 $ultima = $html7 ? (string) file_get_contents(end($html7)) : '';
 prova('8A · l\'email in HTML: marchio come immagine (senza index.php), titolo e testo centrati, un bottone, link in chiaro, piede con P.IVA e link',
-      preg_match('#<img src="cid:marchio" width="282" height="42" alt="welcome myhouse"#', $ultima) === 1   // 9C: il marchio viaggia dentro l'email
+      preg_match('#<img src="cid:marchio" width="282" height="42" alt="Welcome MyHouse"#', $ultima) === 1   // 9C: il marchio viaggia dentro l'email
       && !preg_match('#index\.php/assets/email#', $ultima) && str_contains((string) @file_get_contents(substr(end($html7), 0, -5) . '.eml'), 'Content-ID: <marchio>') && str_contains($ultima, 'font-size:30px;line-height:36px;color:#231b12;text-align:center')
       && str_contains($ultima, 'Conferma la tua email') && substr_count($ultima, 'background:#b4451f') === 1 && str_contains($ultima, htmlspecialchars($lv))
       && str_contains($ultima, '>Assistenza</a>') && str_contains($ultima, '/privacy"') && str_contains($ultima, 'P.IVA') && !str_contains($ultima, 'social-'));
@@ -5699,7 +5699,7 @@ prova('9F·2 · nella vetrina il marchio DEMO è un link alla home del sito con 
       && preg_match('#<a class="demo-tag demo-tag--link" href="[^"]+/" title="Torna a [^"]+">Demo</a>#', $r['body']) === 1 && str_contains($r['body'], '<b>Questa è una guida di esempio</b>')
       && str_contains($r['body'], '>Torna al sito</a>') && str_contains($r['body'], '/registrati">Crea la tua guida</a>'));
 $r = $ospite->get('/g/' . $vet9f['slug'] . '/benvenuto?l=de');
-prova('9F·2 · nella copertina il marchio «welcome myhouse · DEMO» è un link, e sotto «Entra» la riga in tedesco', preg_match('#<a href="[^"]+/" title="Zurück zu [^"]+"[^>]*class="rise row"#', $r['body']) === 1
+prova('9F·2 · nella copertina il marchio «Welcome MyHouse · DEMO» è un link, e sotto «Entra» la riga in tedesco', preg_match('#<a href="[^"]+/" title="Zurück zu [^"]+"[^>]*class="rise row"#', $r['body']) === 1
       && str_contains($r['body'], 'Dies ist ein Beispiel-Guide') && str_contains($r['body'], 'Zurück zur Website') && str_contains($r['body'], 'Erstelle deinen Guide'));
 $veraSlug = (string) val("SELECT slug FROM properties WHERE is_demo = 0 AND status = 'published' AND archived_at IS NULL ORDER BY id LIMIT 1");
 $r = $ospite->get('/g/' . $veraSlug . '?l=it');
@@ -9141,8 +9141,8 @@ capitolo('9W · Welcome MyHouse, sconto della promo per sempre, prezzi di prima 
 $pagine9w = ['/' => $ospite->get('/')['body'], '/en' => $ospite->get('/en')['body'], '/domande' => $ospite->get('/domande')['body'], '/termini' => $ospite->get('/termini')['body'],
              '/pannello' => $lucia->get('/pannello')['body'], 'guida' => $ospite->get('/g/' . $slugV)['body']];
 $vecchio9w = array_keys(array_filter($pagine9w, fn($h) => (bool) preg_match('/myhouse welcome/i', $h)));
-prova('9W · 1 · «welcome myhouse» nel logo del sito e del pannello, «Welcome MyHouse» nei testi; «MyHouse Welcome» non c\'è più (home, /en, domande, Termini, pannello, guida)',
-      !$vecchio9w && str_contains($pagine9w['/'], '<span>welcome myhouse</span>') && str_contains($pagine9w['/pannello'], '<span>welcome myhouse</span>')
+prova('9W · 1 · «Welcome MyHouse» nel logo del sito e del pannello (9Y: con W, M e H maiuscole, come chiesto), «Welcome MyHouse» nei testi; «MyHouse Welcome» non c\'è più (home, /en, domande, Termini, pannello, guida)',
+      !$vecchio9w && str_contains($pagine9w['/'], '<span>Welcome MyHouse</span>') && str_contains($pagine9w['/pannello'], '<span>Welcome MyHouse</span>') && !str_contains($pagine9w['/'], 'welcome myhouse<')
       && str_contains($pagine9w['/termini'], 'Welcome MyHouse'), implode(', ', $vecchio9w));
 $mig9w = 'require "' . $DOVE . '/app/migrations/073_welcome_myhouse_9w.php";';
 $c9n('MHW\Db::run("DELETE FROM site_texts WHERE chiave = \'promo.bottone\'"); MHW\Db::insert("site_texts", ["chiave" => "promo.bottone", "valore" => "Prova MyHouse Welcome", "updated_at" => "2026-11-27"]); echo "ok";');

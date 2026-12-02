@@ -61,7 +61,7 @@ $lingueBottoni = function () use ($coppia, $en): string {
           return $h;
       }; ?>
 <header class="topbar topbar--sito"><div class="wrap">
-  <a class="brand" href="<?= b() . ($en ? '/en' : '/') ?>"><?= Icon::brand(26) ?><span>welcome myhouse</span></a>
+  <a class="brand" href="<?= b() . ($en ? '/en' : '/') ?>"><?= Icon::brand(26) ?><span>Welcome MyHouse</span></a>
   <nav class="nav topbar__nav" aria-label="Sito">
     <?php foreach ($voci as [$h, $t]): ?><a href="<?= b() . $h ?>"><?= $t ?></a><?php endforeach; ?>
   </nav>

@@ -17,7 +17,7 @@
 <body class="cms">
 <main class="wrap" style="max-width:<?= Support::e($larghezza ?? '520px') ?>;padding-top:40px;padding-bottom:48px">
   <div class="spread spread--mid">
-    <a class="brand" href="<?= b() . ($enB ? '/en' : '/') ?>"><?= Icon::brand(26) ?><span>welcome myhouse</span></a>
+    <a class="brand" href="<?= b() . ($enB ? '/en' : '/') ?>"><?= Icon::brand(26) ?><span>Welcome MyHouse</span></a>
     <?php include __DIR__ . '/_tema-bottone.php'; ?>
   </div>
   <?php if ($f): ?><p class="note note--<?= $f['kind'] === 'err' ? 'err' : 'ok' ?>" style="margin-top:24px" role="status"><?= Support::e($f['msg']) ?></p><?php endif; ?>

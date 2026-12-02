@@ -168,7 +168,7 @@ $navigazione = function () use ($admin, $generale, $gruppiAdmin, $attiva, $guida
 <?php if ($conLato): ?>
 <div class="app">
   <aside class="lato" aria-label="Navigazione">
-    <a class="lato__marchio" href="<?= b() ?>/<?= $admin ? 'admin' : 'pannello' ?>"><?= Icon::brand(26) ?><span>welcome myhouse</span></a>
+    <a class="lato__marchio" href="<?= b() ?>/<?= $admin ? 'admin' : 'pannello' ?>"><?= Icon::brand(26) ?><span>Welcome MyHouse</span></a>
     <?php if ($admin): ?><span class="tag lato__tag">Amministrazione</span><?php endif; ?>
     <?php $navigazione(); ?>
   </aside>
@@ -176,12 +176,12 @@ $navigazione = function () use ($admin, $generale, $gruppiAdmin, $attiva, $guida
   <div class="tela">
     <header class="tela__testa">
       <div class="tela__telefono">
-        <a class="brand" href="<?= b() ?>/<?= $admin ? 'admin' : 'pannello' ?>"><?= Icon::brand(24) ?><span>welcome myhouse</span></a>
+        <a class="brand" href="<?= b() ?>/<?= $admin ? 'admin' : 'pannello' ?>"><?= Icon::brand(24) ?><span>Welcome MyHouse</span></a>
         <details class="cassetto">
           <summary class="icon-btn" aria-label="Menu"><?= Icon::svg('menu', 20, 2) ?></summary>
           <div class="cassetto__pannello lato">
             <div class="cassetto__testa">
-              <span class="lato__marchio"><?= Icon::brand(24) ?><span>welcome myhouse</span></span>
+              <span class="lato__marchio"><?= Icon::brand(24) ?><span>Welcome MyHouse</span></span>
               <button type="button" class="icon-btn cassetto__chiudi" aria-label="Chiudi il menu" onclick="this.closest('details').open=false"><?= Icon::svg('close', 18, 2) ?></button>
             </div>
             <?php $navigazione(); ?>
@@ -255,7 +255,7 @@ $navigazione = function () use ($admin, $generale, $gruppiAdmin, $attiva, $guida
     <?php endif; ?>
 <?php else: ?>
 <header class="topbar"><div class="wrap">
-  <a class="brand" href="<?= b() ?>/<?= $u ? ($admin ? 'admin' : 'pannello') : '' ?>"><?= Icon::brand(26) ?><span>welcome myhouse</span></a>
+  <a class="brand" href="<?= b() ?>/<?= $u ? ($admin ? 'admin' : 'pannello') : '' ?>"><?= Icon::brand(26) ?><span>Welcome MyHouse</span></a>
   <div class="row" style="gap:10px">
     <?php if ($soloPassi): ?>
       <a class="btn btn--quiet btn--sm propbar__dopo" href="<?= b() ?>/pannello/<?= (int) $prop['id'] ?>"><?= t('Continua dopo') ?></a>

@@ -1,5 +1,13 @@
 # Changelog — Welcome MyHouse
 
+## v2 · 9Y (aggiunta): il logo dice «Welcome MyHouse» (2 dicembre 2026)
+
+Nessuna migrazione. Decisione del titolare: la scritta del logo è **«Welcome MyHouse»**, con W, M e H maiuscole (dalla 9W era «welcome myhouse», tutto minuscolo).
+
+- Testata del sito, pagine legali, accesso e registrazione, pannello e Amministrazione (barra laterale e telefono), schermata d'ingresso della guida dell'ospite, testo alternativo del marchio nelle email.
+- Immagini rifatte con la scritta nuova (stesso carattere, stessa misura e posizione): il marchio delle email (`assets/email/marchio-email.png`), l'immagine per la condivisione dei link (`assets/og.jpg`) e le tre schermate del pannello nella home (`assets/foto/pannello-1/2/3.webp`). I PDF in `documenti/` avevano già «Welcome MyHouse».
+- Le guide già pubblicate mostrano la scritta nuova da sole (la schermata d'ingresso non sta nell'istantanea della guida); le immagini di anteprima dei loro link (`anteprima.jpg`) si rifanno con il marchio nuovo (`Anteprima::VERSIONE` = 2). WhatsApp e Facebook tengono per un po' quelle già viste.
+
 ## v2 · 9Y: il Blog (30 novembre 2026)
 
 Migrazione **075** (solo tabelle nuove: `blog_articoli`, `blog_testi`, `blog_slug_vecchi`, `blog_categorie`, `blog_tag`, `blog_articoli_tag`, `blog_media`, `blog_revisioni`, `blog_impostazioni`; SQLite e MySQL). Decisioni del titolare del 30 novembre: niente commenti; italiano e, se c'è, inglese; scrive solo l'amministrazione (un nome d'autore); l'intelligenza artificiale come assistente, che non pubblica mai da sola.
