@@ -80,7 +80,7 @@ Nei testi brevi si possono usare due segnaposto:
 ### Ruoli della console
 Dalla 5.3 il pannello del sito e il super admin sono una console sola, con un solo menu e tre ruoli.
 - **Fornitore:** tutto. È l'unico che vede i clienti della piattaforma, i loro dati, il sistema e i backup del database.
-- **Amministratore del sito:** contenuti, utenti (redattori e amministratori del sito), email e impostazioni, backup dei contenuti e registro delle azioni. Non entra nei locali.
+- **Amministratore del sito:** contenuti, redattori, conservazione delle richieste e manutenzione del sito, backup dei contenuti e registro delle azioni sul sito. Non entra nei locali e non cambia il server di posta né i destinatari delle notifiche: da lì passano i collegamenti per reimpostare le password di tutti, fornitore compreso.
 - **Redattore:** contenuti, prezzi, domande frequenti, richieste, immagini e storico.
 
 Con l'aggiornamento alla 5.3 chi era «Amministratore» diventa Fornitore (prima quel ruolo apriva già il super admin: non perde nulla). Se vuoi dare a qualcuno solo il sito, portalo ad «Amministratore del sito» da *Utenti*. Deve restare sempre almeno un Fornitore attivo.
@@ -228,6 +228,8 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
 
+La 5.4.1 è un aggiornamento di sicurezza, senza tabelle nuove (vedi *Sicurezza*). Chi è collegato resta dentro; da quel momento cambiare una password chiude le altre sessioni. L'amministratore del sito non vede più le impostazioni della posta: le cambia il Fornitore. Le password provvisorie degli ospiti diventano di 8 caratteri e il download delle password importate parte da un pulsante.
+
 La 5.4 aggiunge colonne a locali, staff, menù e una tabella per i coperti senza registrazione. I menù già pubblicati risultano già ricordati, così dopo l'aggiornamento non parte una raffica di promemoria. I locali attivi non hanno una data di scadenza finché non la imposti tu (*Pagato fino al* nella scheda del cliente): fino ad allora non ricevono promemoria e non vengono sospesi.
 
 La 5.3 cambia i ruoli della console: chi era «Amministratore» diventa «Fornitore» (vedi *Ruoli della console*).
@@ -277,35 +279,47 @@ Lo zip finisce in `dist/`. Sono esclusi `config.php`, i file caricati, cache, lo
 ---
 
 ## 8. Sicurezza
-- **Database e output:** query preparate ovunque ed escape di tutto l'output.
-- **CSRF:** token su ogni modulo e azione dei pannelli e dell'area ospiti. I moduli pubblici usano un token firmato senza cookie.
-- **Registrazioni:** CAPTCHA senza servizi esterni (la sfida viaggia cifrata nel modulo, vale 15 minuti e un solo tentativo), campo esca, tempo minimo, limite per connessione.
-- **Locali separati:** ogni dato porta l'identificativo del locale e ogni lettura o modifica lo controlla; staff e ospiti hanno sessioni distinte da quella del pannello del sito.
-- **Ruoli e permessi:** controllati lato server su ogni pagina e azione, anche nel pannello del locale.
+
+### Come è protetta
+- **Database e output:** query preparate ovunque (nessun valore scritto dentro le query) ed escape di tutto l'output. L'editor dei contenuti accetta solo grassetto, corsivo, elenchi e link sicuri.
+- **CSRF:** token su ogni modulo e azione dei pannelli e dell'area ospiti. I moduli di accesso usano un token firmato e rifiutano gli invii che arrivano da un altro sito.
+- **Registrazioni:** CAPTCHA senza servizi esterni (la sfida viaggia cifrata nel modulo, vale 15 minuti e un solo tentativo; le cifre sono disegnate a pezzi con tratti di disturbo simili), campo esca, tempo minimo, limite per connessione. Il modulo non rivela se un'email è già registrata prima del CAPTCHA.
+- **Locali separati:** ogni dato porta l'identificativo del locale e ogni lettura o modifica lo controlla; staff e ospiti hanno sessioni distinte da quella della console.
+- **Ruoli e permessi:** controllati lato server su ogni pagina e azione.
+  - Nel pannello del locale chi non è titolare dà e modifica solo ruoli che non hanno più permessi del suo, e non cambia il proprio.
+  - Nella console l'amministratore del sito gestisce i redattori; amministratori e fornitori li gestisce il Fornitore. Server di posta, destinatari delle notifiche, dati dei clienti e loro registro sono solo del Fornitore.
 - **Accesso:**
-  - password con `password_hash`;
-  - blocco di 15 minuti dopo 5 tentativi errati;
-  - sessione con cookie `HttpOnly`, `Secure` (su HTTPS) e `SameSite=Lax`, ID rigenerato al login;
-  - scadenza dopo 30 minuti di inattività;
-  - link di recupero password monouso, valido un'ora.
+  - password con `password_hash`; per un account che non esiste si verifica comunque un hash, così dai tempi non si capisce quali account ci sono;
+  - blocco di 15 minuti dopo 5 tentativi errati per account (per gli ospiti un solo conteggio per cellulare) e limiti per connessione (gli indirizzi IPv6 contano per rete /64);
+  - cookie di sessione `HttpOnly`, `Secure` (su HTTPS) e `SameSite=Lax`, ID rigenerato al login;
+  - quando una password cambia (dal profilo, dal recupero o dalla reception) le altre sessioni di quella persona si chiudono;
+  - console: 30 minuti di inattività, una settimana al massimo; pannello del locale: 8 ore di inattività, due settimane al massimo; ingresso di assistenza del fornitore: due ore, e si chiude se il fornitore viene disattivato;
+  - collegamenti di recupero monouso e a scadenza; vale solo l'ultimo mandato, e cambiare password o email annulla quelli vecchi;
+  - password provvisorie degli ospiti di 8 caratteri; cambiare l'email dell'ospite chiede la password.
 - **Header:**
-  - Content-Security-Policy senza script inline, sia sul sito sia sul pannello;
-  - `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`;
-  - il pannello è sempre `noindex`.
+  - Content-Security-Policy senza script né stili inline, su sito, console, pannelli e area ospiti;
+  - `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`; `Strict-Transport-Security` quando il sito è in HTTPS;
+  - console e pannelli sono sempre `noindex`.
 - **`.htaccess`:**
   - bloccano `app/`, `storage/`, `design/`, `config.php`, log e backup;
   - chiudono `install/` dopo l'installazione;
   - in `uploads/` impediscono l'esecuzione di PHP e servono solo immagini.
-- **Modulo contatti:**
-  - honeypot e token firmato;
-  - tempo minimo di compilazione;
-  - limite di invii per IP (gli IP sono salvati solo come hash).
-- **Immagini caricate:**
-  - tipo reale controllato;
-  - nome casuale;
-  - ricodificate (vengono eliminati i metadati);
-  - SVG non ammessi.
+- **Modulo contatti:** honeypot e token firmato, tempo minimo di compilazione, limite di invii per IP (gli IP sono salvati solo come hash).
+- **Immagini caricate:** tipo reale controllato, al massimo 40 megapixel, nome casuale, ricodificate (vengono eliminati i metadati); un file che non si apre come immagine viene rifiutato; SVG non ammessi.
+- **Esportazioni CSV:** le celle che inizierebbero una formula di Excel vengono neutralizzate.
+- **Backup del database:** nome con 32 cifre casuali, impossibile da indovinare.
 - **Errori:** finiscono nel log della cartella dati e non vengono mai mostrati al pubblico.
+
+### Cosa conviene fare sull'hosting
+- **HTTPS sempre**, con il reindirizzamento da http attivo nel pannello dell'hosting.
+- **Cartella dati fuori dalla cartella del sito** (la procedura guidata la propone): backup, registro e sessioni non devono dipendere solo da `.htaccess`. *Sistema* avvisa se è ancora dentro.
+- **Server Apache o LiteSpeed** (cPanel, Hostinger): le protezioni delle cartelle sono nei file `.htaccess`. Su nginx vanno riscritte nella configurazione del server.
+- **Dietro un CDN o un proxy** (per esempio Cloudflare) i limiti per connessione vedono l'indirizzo del proxy: va configurato perché il server riceva l'IP reale del visitatore.
+
+### Limiti noti
+- Il CAPTCHA ferma i programmi semplici; chi scrive un programma apposta per leggere le cifre lo supera. Per questo restano i limiti per connessione e, per i locali, la conferma dell'email.
+- Chiunque conosca un'email o un cellulare può bloccarne l'accesso per 15 minuti sbagliando la password cinque volte: è il prezzo del blocco contro chi prova le password.
+- Il collegamento dei lavori periodici (`cron.php?k=…`) e quello dell'anteprima contengono una chiave: non vanno condivisi. Si rigenerano da *Sistema* e da *Email e impostazioni*.
 
 ## Struttura
 
