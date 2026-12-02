@@ -9332,14 +9332,19 @@ $admin->get('/admin/blog/foto');
 $f9y = $admin->post('/admin/blog/foto', ['foto' => file_(png(1600, 900), 'image/png'), 'alt' => 'Chiavi sul tavolo', 'alt_en' => 'Keys on the table'], ['X-MHW-Blog: 1']);
 $jf9y = json_decode($f9y['body'], true) ?: [];
 $foto9y = (int) ($jf9y['foto']['id'] ?? 0);
-// In questo punto delle prove l'archivio è S3 (il servizio finto): l'indirizzo è quello firmato del bucket; con il disco sarebbe /media/blog-AAAA-….jpg.
-$url9yF = (string) ($jf9y['foto']['url'] ?? '');
-$file9y = basename((string) parse_url($url9yF, PHP_URL_PATH));
-$piccola9y = basename((string) parse_url((string) ($jf9y['foto']['url_piccola'] ?? ''), PHP_URL_PATH));
-$img9y = $ospite->get(str_starts_with($url9yF, 'http') ? $url9yF : substr($url9yF, strpos($url9yF, '/media/')));
-prova('9Y · 3 · foto caricata (JSON per l\'editor): nella libreria (cartella blog dell\'archivio) con il testo alternativo e una copia ridotta da 800 px; l\'indirizzo la serve',
-      !empty($jf9y['ok']) && $foto9y > 0 && preg_match('#(^|/)blog[/-]\d{4}[/-][0-9a-f]{32}\.jpg$#', (string) parse_url($url9yF, PHP_URL_PATH)) === 1 && $piccola9y !== $file9y && (int) ($jf9y['foto']['larghezza_piccola'] ?? 0) === 800
-      && $img9y['code'] === 200 && str_starts_with(intestazione($img9y, 'Content-Type'), 'image/jpeg') && $b9y('SELECT alt FROM blog_media WHERE id = ?', [$foto9y]) === 'Chiavi sul tavolo', $f9y['body']);
+// In questo punto delle prove l'archivio è S3 (il servizio finto), dove gli indirizzi dell'archivio sono firmati e scadono: le foto
+// del blog hanno un indirizzo del sito che resta (/blog/foto/ID-g.jpg, «p» la copia ridotta), senza cookie e indicizzabile.
+$url9yF = (string) ($jf9y['foto']['url'] ?? ''); $url9yP = (string) ($jf9y['foto']['url_piccola'] ?? '');
+$img9y = $ospite->get(substr($url9yF, (int) strpos($url9yF, '/blog/foto/')));
+$imgP9y = $ospite->get(substr($url9yP, (int) strpos($url9yP, '/blog/foto/')));
+prova('9Y · 3 · foto caricata (JSON per l\'editor): nella libreria con il testo alternativo e una copia ridotta da 800 px; indirizzo del sito che non scade (/blog/foto/…), senza cookie, con la cache lunga e senza il divieto di indicizzazione delle guide',
+      !empty($jf9y['ok']) && $foto9y > 0 && str_ends_with($url9yF, '/blog/foto/' . $foto9y . '-g.jpg') && str_ends_with($url9yP, '/blog/foto/' . $foto9y . '-p.jpg') && !str_contains($url9yF, 'X-Amz')
+      && (int) ($jf9y['foto']['larghezza_piccola'] ?? 0) === 800 && $img9y['code'] === 200 && str_starts_with(intestazione($img9y, 'Content-Type'), 'image/jpeg')
+      && $imgP9y['code'] === 200 && strlen($imgP9y['body']) < strlen($img9y['body']) && (getimagesizefromstring($imgP9y['body'])[0] ?? 0) === 800
+      && str_contains(intestazione($img9y, 'Cache-Control'), 'max-age=31536000') && intestazione($img9y, 'Set-Cookie') === '' && intestazione($img9y, 'X-Robots-Tag') === ''
+      && $b9y('SELECT alt FROM blog_media WHERE id = ?', [$foto9y]) === 'Chiavi sul tavolo' && (bool) glob("$DOVE/app/storage/cache/blog/$foto9y-g-*.jpg"), $f9y['body']);
+prova('…una foto che non c\'è, o con l\'estensione sbagliata, dà 404', $ospite->get('/blog/foto/999999-g.jpg')['code'] === 404 && $ospite->get('/blog/foto/' . $foto9y . '-g.png')['code'] === 404
+      && $ospite->get('/blog/foto/' . $foto9y . '-x.jpg')['code'] === 404);
 
 // 4 · L'assistente (servizio finto): bozza, titoli, riassunto, testi per Google; non salva niente.
 $admin->get('/admin/blog/nuovo');

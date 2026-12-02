@@ -90,10 +90,12 @@ if (Installer::installed()) MHW\Impostazioni::correggiMittente();
 
 $route = Support::routePath();
 $ospite = Support::isGuestPath($route);
+// 9Y · Le foto del blog (/blog/foto/…) sono pubbliche come le pagine del sito, ma non servono sessione né cookie.
+$senzaSessione = $ospite || str_starts_with($route, '/blog/foto/');
 
 // Le guide degli ospiti non aprono sessioni: niente cookie, niente dati
 // personali. Hanno solo pagine in lettura, quindi non serve nemmeno il CSRF.
-if (!$ospite) Auth::start();
+if (!$senzaSessione) Auth::start();
 
 // Una pagina con un modulo dentro non va mai messa in cache: servirebbe a
 // qualcun altro un token di sessione ormai scaduto.
@@ -116,10 +118,10 @@ if ($ospite) header('X-Robots-Tag: ' . Support::ROBOTS_GUIDE);
 // sessione: la sua autenticazione è la firma, verificata dentro la rotta.
 // Si confronta il percorso DI ROTTA, lo stesso che vede il router: così
 // funziona in una sottocartella e con o senza index.php nell'indirizzo.
-if ($route !== '/webhook/stripe' && !$ospite) Csrf::check();
+if ($route !== '/webhook/stripe' && !$senzaSessione) Csrf::check();
 
 // 8J: chi deve ancora accettare i Termini, l'Informativa o il DPA aggiornati può solo consultare il pannello.
-if (!$ospite && Installer::installed()) MHW\Legale::solaLettura($route);
+if (!$senzaSessione && Installer::installed()) MHW\Legale::solaLettura($route);
 
 // Le email di richiamo (Richiami): un controllo leggero dopo le pagine del pannello e della
 // landing, al massimo ogni 15 minuti. Gira a pagina già mandata: chi naviga non aspetta.

@@ -1116,8 +1116,8 @@ $r->get('/media/{file}', function (array $a) {
     $name = basename($a['file']);
     $m = Db::one('SELECT * FROM media WHERE filename = ?', [$name]);
     $path = Config::get('uploads_dir') . '/' . $name;
-    if (!$m && is_file($path) && preg_match('/^(seo|testimonianze|sito|blog)-\d{4}-[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/', $name)) {
-        // Un'immagine caricata dall'amministrazione (Media::storeFreeImage; 9Y: le foto del Blog): nessuna riga in media, nome casuale.
+    if (!$m && is_file($path) && preg_match('/^(seo|testimonianze|sito)-\d{4}-[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/', $name)) {
+        // Un'immagine caricata dall'amministrazione (Media::storeFreeImage): nessuna riga in media, nome casuale. (Le foto del Blog: /blog/foto/…)
         $mime = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][strtolower(pathinfo($name, PATHINFO_EXTENSION))];
         $m = ['kind' => 'image', 'mime' => $mime, 'original_name' => $name];
     }

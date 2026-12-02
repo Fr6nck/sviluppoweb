@@ -666,17 +666,44 @@ final class Blog
         if (!array_key_exists($id, self::$media)) self::$media[$id] = Db::one('SELECT * FROM blog_media WHERE id = ?', [$id]);
         $m = self::$media[$id];
         if (!$m) return null;
-        try {
-            $s = Storages::for((string) $m['archivio']);
-            $url = $s->url((string) $m['chiave']);
-            $piccola = $m['chiave_ridotta'] !== '' ? $s->url((string) $m['chiave_ridotta']) : $url;
-        } catch (\Throwable $e) { Log::exception($e, 'Blog::immagine'); return null; }
+        // Gli indirizzi delle foto del blog sono del sito e non scadono (/blog/foto/12-g.jpg, «p» la copia ridotta): con S3
+        // quelli dell'archivio sono firmati e valgono un'ora, e /media/ porta il divieto di indicizzazione delle guide. Un
+        // blog pubblico (Google, feed RSS, link condivisi) ha bisogno di indirizzi che restano: li serve Blog::fotoBytes.
+        $est = fn(string $k) => strtolower(pathinfo($k, PATHINFO_EXTENSION)) ?: 'jpg';
+        $url = Support::url('/blog/foto/' . $id . '-g.' . $est((string) $m['chiave']));
+        $piccola = $m['chiave_ridotta'] !== '' ? Support::url('/blog/foto/' . $id . '-p.' . $est((string) $m['chiave_ridotta'])) : $url;
         // La copia ridotta ha il lato lungo di 800 px: la sua larghezza serve a srcset.
         $w = (int) $m['larghezza']; $h = (int) $m['altezza'];
         $wPiccola = $piccola !== $url && $w > 0 && $h > 0 ? (int) round($w * min(1, 800 / max($w, $h))) : $w;
         return ['id' => $id, 'url' => $url, 'url_piccola' => $piccola, 'larghezza_piccola' => $wPiccola, 'larghezza' => (int) $m['larghezza'], 'altezza' => (int) $m['altezza'],
                 'alt' => $lingua === 'en' && trim((string) $m['alt_en']) !== '' ? (string) $m['alt_en'] : (string) $m['alt'],
                 'alt_it' => (string) $m['alt'], 'alt_en' => (string) $m['alt_en'], 'nome' => (string) $m['nome'], 'byte' => (int) $m['byte'], 'creato_il' => (string) $m['creato_il']];
+    }
+
+    /**
+     * I byte di una foto del blog per /blog/foto/{id}-{g|p}.{est}: dalla copia su disco (storage/cache/blog), altrimenti
+     * dall'archivio (disco o S3), tenendone una copia. Una foto caricata non cambia più: la copia vale per sempre.
+     * @return array{0:string,1:string}|null [byte, tipo]
+     */
+    public static function fotoBytes(int $id, string $variante, string $est): ?array
+    {
+        if ($id <= 0 || !self::disponibile()) return null;
+        $m = Db::one('SELECT archivio, chiave, chiave_ridotta FROM blog_media WHERE id = ?', [$id]);
+        if (!$m) return null;
+        $chiave = (string) ($variante === 'p' && $m['chiave_ridotta'] !== '' ? $m['chiave_ridotta'] : $m['chiave']);
+        $vera = strtolower(pathinfo($chiave, PATHINFO_EXTENSION)) ?: 'jpg';
+        $tipo = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][$vera] ?? null;
+        if ($tipo === null || $vera !== strtolower($est)) return null;
+        $dir = MHW_APP . '/storage/cache/blog';
+        $f = $dir . '/' . $id . '-' . ($variante === 'p' ? 'p' : 'g') . '-' . substr(sha1($chiave), 0, 10) . '.' . $vera;
+        if (is_file($f) && ($b = @file_get_contents($f)) !== false && $b !== '') return [$b, $tipo];
+        try { $b = Storages::for((string) $m['archivio'])->get($chiave); }
+        catch (\Throwable $e) { Log::exception($e, 'Blog::fotoBytes'); return null; }
+        if ($b === '') return null;
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        $tmp = $f . '.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, $b, LOCK_EX) === false || !@rename($tmp, $f)) @unlink($tmp);   // senza copia si serve lo stesso
+        return [$b, $tipo];
     }
 
     /** Tutta la libreria, le più recenti prima. */
@@ -721,6 +748,7 @@ final class Blog
             $s->delete((string) $m['chiave']);
             if ($m['chiave_ridotta'] !== '') $s->delete((string) $m['chiave_ridotta']);
         } catch (\Throwable $e) { Log::exception($e, 'Blog::eliminaFoto'); }
+        foreach (glob(MHW_APP . '/storage/cache/blog/' . $id . '-[gp]-*') ?: [] as $copia) @unlink($copia);
         Db::run('DELETE FROM blog_media WHERE id = ?', [$id]);
         unset(self::$media[$id]);
     }

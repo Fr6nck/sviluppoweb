@@ -412,6 +412,19 @@ $feedBlog = function (string $lingua) use ($guardBlog): never {
     echo Blog::rss($lingua); exit;
 };
 
+/* Le foto del blog a un indirizzo del sito che non scade (Blog::immagine): senza sessione né cookie (public/index.php),
+   con la cache lunga del browser e senza il divieto di indicizzazione delle guide. La stessa per /blog e /en/blog. */
+$r->get('/blog/foto/{nome}', function (array $a) {
+    if (!preg_match('/^(\d{1,9})-(g|p)\.(jpg|jpeg|png|webp)$/', (string) $a['nome'], $m) || !Installer::installed()
+        || !($f = Blog::fotoBytes((int) $m[1], $m[2], $m[3]))) { http_response_code(404); exit; }
+    foreach (['Cache-Control', 'Pragma', 'Expires', 'X-LiteSpeed-Cache-Control'] as $h) header_remove($h);
+    header('Content-Type: ' . $f[1]);
+    header('Cache-Control: public, max-age=31536000, immutable');
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . strlen($f[0]));
+    echo $f[0]; exit;
+});
+
 foreach (['it' => ['/blog', '/categoria/', '/archivio/'], 'en' => ['/en/blog', '/category/', '/archive/']] as $lin => [$base, $cat, $arch]) {
     $r->get($base, fn() => $elencoBlog($lin, 'tutti'));
     $r->get($base . '/feed', fn() => $feedBlog($lin));

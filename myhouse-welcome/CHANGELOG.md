@@ -1,5 +1,13 @@
 # Changelog — Welcome MyHouse
 
+## v2 · 9Y (aggiunta 2): foto del blog a indirizzo fisso, aggiornatore in due file (2 dicembre 2026)
+
+Nessuna migrazione. Nato dal controllo sul sito vero: i file nuovi non arrivavano nella cartella giusta e l'archivio delle foto è S3.
+
+- **Foto del blog a un indirizzo del sito che non scade**: `/blog/foto/{id}-g.jpg` (e `-p` per la copia ridotta), servito dal sito con una copia su disco (`storage/cache/blog`), cache lunga del browser, senza sessione né cookie e senza il divieto di indicizzazione delle guide. Con S3 gli indirizzi dell'archivio sono firmati e valgono un'ora: Google, i lettori RSS e i link condivisi avrebbero trovato le foto scadute. (`Blog::immagine`, `Blog::fotoBytes`; `/media/` torna a servire solo le immagini di SEO, testimonianze e sito.)
+- **Aggiornatore in due file** (`strumenti/aggiorna-welcomemyhouse.php`, `strumenti/prepara-aggiornatore.sh`), per gli hosting dove l'estrazione dal Gestore file non va a segno: si caricano `aggiorna-welcomemyhouse.php` e `aggiorna-welcomemyhouse.zip` accanto a `index.php` e si apre l'indirizzo con la chiave. Controlla la cartella e l'impronta dello zip, estrae in una cartella d'appoggio, tiene una copia dei file di prima in `app/storage/copie-aggiornamento`, sostituisce i file, mette da parte gli avanzi di un vecchio caricamento accanto a `index.php` (`src/`, `views/`, `lang/`, `migrations/`, `tools/`, `config.php`…), svuota la memoria del codice PHP e si cancella. Non tocca `app/storage` né `app/config.local.php`. Senza la chiave risponde «Pagina non trovata».
+- **Provato su una replica del server vero** (gli stessi file, avanzi compresi, e una copia del database): le migrazioni 073, 074 e 075 passano senza cambiare utenti, strutture, abbonamenti e foto; dopo l'aggiornamento logo, Blog, `controllo.php` chiuso e pagine principali sono a posto.
+
 ## v2 · 9Y (aggiunta): il logo dice «Welcome MyHouse» (2 dicembre 2026)
 
 Nessuna migrazione. Decisione del titolare: la scritta del logo è **«Welcome MyHouse»**, con W, M e H maiuscole (dalla 9W era «welcome myhouse», tutto minuscolo).
