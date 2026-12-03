@@ -1,0 +1,97 @@
+BLACKOUT — LANDING "SERVIZI SU MISURA"
+======================================
+
+Requisiti: hosting PHP 8.1 o superiore (Hostinger: hPanel > Avanzate > Configurazione PHP).
+Nessun database, nessuna libreria esterna.
+
+
+1. COMPILARE config.php (prima del caricamento)
+-----------------------------------------------
+Aprite config.php con un editor di testo e sostituite i valori tra parentesi quadre:
+
+  mail_to           Chi riceve le richieste (es. 'commerciale@blackout.in').
+                    Più indirizzi separati da virgola.
+  mail_from         Mittente: DEVE essere una casella del vostro dominio,
+                    es. 'noreply@blackout.in' (createla in hPanel > Email).
+  mail_from_name    Nome del mittente.
+  calendly_url      Link Calendly per "prenotate subito una chiamata".
+  privacy_url       Link alla pagina dell'informativa privacy.
+  tempo_risposta    es. '2 giorni lavorativi' (form e messaggio di conferma).
+  tempo_avvio       es. '3 settimane' (FAQ "Quanto tempo serve per partire?").
+  ragione_sociale   es. 'Blackout S.r.l.'
+  piva              es. 'P. IVA 01234567890'
+  email_assistenza  es. 'assistenza@blackout.in' (diventa un link nel footer).
+  accent            Colore di accento (default #D08BE3).
+
+SMTP (consigliato su Hostinger, le email arrivano più facilmente):
+  'host'     => 'smtp.hostinger.com',
+  'port'     => 465,
+  'secure'   => 'ssl',
+  'username' => la casella usata come mittente (es. 'noreply@blackout.in'),
+  'password' => la password di quella casella.
+Se host, username o password restano vuoti viene usata la funzione mail() di PHP.
+
+
+2. CARICARE I FILE
+------------------
+Lo zip contiene la cartella "servizi". Il risultato deve essere:
+
+  public_html/servizi/index.php
+  public_html/servizi/send.php
+  public_html/servizi/config.php
+  public_html/servizi/.htaccess
+  public_html/servizi/includes/ ...
+  public_html/servizi/assets/ ...
+  public_html/servizi/storage/ ...
+
+Metodo A — File Manager di hPanel:
+  apritelo su public_html, caricate blackout-servizi.zip, tasto destro > Estrai.
+  Poi aprite servizi/config.php direttamente dal File Manager e compilatelo.
+
+Metodo B — FTP (FileZilla; dati in hPanel > File > Account FTP):
+  trascinate la cartella "servizi" dentro public_html.
+  ATTENZIONE: attivate la visualizzazione dei file nascosti, altrimenti i file
+  .htaccess (nella cartella principale, in includes/ e in storage/) non vengono caricati.
+
+La pagina sarà su https://blackout.in/servizi/
+Il percorso può cambiare (es. /landing/ o la radice del sito): tutti i link sono relativi,
+basta rinominare o spostare la cartella.
+
+
+3. PERMESSI
+-----------
+La cartella storage/ deve essere scrivibile da PHP (su Hostinger va bene il 755 predefinito).
+Lì vengono salvati automaticamente:
+  .secret          chiave che firma il modulo (generata al primo accesso)
+  ratelimit/       conteggio invii per IP (massimo 5 all'ora)
+  errori.log       eventuali errori di invio (controllatelo se le email non arrivano)
+La cartella è protetta da .htaccess: non è raggiungibile dal browser.
+
+
+4. VERIFICA DOPO IL CARICAMENTO
+-------------------------------
+  - Aprite https://blackout.in/servizi/ e compilate il modulo con dati veri.
+  - Controllate la casella di mail_to (anche lo spam). Rispondendo all'email
+    scrivete direttamente a chi ha compilato il modulo (Reply-To).
+  - Verificate che https://blackout.in/servizi/config.php e
+    https://blackout.in/servizi/storage/ restituiscano "403 Forbidden".
+  - Se usate LiteSpeed Cache o una CDN, svuotate la cache dopo ogni modifica.
+
+
+5. ANTI-SPAM INCLUSO
+--------------------
+  - Campo nascosto "trappola" (honeypot): se compilato, l'invio viene scartato
+    in silenzio (al bot risulta riuscito).
+  - Tempo minimo di compilazione: 3 secondi dal caricamento della pagina.
+  - Massimo 5 invii per IP all'ora.
+I valori si regolano in fondo a config.php.
+
+
+6. DOVE MODIFICARE
+------------------
+  Testi delle sezioni ......... index.php e includes/content.php
+  Colori, spaziature .......... assets/css/style.css (variabili in :root)
+  Interazioni ................. assets/js/main.js
+  Testo dell'email ricevuta ... send.php (sezione 6)
+  Foto ........................ assets/img/ (sostituite sia il .jpg sia il .webp
+                                mantenendo lo stesso nome)

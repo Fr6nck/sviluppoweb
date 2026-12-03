@@ -1,0 +1,256 @@
+/* Blackout — Servizi su misura · interazioni (JavaScript vanilla, nessuna libreria) */
+(function () {
+  'use strict';
+
+  var doc = document;
+  var root = doc.documentElement;
+  var $ = function (s, ctx) { return (ctx || doc).querySelector(s); };
+  var $$ = function (s, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(s)); };
+
+  /* ------------------------------------------------------------------
+   * 1. Servizi: righe apribili, una alla volta (la prima aperta di default).
+   *    Il pannello passa da display:none a visibile, quindi l'animazione
+   *    .px dell'icona a pixel riparte e si compone quadratino per quadratino.
+   * ------------------------------------------------------------------ */
+  var rows = $$('.pillars .row');
+  function setRow(btn, open) {
+    var panel = doc.getElementById(btn.getAttribute('aria-controls'));
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.classList.toggle('is-open', open);
+    $('.row__sign', btn).textContent = open ? '−' : '+';
+    if (panel) panel.hidden = !open;
+  }
+  rows.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var wasOpen = btn.getAttribute('aria-expanded') === 'true';
+      rows.forEach(function (b) { setRow(b, false); });
+      if (!wasOpen) setRow(btn, true);
+    });
+  });
+
+  /* ------------------------------------------------------------------
+   * 2. FAQ ad accordion (la prima aperta di default).
+   * ------------------------------------------------------------------ */
+  var faqs = $$('.faq__q');
+  function setFaq(btn, open) {
+    var item = btn.closest('.faq__item');
+    var ans = doc.getElementById(btn.getAttribute('aria-controls'));
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    item.classList.toggle('is-open', open);
+    $('.faq__icon', btn).textContent = open ? '−' : '+';
+    if (ans) ans.hidden = !open;
+  }
+  faqs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var wasOpen = btn.getAttribute('aria-expanded') === 'true';
+      faqs.forEach(function (b) { setFaq(b, false); });
+      if (!wasOpen) setFaq(btn, true);
+    });
+  });
+
+  /* ------------------------------------------------------------------
+   * 3. Obiettivo principale: scelta singola, valore nel campo hidden.
+   * ------------------------------------------------------------------ */
+  function bindGoals(scope) {
+    var goals = $$('.goal', scope);
+    var hidden = $('#obiettivo', scope);
+    goals.forEach(function (g) {
+      g.addEventListener('click', function () {
+        goals.forEach(function (o) { o.setAttribute('aria-pressed', o === g ? 'true' : 'false'); });
+        if (hidden) hidden.value = g.getAttribute('data-value');
+      });
+    });
+  }
+  bindGoals(doc);
+
+  /* ------------------------------------------------------------------
+   * 4. Feed "Attività in corso" + contatori: un tick ogni 2,6 s.
+   *    Stessa logica del design:
+   *    righe = FEED[(tick + 10 - k) % n] con opacità 1 / 0,7 / 0,45
+   *    n1 = 128 + 3·tick · n2 = 61 + 2·tick · n3 = 14 + ⌊tick/2⌋
+   * ------------------------------------------------------------------ */
+  var feedEl = $('#feed');
+  var FEED = [];
+  try { FEED = JSON.parse(feedEl.getAttribute('data-feed')) || []; } catch (e) { FEED = []; }
+  var OPAC = [1, 0.7, 0.45];
+  var counters = {
+    n1: $('[data-counter="n1"]'),
+    n2: $('[data-counter="n2"]'),
+    n3: $('[data-counter="n3"]')
+  };
+  var tick = 0;
+
+  function feedRow(item, k) {
+    var row = doc.createElement('div');
+    row.className = 'feed__row';
+    row.style.opacity = OPAC[k];
+    var inner = doc.createElement('div');
+    inner.className = 'fade feed__item';
+    var bot = doc.createElement('span');
+    bot.className = 'feed__bot';
+    bot.setAttribute('aria-hidden', 'true');
+    bot.style.background = item.c;
+    bot.appendChild(doc.createElement('span'));
+    bot.appendChild(doc.createElement('span'));
+    var text = doc.createElement('span');
+    text.className = 'feed__text';
+    var who = doc.createElement('span');
+    who.textContent = item.who;
+    text.appendChild(who);
+    text.appendChild(doc.createTextNode(' ' + item.t));
+    inner.appendChild(bot);
+    inner.appendChild(text);
+    row.appendChild(inner);
+    return row;
+  }
+
+  function render() {
+    if (feedEl && FEED.length) {
+      var frag = doc.createDocumentFragment();
+      for (var k = 0; k < 3; k++) frag.appendChild(feedRow(FEED[(tick + 10 - k) % FEED.length], k));
+      feedEl.replaceChildren ? feedEl.replaceChildren(frag) : (feedEl.innerHTML = '', feedEl.appendChild(frag));
+    }
+    if (counters.n1) counters.n1.textContent = 128 + tick * 3;
+    if (counters.n2) counters.n2.textContent = 61 + tick * 2;
+    if (counters.n3) counters.n3.textContent = 14 + Math.floor(tick / 2);
+  }
+  setInterval(function () { tick++; render(); }, 2600);
+
+  /* ------------------------------------------------------------------
+   * 5. Fallback reveal allo scroll dove animation-timeline non esiste
+   *    (la classe .no-sdt viene messa nell'<head>).
+   * ------------------------------------------------------------------ */
+  if (root.classList.contains('no-sdt')) {
+    var targets = $$('.rv, .wd, .st, .fl, .rd');
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) {
+      targets.forEach(function (el) { el.classList.add('in'); });
+    } else {
+      var make = function (margin, threshold) {
+        return new IntersectionObserver(function (entries, obs) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) { en.target.classList.add('in'); obs.unobserve(en.target); }
+          });
+        }, { rootMargin: margin, threshold: threshold });
+      };
+      var ioBlock = make('0px 0px -8% 0px', 0);     // .rv, .st
+      var ioWord = make('0px 0px -40% 0px', 0);     // .wd: parola per parola mentre si scorre
+      var ioLine = make('0px 0px -30% 0px', 0);     // .fl, .rd: linea del metodo
+      $$('.stripes .st').forEach(function (el, i) { el.style.transitionDelay = (i * 0.08) + 's'; });
+      targets.forEach(function (el) {
+        if (el.classList.contains('wd')) ioWord.observe(el);
+        else if (el.classList.contains('fl') || el.classList.contains('rd')) ioLine.observe(el);
+        else ioBlock.observe(el);
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * 6. Modulo preventivo: invio con fetch a send.php, senza ricaricare.
+   * ------------------------------------------------------------------ */
+  var wrap = $('#form-wrap');
+  var form = $('#form');
+  if (!wrap || !form || !window.fetch || !window.FormData) return;
+
+  var tplOk = $('#tpl-ok');
+  var tplErr = $('#tpl-err');
+  var REQUIRED = { nome: 'nome e cognome', azienda: "l'azienda", email: "l'email aziendale" };
+
+  function showMsg(text) {
+    var m = $('#form-msg', form);
+    m.textContent = text;
+    m.hidden = !text;
+  }
+
+  function markInvalid(fields) {
+    $$('[aria-invalid]', form).forEach(function (el) { el.removeAttribute('aria-invalid'); });
+    var consent = $('.consent', form);
+    consent.classList.remove('is-invalid');
+    var first = null;
+    Object.keys(fields).forEach(function (name) {
+      var el = form.elements[name];
+      if (!el) return;
+      if (name === 'privacy') consent.classList.add('is-invalid');
+      el.setAttribute('aria-invalid', 'true');
+      if (!first) first = el;
+    });
+    if (first) first.focus();
+  }
+
+  function validate() {
+    var errs = {};
+    Object.keys(REQUIRED).forEach(function (n) {
+      if (!form.elements[n].value.trim()) errs[n] = 'Inserite ' + REQUIRED[n] + '.';
+    });
+    var em = form.elements.email.value.trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) errs.email = "L'indirizzo email non sembra valido.";
+    if (!form.elements.privacy.checked) errs.privacy = "Serve il consenso all'informativa sulla privacy.";
+    return errs;
+  }
+
+  function swap(tpl, message) {
+    var node = tpl.content.firstElementChild.cloneNode(true);
+    if (message) {
+      var p = $('[data-msg]', node);
+      if (p) p.textContent = message;
+    }
+    form.hidden = true;
+    wrap.appendChild(node);
+    var back = $('[data-back]', node);
+    if (back) {
+      back.addEventListener('click', function () {
+        node.parentNode.removeChild(node);
+        form.hidden = false;
+        var sb = $('[type="submit"]', form);
+        if (sb) sb.focus();
+      });
+    }
+    node.focus({ preventScroll: true });
+    var top = wrap.getBoundingClientRect().top + window.pageYOffset - 120;
+    window.scrollTo({ top: top, behavior: 'smooth' });
+  }
+
+  form.addEventListener('input', function (ev) {
+    if (ev.target.getAttribute('aria-invalid')) ev.target.removeAttribute('aria-invalid');
+  });
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var errs = validate();
+    var keys = Object.keys(errs);
+    if (keys.length) {
+      markInvalid(errs);
+      showMsg(keys.map(function (k) { return errs[k]; }).join(' '));
+      return;
+    }
+    markInvalid({});
+    showMsg('');
+    var btn = $('[type="submit"]', form);
+    btn.disabled = true;
+
+    fetch(form.getAttribute('action'), {
+      method: 'POST',
+      body: new FormData(form),
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'fetch' },
+      credentials: 'same-origin'
+    }).then(function (res) {
+      return res.json().catch(function () { return { ok: false, message: '' }; }).then(function (data) {
+        return { status: res.status, data: data || {} };
+      });
+    }).then(function (r) {
+      btn.disabled = false;
+      if (r.data.ok) {
+        form.reset();
+        swap(tplOk);
+      } else if (r.status === 422 && r.data.errors) {
+        markInvalid(r.data.errors);
+        showMsg(r.data.message || Object.keys(r.data.errors).map(function (k) { return r.data.errors[k]; }).join(' '));
+      } else {
+        swap(tplErr, r.data.message);
+      }
+    }).catch(function () {
+      btn.disabled = false;
+      swap(tplErr, 'Connessione non riuscita. Controllate la rete e riprovate.');
+    });
+  });
+})();
