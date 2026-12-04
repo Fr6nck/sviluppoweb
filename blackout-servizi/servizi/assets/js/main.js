@@ -7,6 +7,28 @@
   var $ = function (s, ctx) { return (ctx || doc).querySelector(s); };
   var $$ = function (s, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(s)); };
 
+  var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ------------------------------------------------------------------
+   * 0. Logo: l'agente si guarda intorno da solo; con il mouse segue il cursore.
+   * ------------------------------------------------------------------ */
+  var agent = $('.logo__agent');
+  if (agent && !reduceMotion && window.matchMedia && matchMedia('(pointer: fine)').matches) {
+    var idle;
+    window.addEventListener('pointermove', function (e) {
+      var r = agent.getBoundingClientRect();
+      var dx = e.clientX - (r.left + r.width / 2);
+      var dy = e.clientY - (r.top + r.height / 2);
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var k = Math.min(1, d / 160);
+      agent.style.setProperty('--px', (dx / d * 2.5 * k).toFixed(2) + 'px');
+      agent.style.setProperty('--py', (dy / d * 2.5 * k).toFixed(2) + 'px');
+      agent.classList.add('is-tracking');
+      clearTimeout(idle);
+      idle = setTimeout(function () { agent.classList.remove('is-tracking'); }, 2500);
+    }, { passive: true });
+  }
+
   /* ------------------------------------------------------------------
    * 1. Servizi: righe apribili, una alla volta (la prima aperta di default).
    *    Il pannello passa da display:none a visibile, quindi l'animazione
@@ -122,8 +144,7 @@
    * ------------------------------------------------------------------ */
   if (root.classList.contains('no-sdt')) {
     var targets = $$('.rv, .wd, .st, .fl, .rd');
-    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !('IntersectionObserver' in window)) {
+    if (reduceMotion || !('IntersectionObserver' in window)) {
       targets.forEach(function (el) { el.classList.add('in'); });
     } else {
       var make = function (margin, threshold) {

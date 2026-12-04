@@ -27,7 +27,7 @@ $v = static fn (string $f) => @filemtime(dirname(__DIR__) . '/' . $f) ?: 1;
 <meta property="og:url" content="<?= e($baseUrl) ?>">
 <meta property="og:image" content="<?= e($baseUrl) ?>assets/img/foto1.jpg">
 <meta property="og:image:width" content="1600">
-<meta property="og:image:height" content="1066">
+<meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +46,7 @@ $v = static fn (string $f) => @filemtime(dirname(__DIR__) . '/' . $f) ?: 1;
 <header class="nav">
   <div class="nav__bar">
     <a href="#top" class="logo" aria-label="Blackout, home">
-      <span class="logo__mark" aria-hidden="true"><span style="background:#F4E6F1"></span><span></span><span></span><span style="background:#EBC6F2"></span><span style="background:#D08BE3"></span><span></span><span style="background:#D08BE3"></span><span style="background:#A548BF"></span><span style="background:#6E2A7E"></span></span>
+      <span class="logo__agent" aria-hidden="true"><span class="logo__eye"><span class="logo__pupil"></span></span><span class="logo__eye"><span class="logo__pupil"></span></span></span>
       <span class="logo__word">BLACKOUT</span>
     </a>
     <nav class="nav__links" aria-label="Sezioni">

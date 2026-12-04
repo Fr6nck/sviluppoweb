@@ -62,7 +62,7 @@ require __DIR__ . '/includes/header.php';
     <p class="manifesto__text"><?php foreach (manifesto_words($MANIFESTO) as $w): ?><span class="wd" style="color:<?= $w['c'] ?>"><?= e($w['t']) ?> </span><?php endforeach; ?></p>
     <div class="manifesto__row">
       <figure class="rv photo manifesto__photo">
-        <?= picture('foto1', 1600, 1066, 'Una professionista rivede dei documenti alla scrivania, la sera, alla luce di una lampada', '38% 35%', false) ?>
+        <?= picture('foto1', 1600, 900, 'Una professionista concentrata lavora al computer la sera, in un ufficio in penombra', '72% 45%', false) ?>
         <span class="shade shade--55" aria-hidden="true"></span>
         <span class="badge" aria-hidden="true"><?= bot(22, 17, 5, ACC, 4, 5, 6) ?>Bozza pronta · in attesa del vostro sì</span>
       </figure>
