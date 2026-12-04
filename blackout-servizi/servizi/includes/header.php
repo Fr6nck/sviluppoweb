@@ -45,9 +45,9 @@ $v = static fn (string $f) => @filemtime(dirname(__DIR__) . '/' . $f) ?: 1;
 <!-- NAV -->
 <header class="nav">
   <div class="nav__bar">
-    <a href="#top" class="logo" aria-label="Blackout, home">
+    <a href="#top" class="logo" aria-label="Blackout Agenti, home">
       <span class="logo__agent" aria-hidden="true"><span class="logo__eye"><span class="logo__pupil"></span></span><span class="logo__eye"><span class="logo__pupil"></span></span></span>
-      <span class="logo__word">BLACKOUT</span>
+      <span class="logo__word">BLACKOUT <span class="logo__sub sf">agenti</span></span>
     </a>
     <nav class="nav__links" aria-label="Sezioni">
       <a href="#manifesto">Approccio</a>
