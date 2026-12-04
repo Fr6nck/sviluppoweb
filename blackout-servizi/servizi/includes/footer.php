@@ -16,7 +16,6 @@ $assist = (string) $config['email_assistenza'];
     </div>
   </div>
   <div class="grid36 footer__pixels" aria-hidden="true"><?= pixel_cells(footer_dissolve()) ?></div>
-  <p class="footer__word" aria-hidden="true">BLACKOUT</p>
 </footer>
 
 </div>

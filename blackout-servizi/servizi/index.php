@@ -159,10 +159,6 @@ require __DIR__ . '/includes/header.php';
   </div>
 </section>
 
-<!-- OUTLINE BAND -->
-<div class="outline-band" aria-hidden="true">
-  <div class="mq r"><span class="ol">SU MISURA · PER VOI · SU MISURA · PER VOI · </span><span class="ol">SU MISURA · PER VOI · SU MISURA · PER VOI · </span></div>
-</div>
 <div class="stripes" aria-hidden="true">
   <span class="st" style="background:#EBC6F2"></span><span class="st" style="background:#D08BE3"></span><span class="st" style="background:#A548BF"></span><span class="st" style="background:#6E2A7E"></span><span class="st" style="background:#3B1640"></span>
 </div>
