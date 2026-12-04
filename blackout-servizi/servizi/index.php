@@ -62,7 +62,7 @@ require __DIR__ . '/includes/header.php';
     <p class="manifesto__text"><?php foreach (manifesto_words($MANIFESTO) as $w): ?><span class="wd" style="color:<?= $w['c'] ?>"><?= e($w['t']) ?> </span><?php endforeach; ?></p>
     <div class="manifesto__row">
       <figure class="rv photo manifesto__photo">
-        <?= picture('foto1', 1448, 1086, 'Una professionista rivede un documento allo schermo in un ufficio la sera, una collega sullo sfondo', '40% 30%', false) ?>
+        <?= picture('foto1', 1600, 1066, 'Una professionista rivede dei documenti alla scrivania, la sera, alla luce di una lampada', '38% 35%', false) ?>
         <span class="shade shade--55" aria-hidden="true"></span>
         <span class="badge" aria-hidden="true"><?= bot(22, 17, 5, ACC, 4, 5, 6) ?>Bozza pronta · in attesa del vostro sì</span>
       </figure>
@@ -83,7 +83,7 @@ require __DIR__ . '/includes/header.php';
 
 <!-- IL SISTEMA AL LAVORO -->
 <section id="sistema" class="system">
-  <?= picture('sfondo', 1915, 821, '', '50% 50%', true, true) ?>
+  <?= picture('sfondo', 1920, 1080, '', '50% 50%', true, true) ?>
   <span class="system__shade" aria-hidden="true"></span>
   <div class="container system__inner">
     <div class="rv sec-head">
@@ -179,7 +179,7 @@ require __DIR__ . '/includes/header.php';
     </div>
     <div class="snap cases" tabindex="0" aria-label="Esempi di soluzioni, scorrete orizzontalmente">
       <figure class="photo case-photo">
-        <?= picture('foto2', 1536, 1024, 'Un imprenditore sorride durante una videochiamata e prende appunti', '38% 50%') ?>
+        <?= picture('foto2', 1800, 1202, 'Un imprenditore riflette davanti al computer, con appunti e post-it sulla scrivania', '30% 50%') ?>
         <span class="shade shade--50" aria-hidden="true"></span>
         <figcaption>Ogni progetto parte da una conversazione.</figcaption>
       </figure>
@@ -210,7 +210,7 @@ require __DIR__ . '/includes/header.php';
     <div class="rv method__intro">
       <p class="label label--light">05 — Il metodo</p>
       <h2 class="h2 h2--method">Prima capiamo come lavorate. <span class="sf sf-lg" style="color:#6E2A7E">Poi costruiamo.</span></h2>
-      <figure class="photo method__photo"><?= picture('foto3', 1536, 1024, 'Due persone a un tavolo discutono schizzi e schemi su fogli di carta') ?></figure>
+      <figure class="photo method__photo"><?= picture('foto3', 1600, 1066, 'Colleghi a un tavolo discutono una planimetria su fogli di carta', '50% 30%') ?></figure>
     </div>
     <div class="timeline">
       <span class="timeline__track" aria-hidden="true"></span>
@@ -234,7 +234,7 @@ require __DIR__ . '/includes/header.php';
       <p class="bento__text">Approvate voi, delegate a noi, o entrambi. Ogni messaggio porta il vostro marchio e la vostra voce.</p>
       <span class="bob bento__bot" aria-hidden="true"><?= bot(44, 34, 10, '#12071A', 7, 10, 12, '#F4E6F1') ?><span class="bento__wait">in attesa…</span></span>
     </div>
-    <figure class="rv photo bento__photo"><?= picture('foto4', 1254, 1254, 'Ritratto della referente dedicata, sorridente, a braccia conserte', '75% 25%') ?><span class="tag-dark">Il vostro referente</span></figure>
+    <figure class="rv photo bento__photo"><?= picture('foto4', 1200, 1500, 'Ritratto della referente dedicata, sorridente, a braccia conserte', '50% 22%') ?><span class="tag-dark">Il vostro referente</span></figure>
     <div class="card rv tile tile--dark"><h3>Un referente dedicato</h3><p>Una persona che conosce il vostro progetto e risponde delle sue prestazioni.</p></div>
     <div class="card rv tile tile--white"><h3>Dati di vostra proprietà</h3><p>Contatti e risultati restano vostri, in fogli condivisi a cui accedete quando volete.</p></div>
     <div class="card rv tile tile--white"><h3>Si integra con il team</h3><p>Accanto a commerciali e marketing interni, senza sostituirli né complicare i processi.</p></div>

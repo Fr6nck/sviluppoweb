@@ -26,8 +26,8 @@ $v = static fn (string $f) => @filemtime(dirname(__DIR__) . '/' . $f) ?: 1;
 <meta property="og:description" content="<?= e($desc) ?>">
 <meta property="og:url" content="<?= e($baseUrl) ?>">
 <meta property="og:image" content="<?= e($baseUrl) ?>assets/img/foto1.jpg">
-<meta property="og:image:width" content="1448">
-<meta property="og:image:height" content="1086">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1066">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">

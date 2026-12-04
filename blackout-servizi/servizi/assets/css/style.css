@@ -296,7 +296,7 @@ img { display: block; max-width: 100%; }
 .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .bento__rule { border-radius: var(--r); grid-column: span 2; min-height: 460px; background: var(--accent); padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; position: relative; overflow: hidden; }
 .bento__big { font-family: var(--f-display); font-weight: 700; font-size: clamp(40px, 5vw, 80px); line-height: 0.95; letter-spacing: -0.04em; }
-.bento__text { font-size: 17px; line-height: 1.6; max-width: 520px; color: #2E1B34; }
+.bento__text { font-size: 17px; line-height: 1.6; max-width: min(520px, calc(100% - 150px)); color: #2E1B34; }
 .bento__bot { position: absolute; right: 48px; bottom: 44px; display: flex; align-items: flex-end; gap: 4px; }
 .bento__wait { border-radius: var(--r); padding: 6px 10px; background: #12071A; color: #F4E6F1; font-family: var(--f-mono); font-size: 11px; }
 .bento__photo { min-height: 300px; }
@@ -417,6 +417,7 @@ img { display: block; max-width: 100%; }
   .timeline { padding-left: 48px; }
   .step__mark { left: -48px; }
   .bento__rule { padding: 32px 32px 104px; min-height: 420px; }
+  .bento__text { max-width: none; }
   .bento__bot { right: 28px; bottom: 28px; }
   .tile { padding: 30px; }
   .faq__q { padding: 26px 0; }
