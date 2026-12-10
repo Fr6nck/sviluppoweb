@@ -60,7 +60,7 @@ basta rinominare o spostare la cartella.
 
 3. PERMESSI
 -----------
-La cartella storage/ deve essere scrivibile da PHP (su Hostinger va bene il 755 predefinito).
+Le cartelle storage/ e assets/uploads/ devono essere scrivibili da PHP (su Hostinger va bene il 755 predefinito).
 Lì vengono salvati automaticamente:
   .secret          chiave che firma il modulo (generata al primo accesso)
   ratelimit/       conteggio invii per IP (massimo 5 all'ora)
@@ -87,11 +87,59 @@ La cartella è protetta da .htaccess: non è raggiungibile dal browser.
 I valori si regolano in fondo a config.php.
 
 
-6. DOVE MODIFICARE
-------------------
-  Testi delle sezioni ......... index.php e includes/content.php
-  Colori, spaziature .......... assets/css/style.css (variabili in :root)
-  Interazioni ................. assets/js/main.js
-  Testo dell'email ricevuta ... send.php (sezione 6)
-  Foto ........................ assets/img/ (sostituite sia il .jpg sia il .webp
-                                mantenendo lo stesso nome)
+6. PANNELLO ADMIN (testi e foto senza toccare i file)
+----------------------------------------------------------------------
+Indirizzo: https://blackout.in/servizi/admin/
+
+Primo accesso (una volta sola):
+  1. In config.php, alla riga 'admin_setup_code', scrivete una parola a
+     vostra scelta tra gli apici. Es.  'admin_setup_code' => 'girasole-42',
+  2. Aprite /servizi/admin/ e inserite quel codice, un nome utente e una
+     password (almeno 10 caratteri).
+  3. Fatto: da quel momento si entra con utente e password. Il codice in
+     config.php potete svuotarlo.
+
+Cosa si modifica: tutti i testi della pagina, menu, pulsanti, elenchi
+(servizi, soluzioni, passi del metodo, FAQ, obiettivi del modulo...), le
+5 foto, il colore di accento, i link (Calendly, privacy) e i dati legali.
+
+Come funziona:
+  - Le modifiche restano in BOZZA finché non premete "Pubblica".
+    "Anteprima" mostra la pagina con la bozza; i visitatori non la vedono.
+  - Nei titoli, le parole tra *asterischi* diventano corsivo colorato.
+  - Foto: "Carica foto" (JPG, PNG, WebP: vengono ridimensionate e
+    convertite in automatico) e toccate la foto per scegliere il punto
+    che deve restare sempre visibile.
+  - "Versioni": a ogni pubblicazione si conserva la precedente (ultime 30).
+    "Testi originali" riporta la pagina com'era alla consegna.
+  - Sul telefono: menu del browser > "Aggiungi a schermata Home" per
+    usarlo a tutto schermo come un'app.
+
+Dove finiscono i dati:
+  storage/content.json   contenuti pubblicati
+  storage/backups/       versioni precedenti
+  storage/admin.json     utente e password (cifrata)
+  assets/uploads/        foto caricate
+Per un backup completo scaricate le cartelle storage/ e assets/uploads/.
+
+Password dimenticata: cancellate storage/admin.json dal File Manager e
+ripetete il primo accesso (i contenuti non si perdono).
+
+Aggiornare da una versione precedente della landing: caricate tutti i
+file dello zip sovrascrivendo, ma NON il vostro config.php già compilato:
+aggiungetegli solo la riga 'admin_setup_code' => 'vostra-parola',
+
+Restano in config.php (non nel pannello): destinatario delle email, SMTP
+e impostazioni anti-spam. I valori di link, tempi, ragione sociale e
+colore in config.php sono solo il punto di partenza: dopo la prima
+pubblicazione valgono quelli del pannello.
+
+
+7. FILE PRINCIPALI
+----------------------------------------------------------------------
+  index.php, includes/header.php, includes/footer.php   struttura pagina
+  includes/defaults.php    testi originali
+  includes/schema.php      elenco dei campi modificabili dal pannello
+  assets/css/style.css     stile        assets/js/main.js   interazioni
+  send.php, includes/mailer.php         invio del modulo
+  admin/                   pannello (index.php, api.php, assets/)

@@ -51,6 +51,16 @@ return [
     'accent' => '#D08BE3',
 
     /* ------------------------------------------------------------------
+     * PANNELLO ADMIN  (vostrosito/servizi/admin/)
+     * I testi e le foto si modificano dal pannello: i valori qui sopra
+     * (link, tempi, ragione sociale, colore) sono solo il punto di partenza.
+     * ------------------------------------------------------------------ */
+    // Codice per creare il primo account. Scrivete qui una parola a vostra
+    // scelta, aprite /servizi/admin/ e inseritela insieme a utente e password.
+    // Finché resta vuoto nessuno può creare l'account. Dopo potete svuotarlo.
+    'admin_setup_code' => '',
+
+    /* ------------------------------------------------------------------
      * SICUREZZA
      * ------------------------------------------------------------------ */
     // Chiave per firmare il modulo. Lasciate vuoto: viene generata in automatico

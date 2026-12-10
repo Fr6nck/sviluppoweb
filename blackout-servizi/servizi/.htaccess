@@ -25,6 +25,7 @@ DirectoryIndex index.php
 # Tipi MIME
 AddType image/webp .webp
 AddType image/svg+xml .svg
+AddType application/manifest+json .webmanifest
 
 # Cache lunga per CSS, JS e immagini (i file CSS/JS hanno ?v= nel link)
 <IfModule mod_expires.c>

@@ -89,17 +89,13 @@
    * 4. Feed "Attività in corso" + contatori: un tick ogni 2,6 s.
    *    Stessa logica del design:
    *    righe = FEED[(tick + 10 - k) % n] con opacità 1 / 0,7 / 0,45
-   *    n1 = 128 + 3·tick · n2 = 61 + 2·tick · n3 = 14 + ⌊tick/2⌋
+   *    contatori = ⌊partenza + tick · passo⌋ (valori in data-start / data-step)
    * ------------------------------------------------------------------ */
   var feedEl = $('#feed');
   var FEED = [];
   try { FEED = JSON.parse(feedEl.getAttribute('data-feed')) || []; } catch (e) { FEED = []; }
   var OPAC = [1, 0.7, 0.45];
-  var counters = {
-    n1: $('[data-counter="n1"]'),
-    n2: $('[data-counter="n2"]'),
-    n3: $('[data-counter="n3"]')
-  };
+  var counters = doc.querySelectorAll('[data-counter]');
   var tick = 0;
 
   function feedRow(item, k) {
@@ -132,9 +128,11 @@
       for (var k = 0; k < 3; k++) frag.appendChild(feedRow(FEED[(tick + 10 - k) % FEED.length], k));
       feedEl.replaceChildren ? feedEl.replaceChildren(frag) : (feedEl.innerHTML = '', feedEl.appendChild(frag));
     }
-    if (counters.n1) counters.n1.textContent = 128 + tick * 3;
-    if (counters.n2) counters.n2.textContent = 61 + tick * 2;
-    if (counters.n3) counters.n3.textContent = 14 + Math.floor(tick / 2);
+    for (var i = 0; i < counters.length; i++) {
+      var start = parseFloat(counters[i].getAttribute('data-start')) || 0;
+      var step = parseFloat(counters[i].getAttribute('data-step')) || 0;
+      counters[i].textContent = Math.floor(start + tick * step);
+    }
   }
   setInterval(function () { tick++; render(); }, 2600);
 

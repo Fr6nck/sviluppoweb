@@ -4,8 +4,29 @@ define('BLACKOUT', true);
 require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/includes/content.php';
 
+// Anteprima dal pannello admin: mostra la bozza non ancora pubblicata.
+$isPreview = false;
+if (isset($_GET['anteprima'])) {
+    require __DIR__ . '/includes/auth.php';
+    $isPreview = admin_logged();
+    if ($isPreview) {
+        header('Cache-Control: no-store, private');
+        header('X-Robots-Tag: noindex, nofollow');
+    }
+}
+$C = content_load($config, $isPreview);
+
 // Esito per chi invia il modulo senza JavaScript (send.php reindirizza qui).
 $esito = isset($_GET['esito']) ? (string) $_GET['esito'] : '';
+
+$H = $C['hero']; $MA = $C['manifesto']; $SI = $C['sistema']; $SE = $C['servizi']; $SO = $C['soluzioni'];
+$ME = $C['metodo']; $GA = $C['garanzie']; $FA = $C['faq']; $CO = $C['contatti'];
+$FEED = feed_for_js($H['feed']);
+$FEED_OPACITY = ['1', '.7', '.45'];
+$arr = ' <span class="arr" aria-hidden="true">→</span>';
+$okTitle = rich($CO['ok_title']);
+// Consenso: il testo tra *asterischi* diventa il link all'informativa.
+$consent = preg_replace('/\*([^*\n]+)\*/u', '<a href="' . e($C['general']['privacy_url']) . '" target="_blank" rel="noopener">$1</a>', tx($CO['consent']));
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -15,27 +36,28 @@ require __DIR__ . '/includes/header.php';
 <section id="top" class="hero">
   <div class="container hero__inner">
     <div class="fade eyebrow-live">
-      <span class="live-dot" aria-hidden="true"><span class="ping"></span></span>Marketing e sviluppo commerciale su misura
+      <span class="live-dot" aria-hidden="true"><span class="ping"></span></span><?= tx($H['eyebrow']) ?>
+
     </div>
     <h1 class="hero__title">
-      <span class="line"><span class="rise" style="animation-delay:.05s">Il vostro marketing,</span></span>
-      <span class="line"><span class="rise" style="animation-delay:.18s"><span class="sf accent" style="font-size:1.08em">progettato</span> intorno</span></span>
-      <span class="line"><span class="rise" style="animation-delay:.31s">alla vostra azienda.</span></span>
+<?php foreach (rich_lines($H['title']) as $i => $line): ?>
+      <span class="line"><span class="rise" style="animation-delay:<?= number_format(0.05 + $i * 0.13, 2, '.', '') ?>s"><?= $line ?></span></span>
+<?php endforeach; ?>
     </h1>
     <div class="fade hero__bottom" style="animation-delay:.7s">
       <div class="hero__copy">
-        <p class="hero__lead">Sistemi su misura che trovano i clienti giusti, li contattano con il messaggio giusto e vi tengono presenti nel tempo. Tecnologia proprietaria al lavoro ogni giorno. Persone che supervisionano ogni passaggio.</p>
+        <p class="hero__lead"><?= tx($H['lead']) ?></p>
         <div class="hero__ctas">
-          <a href="#contatti" class="lnk btn btn--light">Raccontateci la vostra esigenza <span class="arr" aria-hidden="true">→</span></a>
-          <a href="#sistema" class="btn btn--ghost">Guardate il sistema al lavoro</a>
+          <a href="#contatti" class="lnk btn btn--light"><?= tx($H['cta1']) ?><?= $arr ?></a>
+          <a href="#sistema" class="btn btn--ghost"><?= tx($H['cta2']) ?></a>
         </div>
       </div>
       <!-- live feed -->
       <div class="feed" aria-live="polite">
-        <div class="feed__head"><span>Attività in corso</span><span class="feed__live"><span aria-hidden="true"></span>live</span></div>
+        <div class="feed__head"><span><?= tx($H['feed_title']) ?></span><span class="feed__live"><span aria-hidden="true"></span>live</span></div>
         <div class="feed__list" id="feed" data-feed="<?= e(json_encode($FEED, JSON_UNESCAPED_UNICODE)) ?>">
 <?php foreach (feed_rows($FEED, 0) as $k => $f): ?>
-          <div class="feed__row" style="opacity:<?= $FEED_OPACITY[$k] ?>"><div class="fade feed__item"><span class="feed__bot" aria-hidden="true" style="background:<?= $f['c'] ?>"><span></span><span></span></span><span class="feed__text"><span><?= e($f['who']) ?></span> <?= e($f['t']) ?></span></div></div>
+          <div class="feed__row" style="opacity:<?= $FEED_OPACITY[$k] ?>"><div class="fade feed__item"><span class="feed__bot" aria-hidden="true" style="background:<?= $f['c'] ?>"><span></span><span></span></span><span class="feed__text"><span><?= tx($f['who']) ?></span> <?= tx($f['t']) ?></span></div></div>
 <?php endforeach; ?>
         </div>
       </div>
@@ -51,28 +73,30 @@ require __DIR__ . '/includes/header.php';
 </section>
 
 <!-- MARQUEE -->
+<?php $MARQUEE = $C['marquee']['items']; if ($MARQUEE): ?>
 <div class="marquee">
-  <div class="mq"><?php foreach (array_merge($MARQUEE, $MARQUEE) as $i => $m): ?><span class="marquee__item"<?= $i >= count($MARQUEE) ? ' aria-hidden="true"' : '' ?>><?= e($m) ?><span aria-hidden="true"></span></span><?php endforeach; ?></div>
+  <div class="mq"><?php foreach (array_merge($MARQUEE, $MARQUEE) as $i => $m): ?><span class="marquee__item"<?= $i >= count($MARQUEE) ? ' aria-hidden="true"' : '' ?>><?= tx($m) ?><span aria-hidden="true"></span></span><?php endforeach; ?></div>
 </div>
+<?php endif; ?>
 
 <!-- MANIFESTO + FOTO 1 -->
 <section id="manifesto" class="manifesto">
   <div class="container manifesto__inner">
-    <p class="label">01 — Il nostro approccio</p>
-    <p class="manifesto__text"><?php foreach (manifesto_words($MANIFESTO) as $w): ?><span class="wd" style="color:<?= $w['c'] ?>"><?= e($w['t']) ?> </span><?php endforeach; ?></p>
+    <p class="label"><?= tx($MA['label']) ?></p>
+    <p class="manifesto__text"><?php foreach (manifesto_words($MA['text']) as $w): ?><span class="wd" style="color:<?= $w['c'] ?>"><?= e($w['t']) ?> </span><?php endforeach; ?></p>
     <div class="manifesto__row">
       <figure class="rv photo manifesto__photo">
-        <?= picture('foto1', 1600, 900, 'Una professionista concentrata lavora al computer la sera, in un ufficio in penombra', '72% 45%', false) ?>
+        <?= picture($MA['photo'], false) ?>
         <span class="shade shade--55" aria-hidden="true"></span>
-        <span class="badge" aria-hidden="true"><?= bot(22, 17, 5, ACC, 4, 5, 6) ?>Bozza pronta · in attesa del vostro sì</span>
+        <span class="badge" aria-hidden="true"><?= bot(22, 17, 5, ACC, 4, 5, 6) ?><?= tx($MA['badge']) ?></span>
       </figure>
       <div class="manifesto__side">
-        <p class="manifesto__lead">La tecnologia prepara, cerca, scrive e ricorda. Le persone decidono. Ogni messaggio che esce porta il vostro nome, e prima di uscire è passato sotto occhi umani.</p>
+        <p class="manifesto__lead"><?= tx($MA['lead']) ?></p>
         <div class="owns">
-          <p class="owns__intro">Nessun altro dovrebbe decidere al posto vostro su</p>
+          <p class="owns__intro"><?= tx($MA['owns_intro']) ?></p>
           <div class="owns__list">
-<?php foreach ($OWNS as $i => $o): ?>
-            <span class="card chip"><span aria-hidden="true" style="background:<?= SC[$i % 4] ?>"></span><?= e($o) ?></span>
+<?php foreach ($MA['owns'] as $i => $o): ?>
+            <span class="card chip"><span aria-hidden="true" style="background:<?= SC[$i % 4] ?>"></span><?= tx($o) ?></span>
 <?php endforeach; ?>
           </div>
         </div>
@@ -83,47 +107,42 @@ require __DIR__ . '/includes/header.php';
 
 <!-- IL SISTEMA AL LAVORO -->
 <section id="sistema" class="system">
-  <?= picture('sfondo', 1920, 1080, '', '50% 50%', true, true) ?>
+  <?= picture($SI['bg'], true, true) ?>
   <span class="system__shade" aria-hidden="true"></span>
   <div class="container system__inner">
     <div class="rv sec-head">
       <div class="sec-head__title">
-        <p class="label">02 — Il sistema al lavoro</p>
-        <h2 class="h2">Mentre leggete,<br><span class="sf accent sf-lg">qualcuno lavora.</span></h2>
+        <p class="label"><?= tx($SI['label']) ?></p>
+        <h2 class="h2"><?= rich($SI['title']) ?></h2>
       </div>
-      <p class="sec-head__lead">Tre stazioni, sempre attive. Ogni contatto passa dall'una all'altra finché non diventa una conversazione. Anteprima illustrativa.</p>
+      <p class="sec-head__lead"><?= tx($SI['lead']) ?></p>
     </div>
     <div class="stations">
-      <div class="station">
-        <p class="label">Stazione 1</p>
-        <h3>Trova</h3>
-        <p class="station__desc">Cerca nella nicchia, valuta, mette in fila.</p>
-        <p class="station__num"><span data-counter="n1">128</span><span class="station__unit">contatti trovati</span></p>
-      </div>
+<?php foreach ($SI['stations'] as $i => $st): ?>
+<?php if ($i > 0): ?>
       <div class="link-track" aria-hidden="true">
         <span class="link-track__line"></span>
+<?php if ($i === 1): ?>
         <span class="sh shuttle"><?= bot(30, 24, 7, '#F4E6F1', 5, 7, 8) ?><span class="cr" style="background:var(--accent)"></span></span>
-      </div>
-      <div class="station">
-        <p class="label">Stazione 2</p>
-        <h3>Contatta</h3>
-        <p class="station__desc">Scrive con la vostra voce, aspetta il vostro sì, parte.</p>
-        <p class="station__num"><span data-counter="n2">61</span><span class="station__unit">email lette</span></p>
-        <span class="dp drop" aria-hidden="true" style="background:var(--accent)"></span>
-      </div>
-      <div class="link-track" aria-hidden="true">
-        <span class="link-track__line"></span>
+<?php else: ?>
         <span class="sh shuttle" style="animation-delay:-3.5s"><?= bot(30, 24, 7, '#A548BF', 5, 7, 8) ?><span class="cr" style="animation-delay:-3.5s;background:#EBC6F2"></span></span>
+<?php endif; ?>
       </div>
+<?php endif; ?>
       <div class="station">
-        <p class="label">Stazione 3</p>
-        <h3>Segue</h3>
-        <p class="station__desc">Ricorda, ricontatta, passa la palla a una persona.</p>
-        <p class="station__num"><span data-counter="n3">14</span><span class="station__unit">conversazioni aperte</span></p>
+        <p class="label"><?= tx($st['label']) ?></p>
+        <h3><?= tx($st['title']) ?></h3>
+        <p class="station__desc"><?= tx($st['desc']) ?></p>
+        <p class="station__num"><span data-counter data-start="<?= e((string) $st['start']) ?>" data-step="<?= e((string) $st['step']) ?>"><?= (int) $st['start'] ?></span><span class="station__unit"><?= tx($st['unit']) ?></span></p>
+<?php if ($i === 1): ?>
+        <span class="dp drop" aria-hidden="true" style="background:var(--accent)"></span>
+<?php elseif ($i === 2): ?>
         <span class="dp drop" aria-hidden="true" style="animation-delay:-3.5s;background:#EBC6F2"></span>
+<?php endif; ?>
       </div>
+<?php endforeach; ?>
     </div>
-    <p class="system__note">I numeri in questa sezione sono una simulazione a scopo illustrativo. Quelli veri li trovate ogni mese nel vostro report.</p>
+    <p class="system__note"><?= tx($SI['note']) ?></p>
   </div>
 </section>
 
@@ -132,25 +151,25 @@ require __DIR__ . '/includes/header.php';
   <div class="container services__inner">
     <div class="rv sec-head">
       <div class="sec-head__title">
-        <p class="label label--light">03 — Cosa costruiamo</p>
-        <h2 class="h2">Non pacchetti.<br><span class="sf sf-lg" style="color:#6E2A7E">Sistemi.</span></h2>
+        <p class="label label--light"><?= tx($SE['label']) ?></p>
+        <h2 class="h2"><?= rich($SE['title']) ?></h2>
       </div>
-      <p class="sec-head__lead sec-head__lead--light">Ogni elemento si combina con gli altri. Si parte da uno, si cresce quando i risultati lo giustificano. Toccate una riga per aprirla.</p>
+      <p class="sec-head__lead sec-head__lead--light"><?= tx($SE['lead']) ?></p>
     </div>
     <div class="pillars">
-<?php foreach ($PILLARS as $i => $p): $on = $i === 0; ?>
+<?php foreach ($SE['pillars'] as $i => $p): $on = $i === 0; ?>
       <button type="button" class="row<?= $on ? ' is-open' : '' ?>" aria-expanded="<?= $on ? 'true' : 'false' ?>" aria-controls="pillar-<?= $i ?>">
         <span class="row__head">
-          <span class="row__n">0<?= $i + 1 ?></span>
-          <span class="row__t"><?= e($p['t']) ?></span>
-          <span class="row__s"><?= e($p['s']) ?></span>
+          <span class="row__n"><?= sprintf('%02d', $i + 1) ?></span>
+          <span class="row__t"><?= tx($p['title']) ?></span>
+          <span class="row__s"><?= tx($p['subtitle']) ?></span>
           <span class="row__sign" aria-hidden="true"><?= $on ? '−' : '+' ?></span>
         </span>
         <span class="row__panel" id="pillar-<?= $i ?>"<?= $on ? '' : ' hidden' ?>>
-          <span class="row__icon"><span class="bob row__bot" aria-hidden="true"><?= bot(26, 20, 6, '#12071A', 4, 6, 7, '#F4E6F1') ?><span style="width:10px;height:10px;background:#D08BE3"></span></span><span class="grid12" aria-hidden="true"><?= pixel_cells(pillar_cells($p['g'], $PIXEL_PAL), 'px') ?></span></span>
+          <span class="row__icon"><span class="bob row__bot" aria-hidden="true"><?= bot(26, 20, 6, '#12071A', 4, 6, 7, '#F4E6F1') ?><span style="width:10px;height:10px;background:#D08BE3"></span></span><span class="grid12" aria-hidden="true"><?= pixel_cells(pillar_cells($p['icon']), 'px') ?></span></span>
           <span class="row__body">
-            <span class="row__d"><?= e($p['d']) ?></span>
-            <span class="tags"><?php foreach ($p['tags'] as $tg): ?><span><?= e($tg) ?></span><?php endforeach; ?></span>
+            <span class="row__d"><?= tx($p['desc']) ?></span>
+            <span class="tags"><?php foreach ($p['tags'] as $tg): ?><span><?= tx($tg) ?></span><?php endforeach; ?></span>
           </span>
         </span>
       </button>
@@ -168,33 +187,35 @@ require __DIR__ . '/includes/header.php';
   <div class="container solutions__inner">
     <div class="rv sec-head solutions__head">
       <div class="sec-head__title">
-        <p class="label">04 — Esempi di soluzioni costruite</p>
-        <h2 class="h2">Esigenze diverse.<br><span class="sf accent sf-lg">Sistemi diversi.</span></h2>
+        <p class="label"><?= tx($SO['label']) ?></p>
+        <h2 class="h2"><?= rich($SO['title']) ?></h2>
       </div>
-      <p class="sec-head__lead" style="max-width:380px">Tre progetti reali, tre combinazioni diverse. Scorrete per vederli.</p>
+      <p class="sec-head__lead" style="max-width:380px"><?= tx($SO['lead']) ?></p>
     </div>
     <div class="snap cases" tabindex="0" aria-label="Esempi di soluzioni, scorrete orizzontalmente">
+<?php if ($SO['photo']['src'] !== ''): ?>
       <figure class="photo case-photo">
-        <?= picture('foto2', 1800, 1202, 'Un imprenditore riflette davanti al computer, con appunti e post-it sulla scrivania', '30% 50%') ?>
+        <?= picture($SO['photo']) ?>
         <span class="shade shade--50" aria-hidden="true"></span>
-        <figcaption>Ogni progetto parte da una conversazione.</figcaption>
+        <figcaption><?= tx($SO['caption']) ?></figcaption>
       </figure>
-<?php foreach ($CASES as $cs): ?>
-      <article class="card case" style="--c-bg:<?= $cs['bg'] ?>;--c-fg:<?= $cs['fg'] ?>;--c-ln:<?= $cs['ln'] ?>;--c-dot:<?= $cs['dot'] ?>;--c-chip:<?= $cs['chip'] ?>;--c-chipfg:<?= $cs['chipFg'] ?>">
+<?php endif; ?>
+<?php foreach ($SO['cases'] as $cs): $th = CASE_THEMES[$cs['theme']] ?? CASE_THEMES['chiaro']; ?>
+      <article class="card case" style="--c-bg:<?= $th['bg'] ?>;--c-fg:<?= $th['fg'] ?>;--c-ln:<?= $th['ln'] ?>;--c-dot:<?= $th['dot'] ?>;--c-chip:<?= $th['chip'] ?>;--c-chipfg:<?= $th['chipFg'] ?>">
         <div class="case__top">
-          <span class="case__label"><?= e($cs['l']) ?></span>
-          <span class="grid6" aria-hidden="true"><?= pixel_cells($cs['px']) ?></span>
+          <span class="case__label"><?= tx($cs['label']) ?></span>
+          <span class="grid6" aria-hidden="true"><?= pixel_cells(case_pixels($th['seed'], $th['px'])) ?></span>
         </div>
-        <p class="case__title"><?= e($cs['t']) ?></p>
+        <p class="case__title"><?= tx($cs['title']) ?></p>
         <div class="case__bottom">
-          <ul class="case__list"><?php foreach ($cs['b'] as $bi): ?><li><span aria-hidden="true"></span><?= e($bi) ?></li><?php endforeach; ?></ul>
-          <p class="case__chip">Obiettivo: <?= e($cs['o']) ?></p>
+          <ul class="case__list"><?php foreach ($cs['bullets'] as $bi): ?><li><span aria-hidden="true"></span><?= tx($bi) ?></li><?php endforeach; ?></ul>
+          <?php if ($cs['goal'] !== ''): ?><p class="case__chip"><?= tx(trim($SO['goal_prefix'] . ' ' . $cs['goal'])) ?></p><?php endif; ?>
         </div>
       </article>
 <?php endforeach; ?>
       <article class="case-cta">
-        <p class="sf">E il vostro?</p>
-        <a href="#contatti" class="lnk">Costruiamolo insieme <span class="arr" aria-hidden="true">→</span></a>
+        <p class="sf"><?= tx($SO['cta_title']) ?></p>
+        <a href="#contatti" class="lnk"><?= tx($SO['cta_link']) ?><?= $arr ?></a>
       </article>
     </div>
   </div>
@@ -204,17 +225,19 @@ require __DIR__ . '/includes/header.php';
 <section id="metodo" class="light method">
   <div class="container method__inner">
     <div class="rv method__intro">
-      <p class="label label--light">05 — Il metodo</p>
-      <h2 class="h2 h2--method">Prima capiamo come lavorate. <span class="sf sf-lg" style="color:#6E2A7E">Poi costruiamo.</span></h2>
-      <figure class="photo method__photo"><?= picture('foto3', 1600, 1066, 'Colleghi a un tavolo discutono una planimetria su fogli di carta', '50% 30%') ?></figure>
+      <p class="label label--light"><?= tx($ME['label']) ?></p>
+      <h2 class="h2 h2--method"><?= rich($ME['title']) ?></h2>
+<?php if ($ME['photo']['src'] !== ''): ?>
+      <figure class="photo method__photo"><?= picture($ME['photo']) ?></figure>
+<?php endif; ?>
     </div>
     <div class="timeline">
       <span class="timeline__track" aria-hidden="true"></span>
       <span class="fl timeline__fill" aria-hidden="true"></span>
       <span class="timeline__rail" aria-hidden="true"><span class="rd timeline__bot"><?= bot(30, 24, 7, '#12071A', 5, 7, 8, '#F4E6F1') ?></span></span>
       <div class="timeline__steps">
-<?php foreach ($STEPS as $s): ?>
-        <div class="rv step"><span class="step__mark" aria-hidden="true" style="background:<?= $s['c'] ?>"></span><p class="step__k"><?= e($s['k']) ?></p><h3><?= e($s['t']) ?></h3><p class="step__d"><?= e($s['d']) ?></p></div>
+<?php foreach ($ME['steps'] as $i => $s): ?>
+        <div class="rv step"><span class="step__mark" aria-hidden="true" style="background:<?= STEP_COLORS[$i % 4] ?>"></span><p class="step__k"><?= tx($s['k']) ?></p><h3><?= tx($s['title']) ?></h3><p class="step__d"><?= tx($s['desc']) ?></p></div>
 <?php endforeach; ?>
       </div>
     </div>
@@ -222,19 +245,20 @@ require __DIR__ . '/includes/header.php';
 </section>
 
 <!-- GARANZIE BENTO + FOTO 4 -->
-<section class="light bento-sec" aria-label="Garanzie">
+<section id="garanzie" class="light bento-sec" aria-label="Garanzie">
   <div class="container bento">
     <div class="card rv bento__rule">
-      <p class="label label--plain">La regola che non cambia</p>
-      <p class="bento__big">Nulla parte <span class="sf" style="font-size:1.08em">senza</span> il vostro sì.</p>
-      <p class="bento__text">Approvate voi, delegate a noi, o entrambi. Ogni messaggio porta il vostro marchio e la vostra voce.</p>
-      <span class="bob bento__bot" aria-hidden="true"><?= bot(44, 34, 10, '#12071A', 7, 10, 12, '#F4E6F1') ?><span class="bento__wait">in attesa…</span></span>
+      <p class="label label--plain"><?= tx($GA['rule_label']) ?></p>
+      <p class="bento__big"><?= rich($GA['rule_title']) ?></p>
+      <p class="bento__text"><?= tx($GA['rule_text']) ?></p>
+      <span class="bob bento__bot" aria-hidden="true"><?= bot(44, 34, 10, '#12071A', 7, 10, 12, '#F4E6F1') ?><span class="bento__wait"><?= tx($GA['bot_label']) ?></span></span>
     </div>
-    <figure class="rv photo bento__photo"><?= picture('foto4', 1200, 1500, 'Ritratto della referente dedicata, sorridente, a braccia conserte', '50% 22%') ?><span class="tag-dark">Il vostro referente</span></figure>
-    <div class="card rv tile tile--dark"><h3>Un referente dedicato</h3><p>Una persona che conosce il vostro progetto e risponde delle sue prestazioni.</p></div>
-    <div class="card rv tile tile--white"><h3>Dati di vostra proprietà</h3><p>Contatti e risultati restano vostri, in fogli condivisi a cui accedete quando volete.</p></div>
-    <div class="card rv tile tile--white"><h3>Si integra con il team</h3><p>Accanto a commerciali e marketing interni, senza sostituirli né complicare i processi.</p></div>
-    <div class="card rv tile tile--pink"><h3>Riservatezza</h3><p>Strategie, listini e contatti restano tra voi e noi.</p></div>
+<?php if ($GA['photo']['src'] !== ''): ?>
+    <figure class="rv photo bento__photo"><?= picture($GA['photo']) ?><?php if ($GA['photo_tag'] !== ''): ?><span class="tag-dark"><?= tx($GA['photo_tag']) ?></span><?php endif; ?></figure>
+<?php endif; ?>
+<?php foreach ($GA['tiles'] as $i => $tl): ?>
+    <div class="card rv tile tile--<?= TILE_STYLES[$i % 4] ?>"><h3><?= tx($tl['title']) ?></h3><p><?= tx($tl['text']) ?></p></div>
+<?php endforeach; ?>
   </div>
 </section>
 
@@ -242,14 +266,14 @@ require __DIR__ . '/includes/header.php';
 <section id="faq" class="faq">
   <div class="container faq__inner">
     <div class="faq__head">
-      <p class="label">06 — Domande</p>
-      <h2 class="h2 h2--faq">Domande <span class="sf accent sf-lg">frequenti</span></h2>
+      <p class="label"><?= tx($FA['label']) ?></p>
+      <h2 class="h2 h2--faq"><?= rich($FA['title']) ?></h2>
     </div>
     <div class="faq__list">
-<?php foreach ($FAQS as $i => $f): $o = $i === 0; ?>
+<?php foreach ($FA['items'] as $i => $f): $o = $i === 0; ?>
       <div class="faq__item<?= $o ? ' is-open' : '' ?>">
-        <h3 class="faq__h"><button type="button" class="faq__q" id="faq-q-<?= $i ?>" aria-expanded="<?= $o ? 'true' : 'false' ?>" aria-controls="faq-a-<?= $i ?>"><?= e($f['q']) ?><span class="faq__icon" aria-hidden="true"><?= $o ? '−' : '+' ?></span></button></h3>
-        <p class="fade faq__a" id="faq-a-<?= $i ?>" role="region" aria-labelledby="faq-q-<?= $i ?>"<?= $o ? '' : ' hidden' ?>><?= str_replace('{tempo_avvio}', c('tempo_avvio'), e($f['a'])) ?></p>
+        <h3 class="faq__h"><button type="button" class="faq__q" id="faq-q-<?= $i ?>" aria-expanded="<?= $o ? 'true' : 'false' ?>" aria-controls="faq-a-<?= $i ?>"><?= tx($f['q']) ?><span class="faq__icon" aria-hidden="true"><?= $o ? '−' : '+' ?></span></button></h3>
+        <p class="fade faq__a" id="faq-a-<?= $i ?>" role="region" aria-labelledby="faq-q-<?= $i ?>"<?= $o ? '' : ' hidden' ?>><?= nl2br(tx($f['a']), false) ?></p>
       </div>
 <?php endforeach; ?>
     </div>
@@ -260,18 +284,20 @@ require __DIR__ . '/includes/header.php';
 <section id="contatti" class="contact">
   <div class="container contact__inner">
     <div class="contact__intro">
-      <p class="label" style="color:var(--accent)">Preventivo su misura</p>
-      <h2 class="h2 h2--contact">Raccontateci la vostra <span class="sf accent" style="font-size:1.08em">esigenza.</span></h2>
-      <p class="contact__lead">Bastano poche righe. Vi ricontattiamo per un primo incontro e, se ha senso lavorare insieme, vi presentiamo una proposta costruita sulla vostra azienda.</p>
-      <a href="<?= c('calendly_url') ?>" class="lnk contact__call" target="_blank" rel="noopener">Oppure prenotate subito una chiamata <span class="arr" aria-hidden="true">→</span></a>
+      <p class="label" style="color:var(--accent)"><?= tx($CO['label']) ?></p>
+      <h2 class="h2 h2--contact"><?= rich($CO['title']) ?></h2>
+      <p class="contact__lead"><?= tx($CO['lead']) ?></p>
+      <?php if ($C['general']['calendly_url'] !== '' && $CO['call_label'] !== ''): ?>
+      <a href="<?= e($C['general']['calendly_url']) ?>" class="lnk contact__call" target="_blank" rel="noopener"><?= tx($CO['call_label']) ?><?= $arr ?></a>
+<?php endif; ?>
     </div>
 
     <div class="contact__formwrap" id="form-wrap">
 <?php if ($esito === 'ok'): ?>
       <div class="result" role="status" tabindex="-1">
-        <p class="label" style="color:var(--accent)">Richiesta inviata</p>
-        <p class="result__title">Grazie, <span class="sf accent">ci sentiamo presto.</span></p>
-        <p class="result__text">Abbiamo ricevuto la vostra richiesta. Vi rispondiamo entro <?= c('tempo_risposta') ?>.</p>
+        <p class="label" style="color:var(--accent)"><?= tx($CO['ok_label']) ?></p>
+        <p class="result__title"><?= $okTitle ?></p>
+        <p class="result__text"><?= tx($CO['ok_text']) ?></p>
       </div>
 <?php else: ?>
       <form class="form" id="form" action="send.php" method="post" novalidate>
@@ -279,46 +305,48 @@ require __DIR__ . '/includes/header.php';
         <p class="form__msg form__msg--err" role="alert">Non siamo riusciti a inviare la richiesta. Controllate i campi e riprovate.</p>
 <?php endif; ?>
         <div class="form__grid">
-          <div class="field-wrap"><label for="f1">Nome e cognome</label><input id="f1" name="nome" type="text" autocomplete="name" maxlength="120" required></div>
-          <div class="field-wrap"><label for="f2">Ruolo in azienda</label><input id="f2" name="ruolo" type="text" autocomplete="organization-title" maxlength="120"></div>
-          <div class="field-wrap"><label for="f3">Azienda</label><input id="f3" name="azienda" type="text" autocomplete="organization" maxlength="160" required></div>
-          <div class="field-wrap"><label for="f4">Sito web</label><input id="f4" name="sito" type="text" inputmode="url" autocomplete="url" maxlength="200"></div>
-          <div class="field-wrap"><label for="f5">Email aziendale</label><input id="f5" name="email" type="email" autocomplete="email" maxlength="190" required></div>
-          <div class="field-wrap"><label for="f6">Telefono</label><input id="f6" name="telefono" type="tel" autocomplete="tel" maxlength="40"></div>
+          <div class="field-wrap"><label for="f1"><?= tx($CO['f_nome']) ?></label><input id="f1" name="nome" type="text" autocomplete="name" maxlength="120" required></div>
+          <div class="field-wrap"><label for="f2"><?= tx($CO['f_ruolo']) ?></label><input id="f2" name="ruolo" type="text" autocomplete="organization-title" maxlength="120"></div>
+          <div class="field-wrap"><label for="f3"><?= tx($CO['f_azienda']) ?></label><input id="f3" name="azienda" type="text" autocomplete="organization" maxlength="160" required></div>
+          <div class="field-wrap"><label for="f4"><?= tx($CO['f_sito']) ?></label><input id="f4" name="sito" type="text" inputmode="url" autocomplete="url" maxlength="200"></div>
+          <div class="field-wrap"><label for="f5"><?= tx($CO['f_email']) ?></label><input id="f5" name="email" type="email" autocomplete="email" maxlength="190" required></div>
+          <div class="field-wrap"><label for="f6"><?= tx($CO['f_telefono']) ?></label><input id="f6" name="telefono" type="tel" autocomplete="tel" maxlength="40"></div>
         </div>
+<?php if ($CO['goals']): ?>
         <fieldset class="goals">
-          <legend>Obiettivo principale</legend>
+          <legend><?= tx($CO['goals_label']) ?></legend>
           <div class="goals__list">
-<?php foreach ($GOALS as $i => $g): ?>
-            <button type="button" class="goal" aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>" data-value="<?= e($g) ?>"><?= e($g) ?></button>
+<?php foreach ($CO['goals'] as $i => $g): ?>
+            <button type="button" class="goal" aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>" data-value="<?= tx($g) ?>"><?= tx($g) ?></button>
 <?php endforeach; ?>
           </div>
-          <input type="hidden" name="obiettivo" id="obiettivo" value="<?= e($GOALS[0]) ?>">
+          <input type="hidden" name="obiettivo" id="obiettivo" value="<?= tx($CO['goals'][0]) ?>">
         </fieldset>
-        <div class="field-wrap"><label for="f8">Descriveteci la situazione</label><textarea id="f8" name="descrizione" rows="3" maxlength="5000" placeholder="Cosa vendete, a chi, e cosa vorreste ottenere nei prossimi mesi"></textarea></div>
-        <label class="consent"><input type="checkbox" name="privacy" value="1" required> <span>Ho letto l'<a href="<?= c('privacy_url') ?>" target="_blank" rel="noopener">informativa sulla privacy</a> e acconsento al trattamento dei dati per essere ricontattato.</span></label>
+<?php endif; ?>
+        <div class="field-wrap"><label for="f8"><?= tx($CO['desc_label']) ?></label><textarea id="f8" name="descrizione" rows="3" maxlength="5000" placeholder="<?= tx($CO['desc_placeholder']) ?>"></textarea></div>
+        <label class="consent"><input type="checkbox" name="privacy" value="1" required> <span><?= $consent ?></span></label>
         <div class="hp" aria-hidden="true"><label for="f9">Lasciate vuoto questo campo</label><input id="f9" name="hp_extra" type="text" tabindex="-1" autocomplete="off"></div>
         <input type="hidden" name="ft" value="<?= e(form_token()) ?>">
         <p class="form__msg" id="form-msg" role="alert" hidden></p>
         <div class="form__foot">
-          <p class="form__note">Risposta entro <?= c('tempo_risposta') ?> · nessun impegno</p>
-          <button type="submit" class="lnk btn btn--submit">Inviate la richiesta <span class="arr" aria-hidden="true">→</span></button>
+          <p class="form__note"><?= tx($CO['note']) ?></p>
+          <button type="submit" class="lnk btn btn--submit"><?= tx($CO['submit']) ?><?= $arr ?></button>
         </div>
       </form>
 <?php endif; ?>
       <template id="tpl-ok">
         <div class="result fade" role="status" tabindex="-1">
-          <p class="label" style="color:var(--accent)">Richiesta inviata</p>
-          <p class="result__title">Grazie, <span class="sf accent">ci sentiamo presto.</span></p>
-          <p class="result__text">Abbiamo ricevuto la vostra richiesta. Vi rispondiamo entro <?= c('tempo_risposta') ?>.</p>
+          <p class="label" style="color:var(--accent)"><?= tx($CO['ok_label']) ?></p>
+          <p class="result__title"><?= $okTitle ?></p>
+          <p class="result__text"><?= tx($CO['ok_text']) ?></p>
         </div>
       </template>
       <template id="tpl-err">
         <div class="result fade" role="alert" tabindex="-1">
-          <p class="label" style="color:#F2A0A0">Invio non riuscito</p>
-          <p class="result__title">Qualcosa <span class="sf accent">non è andato.</span></p>
-          <p class="result__text" data-msg>La richiesta non è partita. Riprovate tra poco.</p>
-          <button type="button" class="btn btn--ghost result__back" data-back>Torna al modulo</button>
+          <p class="label" style="color:#F2A0A0"><?= tx($CO['err_label']) ?></p>
+          <p class="result__title"><?= rich($CO['err_title']) ?></p>
+          <p class="result__text" data-msg><?= tx($CO['err_text']) ?></p>
+          <button type="button" class="btn btn--ghost result__back" data-back><?= tx($CO['back_label']) ?></button>
         </div>
       </template>
     </div>

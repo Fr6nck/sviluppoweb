@@ -8,15 +8,18 @@ $defaults = [
     'calendly_url' => '#contatti', 'privacy_url' => '#', 'tempo_risposta' => '', 'tempo_avvio' => '',
     'ragione_sociale' => '', 'piva' => '', 'email_assistenza' => '', 'accent' => '#D08BE3',
     'secret' => '', 'min_fill_seconds' => 3, 'rate_limit_max' => 5, 'rate_limit_window' => 3600,
+    'admin_setup_code' => '',
 ];
 $loaded = require dirname(__DIR__) . '/config.php';
 $config = array_replace($defaults, is_array($loaded) ? $loaded : []);
 $config['smtp'] = array_replace($defaults['smtp'], (array) ($config['smtp'] ?? []));
-if (!preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $config['accent'])) {
+if (!preg_match('/^#[0-9a-fA-F]{6}$/', (string) $config['accent'])) {
     $config['accent'] = '#D08BE3';
 }
 
 const STORAGE_DIR = __DIR__ . '/../storage';
+
+require_once __DIR__ . '/store.php';
 
 /** Escape HTML. */
 function e(?string $s): string
@@ -24,14 +27,51 @@ function e(?string $s): string
     return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** Valore di configurazione, già escapato per HTML. */
-function c(string $key): string
+/** Sostituisce i segnaposto {tempo_risposta}, {anno}… con i valori delle impostazioni. */
+function fill_vars(string $s): string
 {
-    global $config;
-    return e((string) ($config[$key] ?? ''));
+    global $C;
+    if (!str_contains($s, '{')) {
+        return $s;
+    }
+    $g = $C['general'] ?? [];
+    return strtr($s, [
+        '{tempo_risposta}'   => (string) ($g['tempo_risposta'] ?? ''),
+        '{tempo_avvio}'      => (string) ($g['tempo_avvio'] ?? ''),
+        '{ragione_sociale}'  => (string) ($g['ragione_sociale'] ?? ''),
+        '{piva}'             => (string) ($g['piva'] ?? ''),
+        '{email_assistenza}' => (string) ($g['email_assistenza'] ?? ''),
+        '{anno}'             => date('Y'),
+    ]);
 }
 
-/** Chiave segreta per firmare il token del modulo. */
+/** Testo semplice pronto per l'HTML. */
+function tx(?string $s): string
+{
+    return e(fill_vars((string) $s));
+}
+
+/** Testo con *corsivo colorato* e a capo. */
+function rich(?string $s): string
+{
+    $h = tx($s);
+    $h = preg_replace('/\*([^*\n]+)\*/u', '<em class="sf">$1</em>', $h) ?? $h;
+    return str_replace("\n", '<br>', $h);
+}
+
+/** Come rich(), ma ogni riga separata (per il titolo animato dell'apertura). */
+function rich_lines(?string $s): array
+{
+    $lines = [];
+    foreach (explode("\n", (string) $s) as $line) {
+        if (trim($line) !== '') {
+            $lines[] = rich($line);
+        }
+    }
+    return $lines;
+}
+
+/** Chiave segreta per firmare il token del modulo e i cookie del pannello. */
 function form_secret(): string
 {
     global $config;

@@ -1,3 +1,5 @@
-servizi/storage/.secret
-servizi/storage/ratelimit/
-servizi/storage/errori.log
+servizi/storage/*
+!servizi/storage/.htaccess
+!servizi/storage/index.php
+servizi/assets/uploads/*
+!servizi/assets/uploads/.htaccess

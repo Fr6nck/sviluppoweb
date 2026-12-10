@@ -70,7 +70,9 @@ if (time() - $loadedAt < (int) $config['min_fill_seconds']) {
 }
 
 /* 3. Validazione e sanificazione. */
-$GOALS_ALLOWED = ['Nuovi contatti qualificati', 'Appuntamenti e demo', 'Riattivare contatti esistenti', 'Presenza del marchio', 'Altro, ne parliamo'];
+// Gli obiettivi ammessi sono quelli impostati nel pannello admin.
+$C = content_load($config);
+$GOALS_ALLOWED = array_map('fill_vars', $C['contatti']['goals']);
 
 $data = [
     'nome'        => field_line('nome', 120),
