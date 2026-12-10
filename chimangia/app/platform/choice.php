@@ -94,7 +94,7 @@ function choice_fields_html(array $venue, array $menu, array $sel, bool $hasBook
     }
     foreach ($courses as $course) {
         $picked = (string) ($sel['dish'][$course] ?? '');
-        $h .= '<section class="card stack-s" data-course="' . $course . '"><div class="card-head"><h2>' . e(PF_COURSE_ONE[$course]) . '</h2><span>Scegline uno</span></div><div class="opts">';
+        $h .= '<section class="card stack-s" data-course="' . $course . '"><div class="card-head"><h2>' . e(course_label($venue, $menu, $course, true)) . '</h2><span>Scegline uno</span></div><div class="opts">';
         foreach ($data['courses'][$course] as $dish) {
             $p = (float) ($dish['price'] ?? 0);
             $anyPrice = $anyPrice || ($dishPrices && $p > 0);

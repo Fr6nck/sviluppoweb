@@ -241,6 +241,23 @@
 
   /* ---------- Righe ripetibili (piatti, formule, camere) ---------- */
   d.addEventListener('click', function (e) {
+    // Sezione nuova del listino: il modello usa la chiave «xnuovo0», sostituita con una chiave unica.
+    var sec = e.target.closest ? e.target.closest('[data-add-section]') : null;
+    if (sec) {
+      var stpl = d.getElementById(sec.getAttribute('data-add-section'));
+      var sbox = d.getElementById(sec.getAttribute('data-into'));
+      if (stpl && sbox) {
+        var abc = 'abcdefghijklmnopqrstuvwxyz0123456789', key = 'x';
+        for (var i = 0; i < 6; i++) { key += abc.charAt(Math.floor(Math.random() * abc.length)); }
+        var holder = d.createElement('div');
+        holder.innerHTML = stpl.innerHTML.split('xnuovo0').join(key);
+        var block = holder.firstElementChild;
+        sbox.appendChild(block);
+        var name = $('input[type="text"]', block);
+        if (name) { name.focus(); }
+      }
+      return;
+    }
     var add = e.target.closest ? e.target.closest('[data-add-row]') : null;
     if (add) {
       var tpl = d.getElementById(add.getAttribute('data-add-row'));

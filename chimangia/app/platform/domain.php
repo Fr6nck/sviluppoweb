@@ -326,10 +326,11 @@ function menu_decode(array $row): array
     $d = is_array($d) ? $d : [];
     $row['data'] = [
         'formulas' => array_values((array) ($d['formulas'] ?? [])),
-        'courses' => array_merge(['primo' => [], 'secondo' => [], 'contorno' => []], (array) ($d['courses'] ?? [])),
+        'courses' => (array) ($d['courses'] ?? []) + ['primo' => [], 'secondo' => [], 'contorno' => []],      // l'ordine è quello salvato (antipasti prima dei primi)
         'drinks' => array_values((array) ($d['drinks'] ?? [])),
         'extras' => array_values((array) ($d['extras'] ?? [])),
         'price' => max(0.0, (float) ($d['price'] ?? 0)),      // prezzo del pasto quando il menù è una foto
+        'labels' => (array) ($d['labels'] ?? []),              // nomi delle portate al momento del salvataggio (per le sezioni poi tolte)
     ];
     return $row;
 }
@@ -362,9 +363,17 @@ function menu_get(int $venueId, string $day, string $meal, bool $fresh = false):
 function menu_blank(array $venue): array
 {
     $s = $venue['settings'];
+    // Come bevande e voci finali: i piatti del listino delle sezioni «in ogni menù» entrano già, poi si tolgono quelli che mancano.
+    $courses = [];
+    $defs = venue_courses($venue);
+    foreach (venue_course_keys($venue) as $k) {
+        $courses[$k] = $s['price_mode'] === 'piatto' && !empty($defs[$k]['auto'])
+            ? array_map(static fn ($x) => ['id' => (string) ($x['id'] ?? substr(bin2hex(random_bytes(5)), 0, 8)), 'name' => (string) $x['name'], 'price' => max(0, (float) ($x['price'] ?? 0)), 'allergens' => array_values((array) ($x['allergens'] ?? []))], $defs[$k]['items'])
+            : [];
+    }
     return [
         'formulas' => feature('formule', $venue) && $s['price_mode'] === 'formule' ? array_values((array) $s['formulas']) : [],
-        'courses' => ['primo' => [], 'secondo' => [], 'contorno' => []],
+        'courses' => $courses + ['primo' => [], 'secondo' => [], 'contorno' => []],
         'drinks' => array_values((array) $s['drinks']),
         'extras' => array_values((array) $s['extras']),
         'price' => 0,
@@ -437,8 +446,16 @@ function meal_open(array $venue, string $day, string $meal, ?array $menu = null)
  */
 function menu_save(array $venue, string $day, string $meal, array $f): int
 {
-    $json = json_encode($f['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $cur = menu_get((int) $venue['id'], $day, $meal, true);
+    // Nomi delle portate usate: se poi una sezione del listino viene tolta, il menù (e la cucina) li ritrova qui.
+    $labels = [];
+    foreach ((array) ($f['data']['courses'] ?? []) as $k => $list) {
+        if ($list) {
+            $labels[(string) $k] = [course_label($venue, $cur ?? ['data' => $f['data']], (string) $k), course_label($venue, $cur ?? ['data' => $f['data']], (string) $k, true)];
+        }
+    }
+    $f['data']['labels'] = $labels;
+    $json = json_encode($f['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($cur) {
         q(
             'UPDATE ' . t('menus') . ' SET mode = ?, cutoff = ?, show_prices = ?, note = ?, data = ?, photo = ?, updated_at = ? WHERE id = ?',
@@ -743,6 +760,62 @@ function menu_courses(array $menu): array
     return array_keys(array_filter($menu['data']['courses'], static fn ($list) => is_array($list) && count($list) > 0));
 }
 
+/**
+ * Sezioni del listino del locale, in ordine: antipasti, primi, secondi, contorni, poi quelle aggiunte dal locale.
+ * Ognuna: label (sezione), one (un piatto), auto (i piatti entrano in ogni menù nuovo), items (piatti con prezzo e allergeni), custom.
+ */
+function venue_courses(array $venue): array
+{
+    static $cache = [];
+    $raw = (array) ($venue['settings']['courses'] ?? []);
+    $ck = (int) ($venue['id'] ?? 0) . '|' . md5((string) json_encode($raw));
+    if (isset($cache[$ck])) {
+        return $cache[$ck];
+    }
+    $saved = [];
+    foreach ($raw as $c) {
+        if (is_array($c) && preg_match('/^[a-z0-9]{2,16}$/', (string) ($c['key'] ?? ''))) {
+            $saved[(string) $c['key']] = $c;
+        }
+    }
+    $items = static fn (array $c): array => array_values(array_filter((array) ($c['items'] ?? []), static fn ($x) => is_array($x) && trim((string) ($x['name'] ?? '')) !== ''));
+    $out = [];
+    foreach (PF_COURSE_BUILTIN as $k => [$label, $one]) {
+        $c = $saved[$k] ?? [];
+        $out[$k] = ['label' => $label, 'one' => $one, 'auto' => (bool) ($c['auto'] ?? true), 'items' => $items($c), 'custom' => false];
+    }
+    foreach ($saved as $k => $c) {
+        $label = trim((string) ($c['label'] ?? ''));
+        if (!isset(PF_COURSE_BUILTIN[$k]) && $label !== '') {
+            $out[$k] = ['label' => $label, 'one' => $label, 'auto' => (bool) ($c['auto'] ?? true), 'items' => $items($c), 'custom' => true];
+        }
+    }
+    return $cache[$ck] = $out;
+}
+
+/**
+ * Portate che si compongono nei menù. Con il prezzo per piatto: tutte le sezioni del listino (antipasti e quelle del locale comprese);
+ * con le formule o senza prezzi restano primo, secondo e contorno, come prima.
+ */
+function venue_course_keys(array $venue): array
+{
+    return (string) $venue['settings']['price_mode'] === 'piatto' ? array_keys(venue_courses($venue)) : array_keys(PF_COURSES);
+}
+
+/** Nome di una portata: dal listino del locale, altrimenti dal menù (sezione poi tolta), altrimenti la chiave. */
+function course_label(array $venue, ?array $menu, string $key, bool $one = false): string
+{
+    $all = venue_courses($venue);
+    if (isset($all[$key])) {
+        return (string) $all[$key][$one ? 'one' : 'label'];
+    }
+    $snap = $menu['data']['labels'][$key] ?? null;
+    if (is_array($snap) && (string) ($snap[0] ?? '') !== '') {
+        return (string) ($one ? ($snap[1] ?? $snap[0]) : $snap[0]);
+    }
+    return mb_convert_case($key, MB_CASE_TITLE);
+}
+
 function find_by_id(array $list, string $id): ?array
 {
     foreach ($list as $item) {
@@ -788,7 +861,7 @@ function choices_read(array $venue, array $menu, array $in): array
         if ($d) {
             $c['dishes'][$course] = ['id' => (string) $d['id'], 'name' => (string) $d['name'], 'price' => (float) ($d['price'] ?? 0)];
         } elseif ($required) {
-            return [null, 'Scegli un piatto per: ' . mb_strtolower(PF_COURSE_ONE[$course]) . '.'];
+            return [null, 'Scegli un piatto per: ' . mb_strtolower(course_label($venue, $menu, $course, true)) . '.'];
         }
     }
     if (!$c['dishes'] && $courses) {
@@ -843,9 +916,9 @@ function choices_decode(?string $json): array
 function choices_text(array $c): string
 {
     $parts = [];
-    foreach (array_keys(PF_COURSES) as $course) {
-        if (!empty($c['dishes'][$course]['name'])) {
-            $parts[] = (string) $c['dishes'][$course]['name'];
+    foreach ((array) $c['dishes'] as $dish) {      // nell'ordine delle portate del menù
+        if (!empty($dish['name'])) {
+            $parts[] = (string) $dish['name'];
         }
     }
     if (!empty($c['drink']['label'])) {
@@ -931,6 +1004,7 @@ function kitchen_data(array $venue, string $day, string $meal): array
     )->fetchAll();
     $totals = [];
     $groups = [];
+    $menu = menu_get((int) $venue['id'], $day, $meal);
     $count = ['total' => 0, 'confirmed' => 0, 'waiting' => 0, 'diets' => 0, 'variants' => 0, 'nochoice' => 0];
     $bump = static function (array &$totals, string $section, string $name): void {
         $totals[$section][$name] = ($totals[$section][$name] ?? 0) + 1;
@@ -949,9 +1023,12 @@ function kitchen_data(array $venue, string $day, string $meal): array
         if ($r['variant'] !== '' && $r['variant_status'] !== 'rifiutata') {
             $count['variants']++;
         }
-        foreach (PF_COURSES as $course => $label) {
-            if (!empty($c['dishes'][$course]['name'])) {
-                $bump($totals, $label, (string) $c['dishes'][$course]['name']);
+        $picked = [];      // sezione => piatto, per mettere le note accanto al piatto giusto
+        foreach ((array) $c['dishes'] as $course => $dish) {
+            if (!empty($dish['name'])) {
+                $label = course_label($venue, $menu, (string) $course);
+                $bump($totals, $label, (string) $dish['name']);
+                $picked[$label] = (string) $dish['name'];
             }
         }
         if (!empty($c['drink']['label']) && (float) ($c['drink']['price'] ?? 0) > 0) {
@@ -967,6 +1044,7 @@ function kitchen_data(array $venue, string $day, string $meal): array
             'status' => (string) $r['status'], 'tags' => $tags, 'choice' => choices_text($c), 'formula' => (string) ($c['formula']['name'] ?? ''),
             'variant' => (string) $r['variant'], 'variant_status' => (string) $r['variant_status'], 'wa_sent' => $r['wa_sent_at'] !== null,
             'nochoice' => $r['status'] === 'confermato' && !$c['dishes'], 'source' => (string) $r['source'],
+            'dishes' => $picked, 'diets' => guest_diets($r), 'needs' => trim((string) $r['needs']), 'knote' => trim((string) $r['kitchen_note']),
         ];
     }
     // Coperti senza registrazione (visitatori, esterni): contano nei coperti, senza piatti scelti.
@@ -974,7 +1052,9 @@ function kitchen_data(array $venue, string $day, string $meal): array
     $count['extra'] = array_sum(array_map(static fn ($x) => (int) $x['qty'], $extras));
     $count['total'] += $count['extra'];
     $count['confirmed'] += $count['extra'];
-    $order = array_merge(array_values(PF_COURSES), ['Bevande', 'Per finire']);
+    $order = array_map(static fn ($k) => course_label($venue, $menu, $k), array_merge(array_keys(venue_courses($venue)), $menu ? array_keys($menu['data']['courses']) : []));
+    $order = array_values(array_unique(array_merge($order, array_keys($totals), ['Bevande', 'Per finire'])));
+    $order = array_merge(array_values(array_diff($order, ['Bevande', 'Per finire'])), ['Bevande', 'Per finire']);
     $sorted = [];
     foreach ($order as $section) {
         if (!empty($totals[$section])) {

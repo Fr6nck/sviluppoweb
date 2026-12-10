@@ -86,16 +86,60 @@ if (($cap = meal_capacity($v, $meal)) > 0) {
         . '</p>';
 }
 
+/*
+ * Note degli ospiti nel resoconto: diete ed esigenze scritte dall'ospite, nota della reception, variante.
+ * Stanno sotto il piatto che la persona ha scelto; chi non ha piatti scelti finisce in «Altre note».
+ * Diete e note solo a chi ha il permesso di vederle (come sul foglio stampato); le varianti a tutti.
+ */
+$noteBits = static function (array $p) use ($showNotes): string {
+    $bits = [];
+    if ($showNotes) {
+        foreach ($p['diets'] as $d) {
+            $bits[] = '<b>' . e((string) $d) . '</b>';
+        }
+        if ($p['needs'] !== '') {
+            $bits[] = e($p['needs']);
+        }
+        if ($p['knote'] !== '') {
+            $bits[] = '<i>Nota: ' . e($p['knote']) . '</i>';
+        }
+    }
+    if ($p['variant'] !== '' && $p['variant_status'] !== 'rifiutata') {
+        $bits[] = '<span class="kn-var">Variante' . ($p['variant_status'] === 'attesa' ? ' da approvare' : '') . ': ' . e($p['variant']) . '</span>';
+    }
+    return implode(' · ', $bits);
+};
+$noted = [];       // persone con qualcosa da dire alla cucina
+foreach ($k['groups'] as $g) {
+    foreach ($g['people'] as $p) {
+        if (($html = $noteBits($p)) !== '') {
+            $noted[] = $p + ['note_html' => $html];
+        }
+    }
+}
+$noteItem = static fn (array $p, bool $withChoice = false): string => '<li><span class="kn-name">' . e($p['name']) . ':</span> '
+    . ($withChoice && $p['choice'] !== '' ? '<span class="kn-choice">' . e($p['choice']) . '</span> · ' : '') . $p['note_html'] . '</li>';
 if ($k['totals']) {
-    echo '<section class="card"><div class="card-head"><h2>Piatti da preparare</h2></div><div class="totals">';
+    echo '<section class="card" id="piatti"><div class="card-head"><h2>Piatti da preparare</h2>' . ($noted ? '<p>' . (count($noted) === 1 ? '1 persona con note' : count($noted) . ' persone con note') . '</p>' : '') . '</div><div class="totals">';
     foreach ($k['totals'] as $section => $items) {
         echo '<div><h3>' . e($section) . '</h3>';
         foreach ($items as $name => $n) {
-            echo '<div class="total-row"><span>' . e((string) $name) . '</span><strong>' . (int) $n . '</strong></div>';
+            $who = array_filter($noted, static fn ($p) => ($p['dishes'][$section] ?? null) === (string) $name);
+            echo '<div class="total-row"><span>' . e((string) $name) . '</span><strong>' . (int) $n . '</strong></div>'
+                . ($who ? '<ul class="dish-notes">' . implode('', array_map(static fn ($p) => $noteItem($p), $who)) . '</ul>' : '');
         }
         echo '</div>';
     }
-    echo '</div></section>';
+    echo '</div>';
+    $rest = array_filter($noted, static fn ($p) => !$p['dishes']);
+    if ($rest) {
+        echo '<div class="kn-rest"><h3>Altre note</h3><ul class="dish-notes">' . implode('', array_map(static fn ($p) => $noteItem($p), $rest)) . '</ul></div>';
+    }
+    echo '</section>';
+} elseif ($noted) {
+    // Menù non ancora pubblicato o in foto: nessun piatto da contare, ma le note servono lo stesso.
+    echo '<section class="card" id="piatti"><div class="card-head"><h2>Note per la cucina</h2><p>' . (count($noted) === 1 ? '1 persona' : count($noted) . ' persone') . '</p></div>'
+        . '<ul class="dish-notes">' . implode('', array_map(static fn ($p) => $noteItem($p, true), $noted)) . '</ul></section>';
 }
 // I totali per piatto coprono solo chi ha scelto: il resto dei coperti va detto, altrimenti i conti non tornano.
 $missing = (string) ($menu['mode'] ?? 'scelta') === 'scelta' && $live ? $c['nochoice'] + $c['waiting'] + $c['extra'] : 0;
@@ -164,8 +208,11 @@ foreach ($k['groups'] as $g) {
             . ($p['status'] === 'prenotato' && $live ? ui_tag($status === 'pubblicato' ? 'Non ha ancora risposto' : 'Senza risposta', 'zaff') : '')
             . ($p['nochoice'] && $live && (string) ($menu['mode'] ?? '') === 'scelta'
                 ? (can('conferma', $me) ? '<a class="tag tag-soft" href="scelta.php?id=' . $p['guest_id'] . '&amp;g=' . $day . '&amp;p=' . $meal . '">Scegli i piatti</a>' : ui_tag('Senza piatti scelti', 'soft')) : '') . '</div>';
-        if ($showNotes && $p['tags']) {
-            echo '<div class="tags">' . ui_guest_tags($p['tags']) . '</div>';
+        if ($showNotes && $p['diets']) {
+            echo '<div class="tags tags-sm">' . implode('', array_map(static fn ($d) => ui_tag((string) $d, 'diet'), $p['diets'])) . '</div>';
+        }
+        if ($showNotes && ($p['needs'] !== '' || $p['knote'] !== '')) {
+            echo '<p class="person-note">' . ($p['needs'] !== '' ? e($p['needs']) : '') . ($p['needs'] !== '' && $p['knote'] !== '' ? ' · ' : '') . ($p['knote'] !== '' ? '<i>Nota: ' . e($p['knote']) . '</i>' : '') . '</p>';
         }
         if ($p['choice'] !== '') {
             echo '<p class="small muted">' . e($p['choice']) . '</p>';

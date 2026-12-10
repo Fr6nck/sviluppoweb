@@ -126,8 +126,7 @@ foreach ($days as $d) {
         if ($menu && $menu['mode'] === 'foto') {
             $what = 'Menù in foto';
         } elseif ($menu) {
-            $c = $menu['data']['courses'];
-            $what = implode(' · ', array_filter([count($c['primo']) ? count($c['primo']) . ' primi' : '', count($c['secondo']) ? count($c['secondo']) . ' secondi' : '', count($c['contorno']) ? count($c['contorno']) . ' contorni' : ''])) ?: 'Nessun piatto';
+            $what = implode(' · ', array_map(static fn ($k) => count($menu['data']['courses'][$k]) . ' ' . mb_strtolower(course_label($v, $menu, $k, count($menu['data']['courses'][$k]) === 1)), menu_courses($menu))) ?: 'Nessun piatto';
         }
         echo '<a class="week-cell" href="menu.php?g=' . $d . '&amp;p=' . $m . '">' . ui_tag($tags[$st][0], $tags[$st][1]) . ($what !== '' ? '<span class="small">' . e($what) . '</span>' : '')
             . '<span class="small muted">' . (($counts[$k] ?? 0) === 1 ? '1 prenotato' : (int) ($counts[$k] ?? 0) . ' prenotati') . '</span></a></td>';

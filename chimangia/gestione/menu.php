@@ -19,6 +19,14 @@ $day = valid_day($day) ? $day : today();
 $meal = is_post() && isset(PF_MEALS[post('p')]) ? post('p') : ui_meal_param($v);
 $self = 'menu.php?g=' . $day . '&p=' . $meal;
 $menu = menu_get($vid, $day, $meal);
+// Portate da comporre: le sezioni del listino (con le formule o senza prezzi: primo, secondo e contorno),
+// più quelle che questo menù ha già, se nel frattempo la sezione è stata tolta: così i suoi piatti non spariscono salvando.
+$editKeys = venue_course_keys($v);
+foreach ((array) ($menu['data']['courses'] ?? []) as $k => $list) {
+    if ($list && !in_array((string) $k, $editKeys, true)) {
+        $editKeys[] = (string) $k;
+    }
+}
 
 /** Legge le righe ripetibili di un modulo: $src = ['id' => [...], 'name' => [...], ...]. */
 function rows_from_post(mixed $src, array $fields): array
@@ -132,7 +140,7 @@ if (is_post()) {
     } elseif (!$canScelta) {
         $mode = 'foto';
     }
-    $data = ['formulas' => [], 'courses' => ['primo' => [], 'secondo' => [], 'contorno' => []], 'drinks' => [], 'extras' => [],
+    $data = ['formulas' => [], 'courses' => array_fill_keys($editKeys, []) + ['primo' => [], 'secondo' => [], 'contorno' => []], 'drinks' => [], 'extras' => [],
         'price' => $mode === 'foto' && $s['price_mode'] !== 'nessuno' ? max(0, to_number(post('foto_prezzo'))) : 0];
     if ($useFormulas) {
         foreach (rows_from_post($_POST['formula'] ?? null, ['name', 'id', 'type', 'price']) as $r) {
@@ -141,7 +149,7 @@ if (is_post()) {
             }
         }
     }
-    foreach (array_keys(PF_COURSES) as $course) {
+    foreach ($editKeys as $course) {
         foreach (rows_from_post($_POST['dish'][$course] ?? null, ['name', 'id', 'price', 'allergens']) as $r) {
             if ($r['name'] !== '') {
                 $data['courses'][$course][] = ['id' => row_id($r['id']), 'name' => clean_text($r['name'], 120), 'price' => $dishPrices ? max(0, to_number($r['price'])) : 0,
@@ -231,8 +239,15 @@ foreach (q('SELECT id, day, meal, data FROM ' . t('menus') . " WHERE venue_id = 
 }
 // Suggerimenti mentre si scrive: i piatti già usati, con il loro prezzo e gli allergeni.
 $used = dishes_used($vid);
+$defs = venue_courses($v);
 $lists = '<datalist id="dl-allergeni">' . implode('', array_map(static fn ($a) => '<option value="' . e($a) . '">', PF_ALLERGENS)) . '</datalist>';
-foreach ($used as $course => $items) {
+foreach ($editKeys as $course) {
+    // Prima i piatti del listino, con il loro prezzo; poi quelli usati nei menù passati.
+    $items = [];
+    foreach ($dishPrices ? ($defs[$course]['items'] ?? []) : [] as $x) {
+        $items[(string) $x['name']] = [(float) ($x['price'] ?? 0), (array) ($x['allergens'] ?? [])];
+    }
+    $items += $used[$course] ?? [];
     $lists .= '<datalist id="dl-' . $course . '">';
     foreach ($items as $name => [$price, $all]) {
         $lists .= '<option value="' . e($name) . '" data-price="' . ($price > 0 ? e(number_format($price, 2, ',', '')) : '') . '" data-allergens="' . e(implode(', ', $all)) . '">';
@@ -254,8 +269,8 @@ echo '<p class="status-line' . ($status === 'pubblicato' ? ' live' : '') . '">' 
     default => icon('info', 18) . '<span>Per questo pasto non c\'è ancora un menù.</span>',
 } . '</p>';
 
-$dishRow = static function (string $course, array $d = []) use ($dishPrices): string {
-    $label = PF_COURSE_ONE[$course];
+$dishRow = static function (string $course, array $d = []) use ($dishPrices, $v, $menu): string {
+    $label = e(course_label($v, $menu, $course, true));
     return '<div class="dish-row' . ($dishPrices ? '' : ' no-price') . '" data-row><input type="hidden" name="dish[' . $course . '][id][]" value="' . e((string) ($d['id'] ?? '')) . '">'
         . '<input type="text" name="dish[' . $course . '][name][]" value="' . e((string) ($d['name'] ?? '')) . '" maxlength="120" aria-label="' . $label . ': nome del piatto" placeholder="Nome del piatto" list="dl-' . $course . '" autocomplete="off" data-dish-name>'
         . ($dishPrices ? '<input type="text" inputmode="decimal" name="dish[' . $course . '][price][]" value="' . ((float) ($d['price'] ?? 0) > 0 ? e(number_format((float) $d['price'], 2, ',', '')) : '') . '" aria-label="' . $label . ': prezzo in euro" placeholder="Prezzo €">' : '')
@@ -303,9 +318,9 @@ if ($canScelta) {
         }
         echo '</div><template id="tpl-formula">' . $formulaRow() . '</template><p><button type="button" class="btn btn-small btn-line" data-add-row="tpl-formula" data-into="righe-formule">' . icon('plus', 16) . 'Aggiungi una formula</button></p></section>';
     }
-    foreach (PF_COURSES as $course => $label) {
+    foreach ($editKeys as $course) {
         $list = $data['courses'][$course] ?? [];
-        echo '<section class="card"><div class="card-head"><h2>' . $label . '</h2><p>L\'ospite ne sceglie uno</p></div><div class="dish-rows" id="righe-' . $course . '">';
+        echo '<section class="card"><div class="card-head"><h2>' . e(course_label($v, $menu, $course)) . '</h2><p>L\'ospite ne sceglie uno</p></div><div class="dish-rows" id="righe-' . $course . '">';
         foreach ($list ?: [[], []] as $d) {
             echo $dishRow($course, $d);
         }

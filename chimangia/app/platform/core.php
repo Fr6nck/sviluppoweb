@@ -37,6 +37,8 @@ const PF_MONTHS = [1 => 'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giu
 const PF_MEALS = ['pranzo' => 'Pranzo', 'cena' => 'Cena'];
 const PF_COURSES = ['primo' => 'Primi', 'secondo' => 'Secondi', 'contorno' => 'Contorni'];
 const PF_COURSE_ONE = ['primo' => 'Primo', 'secondo' => 'Secondo', 'contorno' => 'Contorno'];
+/** Sezioni del listino sempre presenti con il prezzo per piatto (le altre le aggiunge il locale): chiave => [sezione, piatto]. */
+const PF_COURSE_BUILTIN = ['antipasto' => ['Antipasti', 'Antipasto'], 'primo' => ['Primi', 'Primo'], 'secondo' => ['Secondi', 'Secondo'], 'contorno' => ['Contorni', 'Contorno']];
 
 /* =====================================================================
  * Avvio
@@ -274,6 +276,8 @@ function pf_default_settings(): array
             ['id' => 'base', 'name' => 'Base', 'desc' => 'Primo oppure secondo con contorno', 'price' => 0, 'type' => 'scelta'],
             ['id' => 'completo', 'name' => 'Completo', 'desc' => 'Primo, secondo e contorno', 'price' => 0, 'type' => 'completo'],
         ],
+        // Listino per il prezzo per piatto: sezioni con i piatti e il loro prezzo. «auto»: i piatti entrano già in ogni menù nuovo.
+        'courses' => [],
         'drinks' => [
             ['id' => 'acqua', 'label' => 'Acqua', 'price' => 0],
             ['id' => 'vino', 'label' => 'Calice di vino', 'price' => 0],

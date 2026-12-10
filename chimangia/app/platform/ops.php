@@ -486,9 +486,10 @@ function dishes_used(int $venueId): array
     foreach ($rows as $json) {
         $d = json_decode((string) $json, true);
         foreach ((array) ($d['courses'] ?? []) as $course => $list) {
-            if (!isset($out[$course])) {
+            if (!preg_match('/^[a-z0-9]{2,16}$/', (string) $course)) {
                 continue;
             }
+            $out[$course] ??= [];      // anche antipasti e sezioni aggiunte dal locale
             foreach ((array) $list as $x) {
                 $name = trim((string) ($x['name'] ?? ''));
                 if ($name !== '' && !isset($out[$course][$name]) && count($out[$course]) < 150) {
