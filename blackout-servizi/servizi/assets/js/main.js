@@ -71,17 +71,31 @@
   });
 
   /* ------------------------------------------------------------------
-   * 3. Obiettivo principale: scelta singola, valore nel campo hidden.
+   * 3. Obiettivi: scelta multipla. Ogni pulsante si accende e si spegne da solo;
+   *    i valori scelti finiscono in campi hidden obiettivi[] dentro #obiettivi.
    * ------------------------------------------------------------------ */
   function bindGoals(scope) {
     var goals = $$('.goal', scope);
-    var hidden = $('#obiettivo', scope);
+    var box = $('#obiettivi', scope);
+    function sync() {
+      if (!box) return;
+      box.textContent = '';
+      goals.forEach(function (o) {
+        if (o.getAttribute('aria-pressed') !== 'true') return;
+        var input = doc.createElement('input');
+        input.type = 'hidden';
+        input.name = 'obiettivi[]';
+        input.value = o.getAttribute('data-value');
+        box.appendChild(input);
+      });
+    }
     goals.forEach(function (g) {
       g.addEventListener('click', function () {
-        goals.forEach(function (o) { o.setAttribute('aria-pressed', o === g ? 'true' : 'false'); });
-        if (hidden) hidden.value = g.getAttribute('data-value');
+        g.setAttribute('aria-pressed', g.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        sync();
       });
     });
+    sync();
   }
   bindGoals(doc);
 

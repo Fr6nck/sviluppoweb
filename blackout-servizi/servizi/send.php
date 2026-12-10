@@ -81,7 +81,7 @@ $data = [
     'sito'        => field_line('sito', 200),
     'email'       => field_line('email', 190),
     'telefono'    => field_line('telefono', 40),
-    'obiettivo'   => field_line('obiettivo', 80),
+    'obiettivo'   => '',
     'descrizione' => field_text('descrizione', 5000),
     'privacy'     => ($_POST['privacy'] ?? '') === '1',
 ];
@@ -112,9 +112,11 @@ if ($data['sito'] !== '') {
 if ($data['telefono'] !== '' && !preg_match('/^[0-9+().\/\s\-]{5,40}$/', $data['telefono'])) {
     $errors['telefono'] = 'Il numero di telefono non sembra valido.';
 }
-if (!in_array($data['obiettivo'], $GOALS_ALLOWED, true)) {
-    $data['obiettivo'] = '';
-}
+// Obiettivi: elenco (obiettivi[]), tenuti solo quelli previsti, nell'ordine della pagina.
+$chosen = $_POST['obiettivi'] ?? [];
+$chosen = is_array($chosen) ? array_filter($chosen, 'is_string') : [];
+$chosen = array_map(static fn (string $g) => trim(preg_replace('/\s+/u', ' ', $g) ?? ''), array_slice($chosen, 0, 40));
+$data['obiettivo'] = implode(', ', array_values(array_filter($GOALS_ALLOWED, static fn (string $g) => in_array($g, $chosen, true))));
 if ($errors) {
     respond(422, ['ok' => false, 'message' => implode(' ', $errors), 'errors' => $errors]);
 }
@@ -171,7 +173,7 @@ if (random_int(1, 50) === 1) {
 /* 6. Composizione e invio. */
 $labels = [
     'nome' => 'Nome e cognome', 'ruolo' => 'Ruolo in azienda', 'azienda' => 'Azienda', 'sito' => 'Sito web',
-    'email' => 'Email aziendale', 'telefono' => 'Telefono', 'obiettivo' => 'Obiettivo principale',
+    'email' => 'Email aziendale', 'telefono' => 'Telefono', 'obiettivo' => 'Obiettivi',
 ];
 $when = date('d/m/Y H:i');
 

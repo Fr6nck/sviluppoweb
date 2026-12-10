@@ -317,10 +317,10 @@ require __DIR__ . '/includes/header.php';
           <legend><?= tx($CO['goals_label']) ?></legend>
           <div class="goals__list">
 <?php foreach ($CO['goals'] as $i => $g): ?>
-            <button type="button" class="goal" aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>" data-value="<?= tx($g) ?>"><?= tx($g) ?></button>
+            <button type="button" class="goal" aria-pressed="false" data-value="<?= tx($g) ?>"><?= tx($g) ?></button>
 <?php endforeach; ?>
           </div>
-          <input type="hidden" name="obiettivo" id="obiettivo" value="<?= tx($CO['goals'][0]) ?>">
+          <span id="obiettivi" hidden></span>
         </fieldset>
 <?php endif; ?>
         <div class="field-wrap"><label for="f8"><?= tx($CO['desc_label']) ?></label><textarea id="f8" name="descrizione" rows="3" maxlength="5000" placeholder="<?= tx($CO['desc_placeholder']) ?>"></textarea></div>
@@ -329,7 +329,9 @@ require __DIR__ . '/includes/header.php';
         <input type="hidden" name="ft" value="<?= e(form_token()) ?>">
         <p class="form__msg" id="form-msg" role="alert" hidden></p>
         <div class="form__foot">
+<?php if ($CO['note'] !== ''): ?>
           <p class="form__note"><?= tx($CO['note']) ?></p>
+<?php endif; ?>
           <button type="submit" class="lnk btn btn--submit"><?= tx($CO['submit']) ?><?= $arr ?></button>
         </div>
       </form>

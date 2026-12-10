@@ -21,6 +21,7 @@ const TILE_STYLES = ['dark', 'white', 'white', 'pink'];
 const CASE_THEMES = [
     'chiaro'  => ['bg' => '#F4E6F1', 'fg' => '#12071A', 'ln' => '#CDB6CA', 'dot' => '#6E2A7E', 'chip' => '#12071A', 'chipFg' => '#F4E6F1', 'seed' => 1, 'px' => ['#D08BE3', '#A548BF', '#6E2A7E', '#12071A']],
     'accento' => ['bg' => ACC,       'fg' => '#12071A', 'ln' => '#12071A', 'dot' => '#12071A', 'chip' => '#12071A', 'chipFg' => '#F4E6F1', 'seed' => 3, 'px' => ['#F4E6F1', '#EBC6F2', '#6E2A7E', '#12071A']],
+    'rosa'    => ['bg' => '#EBC6F2', 'fg' => '#12071A', 'ln' => '#6E2A7E', 'dot' => '#6E2A7E', 'chip' => '#12071A', 'chipFg' => '#F4E6F1', 'seed' => 2, 'px' => ['#D08BE3', '#A548BF', '#6E2A7E', '#12071A']],
     'scuro'   => ['bg' => '#2A1730', 'fg' => '#F4E6F1', 'ln' => '#4A2E50', 'dot' => ACC,       'chip' => ACC,       'chipFg' => '#12071A', 'seed' => 5, 'px' => ['#3B1640', '#6E2A7E', '#A548BF', '#D08BE3']],
 ];
 

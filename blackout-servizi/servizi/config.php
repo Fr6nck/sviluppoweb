@@ -42,8 +42,8 @@ return [
     'privacy_url'      => '[LINK PRIVACY]',
     'tempo_risposta'   => '[X giorni lavorativi]',   // es. '2 giorni lavorativi'
     'tempo_avvio'      => '[X settimane]',           // es. '3 settimane'
-    'ragione_sociale'  => '[Ragione sociale]',
-    'piva'             => '[P. IVA]',                // es. 'P. IVA 01234567890'
+    'ragione_sociale'  => 'Blackout Agency',
+    'piva'             => 'P. IVA 02945910541',               // es. 'P. IVA 01234567890'
     'email_assistenza' => '[Email assistenza]',
 
     // Colore di accento della pagina (default del design: #D08BE3).
