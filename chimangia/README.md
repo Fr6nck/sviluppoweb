@@ -114,7 +114,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | Voce | Cosa si fa | Permesso |
 | --- | --- | --- |
 | **Oggi** | Numeri del giorno, registrazioni e richieste in attesa, collegamento per gli ospiti, messaggio WhatsApp pronto per chi non ha risposto. Si aggiorna da sola ogni due minuti. | tutti |
-| **Cucina** | Piatti da preparare e presenti per pranzo e cena; coperti senza registrazione (visitatori, esterni); posti rimasti o superati; foto rapida del menù; varianti da approvare. Si aggiorna da sola ogni minuto. | presenti |
+| **Cucina** | Piatti da preparare con, sotto ogni piatto, le note di chi l'ha scelto (diete, esigenze scritte dall'ospite, nota della reception, variante); presenti per pranzo e cena; coperti senza registrazione (visitatori, esterni); posti rimasti o superati; foto rapida del menù; varianti da approvare. Si aggiorna da sola ogni minuto. | presenti |
 | **Registrazioni** | Conferma dei nuovi ospiti, anche tutti insieme; camera; doppioni di società da unire. | conferma |
 | **Richieste** | Disdette e aggiunte dopo l'orario, varianti, notti: approva o rifiuta con nota interna. | richieste |
 | **Ospiti** | Elenco a pagine, ricerca, scheda, pasti e notti inseriti per conto dell'ospite, scelta dei piatti al suo posto, correzione dei pasti del mese, nuova password, esportazione CSV completa. | conferma |
@@ -125,7 +125,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | **Menù e pasti** | Composizione del menù con allergeni e suggerimenti dei piatti già usati, orario limite, bozza, pubblicazione, copia da un menù qualsiasi. *La settimana*: i quattordici pasti in una griglia, un menù copiato su più giorni, tutte le bozze pubblicate insieme. | menù |
 | **Prospetti e stampe** | Foglio cucina e camere della settimana, pronti per la stampa o il PDF. | stampe |
 | **Riepilogo mensile** | Pasti, notti e importi per società, compresi i coperti senza registrazione; CSV per Excel. | prezzi |
-| **Impostazioni** | Dati del locale, pasti serviti, orari limite (anche del giorno prima), posti massimi, chiusure straordinarie per data, promemoria, giorni di chiusura, prezzi e formule, diete, messaggi. | impostazioni |
+| **Impostazioni** | Dati del locale, pasti serviti, orari limite (anche del giorno prima), posti massimi, chiusure straordinarie per data, promemoria, giorni di chiusura, prezzi e formule, listino del prezzo per piatto, diete, messaggi. | impostazioni |
 | **Registro attività** | Chi ha fatto cosa nel locale, a pagine, con ricerca. | staff |
 | **Staff e permessi** | Accessi di reception e cucina, ruoli, collegamento per la password. Il titolare regola da qui cosa può fare ogni ruolo. | staff |
 | **Abbonamento** | Stato della prova o del piano, scadenza, clienti del mese, richiesta di attivazione o di rinnovo (resta salvata e se ne vede lo stato). | titolare |
@@ -139,6 +139,13 @@ Nel *Profilo* ognuno dello staff può chiedere un'email quando arrivano registra
 - **Coperti senza registrazione:** visitatori ed esterni si aggiungono dalla Cucina con il numero, una descrizione, la società a cui addebitarli e l'importo. Contano in cucina, nel foglio stampato e nel riepilogo del mese (una riga a parte per società), non nel numero degli ospiti.
 - **Correzione dei pasti passati:** dalla scheda dell'ospite, parte *Storico*, chi vede prezzi e riepiloghi aggiunge un pasto consumato senza prenotare o toglie quello di chi non è venuto, nel mese in corso e in quello prima. Ogni correzione resta nel registro.
 - **Promemoria:** un'ora prima dell'orario limite (o mezz'ora, due, tre ore; si può spegnere) chi ha prenotato e non ha scelto riceve un avviso. Una volta sola per menù, e niente promemoria se il menù è uscito da poco.
+
+#### Listino e note in cucina (dalla 5.4.2)
+- **Listino del prezzo per piatto** (*Impostazioni → Prezzi → Prezzo per piatto*): oltre a *Da bere* e *Per finire* ci sono **Antipasti, Primi, Secondi e Contorni**, ognuna con i suoi piatti, il prezzo e gli allergeni. Con *Aggiungi una sezione* si creano sezioni del locale (Pizze, Panini, Insalatone…), che si rinominano e si tolgono.
+  - Ogni sezione diventa una portata del menù, nell'ordine del listino: l'ospite ne sceglie un piatto (o nessuno) e il prezzo entra nel conto del pasto. In cucina, sul foglio stampato e nella settimana ogni sezione ha il suo nome.
+  - **In ogni menù nuovo** (acceso di serie): i piatti della sezione entrano già quando componi un menù, come le bevande, e togli quelli che quel giorno mancano. Spento: la sezione resta un listino, e i suoi piatti con il prezzo compaiono tra i suggerimenti mentre scrivi.
+  - Una sezione tolta non sparisce dai menù che la usavano già. Con le formule o senza prezzi le portate restano primo, secondo e contorno.
+- **Note degli ospiti in cucina:** nel riquadro *Piatti da preparare*, sotto ogni piatto, chi l'ha scelto con le sue diete, le esigenze scritte dall'ospite, la nota della reception e la variante. Chi non ha ancora scelto finisce in *Altre note*; se il menù non è ancora pubblicato le note compaiono in *Note per la cucina*. Carattere piccolo, vanno a capo anche sul telefono. Diete e note le vede chi ha il permesso *note* (come sul foglio stampato), le varianti tutti.
 
 #### Area ospiti (`/ospiti/`)
 Oltre a notti, pasti e menù, l'ospite ha lo **storico del mese** (pasti e notti, con il totale se il locale lo mostra: si spegne in *Impostazioni*), vede gli **allergeni** sotto ogni piatto e dal profilo può **cambiare cellulare** (con la password), **scaricare i suoi dati** (un file con dati, pasti, notti, richieste e avvisi) ed **eliminare l'account**. L'eliminazione cancella nome, contatti, diete e note e disdice i pasti da domani; i pasti già consumati restano al locale senza nome, perché vanno contati nel riepilogo. Senza connessione l'area ospiti mostra una pagina che lo dice, invece dell'errore del browser.
@@ -227,6 +234,8 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 4. Controlla *Sistema*: versione e database devono avere lo stesso numero. Se un passo dell'aggiornamento non riesce, il sito resta aperto (alcune pagine possono non funzionare), *Sistema* mostra l'errore e il pulsante *Riprova adesso*, e l'errore finisce anche nel registro degli errori. Un solo aggiornamento alla volta: se due visite arrivano insieme, la seconda aspetta.
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
+
+La 5.4.2 non cambia il database: il listino sta nelle impostazioni di ogni locale e parte vuoto. I menù già composti restano come sono.
 
 La 5.4.1 è un aggiornamento di sicurezza, senza tabelle nuove (vedi *Sicurezza*). Chi è collegato resta dentro; da quel momento cambiare una password chiude le altre sessioni. L'amministratore del sito non vede più le impostazioni della posta: le cambia il Fornitore. Le password provvisorie degli ospiti diventano di 8 caratteri e il download delle password importate parte da un pulsante.
 
