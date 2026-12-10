@@ -10,7 +10,11 @@ $defaults = [
     'secret' => '', 'min_fill_seconds' => 3, 'rate_limit_max' => 5, 'rate_limit_window' => 3600,
     'admin_setup_code' => '',
 ];
+// Se config.php è stato salvato con caratteri invisibili prima di <?php (BOM, righe vuote),
+// li scartiamo: altrimenti il server non potrebbe più impostare cookie e intestazioni.
+ob_start();
 $loaded = require dirname(__DIR__) . '/config.php';
+ob_end_clean();
 $config = array_replace($defaults, is_array($loaded) ? $loaded : []);
 $config['smtp'] = array_replace($defaults['smtp'], (array) ($config['smtp'] ?? []));
 if (!preg_match('/^#[0-9a-fA-F]{6}$/', (string) $config['accent'])) {

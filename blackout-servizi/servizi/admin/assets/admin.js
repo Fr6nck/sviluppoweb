@@ -6,6 +6,7 @@
   var app = doc.getElementById('app');
   if (!app) return;
   var CSRF = app.getAttribute('data-csrf');
+  if (location.search && history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
 
   var S = {
     schema: [], content: null, published: '', media: [], versions: [],

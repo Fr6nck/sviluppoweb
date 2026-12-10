@@ -36,7 +36,31 @@ function admin_session(): void
     ]);
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    // Se la cartella delle sessioni del server non è utilizzabile, usiamo storage/sessions.
+    $sp = (string) session_save_path();
+    $sp = str_contains($sp, ';') ? substr($sp, (int) strrpos($sp, ';') + 1) : $sp;
+    if (ini_get('session.save_handler') === 'files' && $sp !== '' && !@is_writable($sp)) {
+        $own = STORAGE_DIR . '/sessions';
+        if (is_dir($own) || @mkdir($own, 0700, true)) {
+            session_save_path($own);
+        }
+    }
     @session_start();
+}
+
+/** Token per i moduli di accesso: firmato, non dipende dalla sessione (vale 2 ore). */
+function admin_form_token(): string
+{
+    $t = (string) time();
+    return $t . '.' . hash_hmac('sha256', 'admin-form|' . $t, form_secret());
+}
+
+function admin_form_token_ok(?string $token): bool
+{
+    if (!is_string($token) || !preg_match('/^(\d{9,11})\.([a-f0-9]{64})$/', $token, $m)) {
+        return false;
+    }
+    return hash_equals(hash_hmac('sha256', 'admin-form|' . $m[1], form_secret()), $m[2]) && (int) $m[1] > time() - 7200 && (int) $m[1] <= time() + 60;
 }
 
 function admin_data(): ?array

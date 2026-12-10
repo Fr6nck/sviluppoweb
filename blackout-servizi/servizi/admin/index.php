@@ -22,7 +22,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $pass = (string) ($_POST['pass'] ?? '');
     $wait = admin_throttle_wait();
 
-    if (!admin_csrf_ok($_POST['csrf'] ?? null)) {
+    if (!admin_form_token_ok($_POST['csrf'] ?? null)) {
         $error = 'La pagina era scaduta. Riprovate.';
     } elseif ($wait > 0) {
         $error = 'Troppi tentativi. Riprovate tra ' . (int) ceil($wait / 60) . ' minuti.';
@@ -40,12 +40,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             admin_throttle_clear();
             admin_login($user, $pass, true);
-            header('Location: ./');
+            header('Location: ./?entra=1');
             exit;
         }
     } elseif (admin_login($user, $pass, !empty($_POST['remember']))) {
         admin_throttle_clear();
-        header('Location: ./');
+        header('Location: ./?entra=1');
         exit;
     } else {
         admin_throttle_fail();
@@ -54,7 +54,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $logged = admin_logged();
-$csrf   = admin_csrf();
+$csrf   = $logged ? admin_csrf() : admin_form_token();
+// Accesso riuscito ma sessione non conservata: il server non accetta i cookie.
+if (!$logged && isset($_GET['entra']) && $error === '') {
+    $error = 'Accesso riuscito, ma il browser non ha conservato la sessione. Controllate che i cookie siano attivi e riprovate.';
+}
 $v = static fn (string $f) => @filemtime(__DIR__ . '/' . $f) ?: 1;
 ?><!doctype html>
 <html lang="it">
