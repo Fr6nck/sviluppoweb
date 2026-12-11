@@ -98,6 +98,7 @@ return [
     'info' => [
         'kicker' => 'Before you leave', 'title' => 'practical info.', 'tag' => '{in practice}',
         'checkin' => 'Check-in', 'checkout' => 'Check-out', 'min_stay' => 'Minimum stay', 'tax' => 'Tourist tax',
+        'tax_amount' => '€ :amount per person per night, paid separately.', 'tax_max' => ['Charged for 1 night at most.', 'Charged for :n nights at most.'], 'tax_exempt' => 'Children under :n are exempt.',
         'documents' => 'Documents', 'children' => 'Children', 'pets' => 'Pets', 'smoking' => 'Smoking', 'languages' => 'Languages spoken',
         'parking' => 'Parking', 'parking_text' => 'Large public car park in Piazza Matteotti, a few steps from the house.',
         'ztl' => 'Limited traffic zone (ZTL)', 'ztl_text' => 'The house is outside the ZTL. You can stop in front of it to unload your luggage.',

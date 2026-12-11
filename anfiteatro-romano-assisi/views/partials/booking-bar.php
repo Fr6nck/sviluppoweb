@@ -22,7 +22,7 @@ $maxGuests = $unit['occupancy']['max'];
   <button class="btn btn--ink" type="submit"><?= e(t('booking.bar_submit')) ?> <?= icon('arrow') ?></button>
   <p class="bar__note">
     <?= e(t('booking.min_stay')) ?>: <?= $app->setting('stay.min_nights') === null ? tbc() : e(t('booking.nights', [], $min)) ?>.
-    <?= e(t('booking.tax')) ?>: <?= $app->setting('stay.tourist_tax') === null ? tbc() : e(t('booking.tax_excluded')) ?>.
+    <?= e(t('booking.tax')) ?>: <?= $app->setting('stay.tourist_tax.amount') === null ? tbc() : e(t('booking.tax_excluded')) ?>.
     <?= e(t('booking.request_note')) ?>
   </p>
 </form>

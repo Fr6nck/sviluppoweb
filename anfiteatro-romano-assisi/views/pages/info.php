@@ -1,18 +1,29 @@
 <?php
 $s = $app->setting('stay');
+// Tourist tax in words, built only from the parts the owner has filled in.
+$tax = null;
+if (($s['tourist_tax']['amount'] ?? null) !== null) {
+    $tax = t('info.tax_amount', [':amount' => number_format((float) $s['tourist_tax']['amount'], 2, $app->locale() === 'it' ? ',' : '.', '')]);
+    if ($n = $s['tourist_tax']['max_nights'] ?? null) {
+        $tax .= ' ' . t('info.tax_max', [], (int) $n);
+    }
+    if ($n = $s['tourist_tax']['exempt_under'] ?? null) {
+        $tax .= ' ' . t('info.tax_exempt', [':n' => (string) $n]);
+    }
+}
 $rows = [
     'checkin' => $s['checkin_from'] === null ? null : $s['checkin_from'] . ($s['checkin_to'] ? ' – ' . $s['checkin_to'] : ''),
     'checkout' => $s['checkout_by'],
     'min_stay' => $s['min_nights'] === null ? null : t('booking.nights', [], (int) $s['min_nights']),
-    'tax' => null,
-    'documents' => null,
-    'children' => $s['children'],
-    'pets' => $s['pets'],
-    'smoking' => $s['smoking'],
-    'languages' => $s['languages'],
+    'tax' => $tax,
+    'documents' => loc($s['documents']),
+    'children' => loc($s['children']),
+    'pets' => loc($s['pets']),
+    'smoking' => loc($s['smoking']),
+    'languages' => loc($s['languages']),
     'parking' => t('info.parking_text'),
     'ztl' => t('info.ztl_text'),
-    'accessibility' => null,
+    'accessibility' => loc($s['accessibility']),
 ];
 ?>
 <section class="page-head section--bone">

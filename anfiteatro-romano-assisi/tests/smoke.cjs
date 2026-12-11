@@ -2,12 +2,13 @@
 // Checks: HTTP status, no untranslated keys, no JS errors, no third-party requests,
 // no horizontal scroll, axe-core (WCAG 2.0/2.1/2.2 A/AA + best practices), then the
 // menu, the lightbox, the contact form and the booking request flow.
-//   npm run serve   (in another terminal)   →   npm test
+// Starts its own server with a temporary storage folder:  npm test
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:8080';
+const startServer = require('./server.cjs');
+let BASE = '';
 const SHOTS = process.env.SHOTS_DIR || '';
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const pages = ['/it/', '/it/appartamento', '/it/quartiere', '/it/informazioni', '/it/contatti', '/it/prenota', '/it/privacy',
@@ -25,6 +26,8 @@ async function audit(page, label) {
 }
 
 (async () => {
+  const server = await startServer(8091);
+  BASE = server.base;
   const browser = await chromium.launch();
   for (const width of widths) {
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
@@ -125,6 +128,8 @@ async function audit(page, label) {
     }
   }
   await browser.close();
+  server.stop();
+  for (const line of server.phpProblems()) fail('PHP log: ' + line);
   console.log(failures.length ? `\n${failures.length} problem(s)` : '\nAll checks passed');
   process.exit(failures.length ? 1 : 0);
 })();

@@ -98,6 +98,7 @@ return [
     'info' => [
         'kicker' => 'Prima di partire', 'title' => 'informazioni.', 'tag' => '{in pratica}',
         'checkin' => 'Check-in', 'checkout' => 'Check-out', 'min_stay' => 'Soggiorno minimo', 'tax' => 'Imposta di soggiorno',
+        'tax_amount' => ':amount € a persona per notte, da pagare a parte.', 'tax_max' => ['Si paga per 1 notte al massimo.', 'Si paga per :n notti al massimo.'], 'tax_exempt' => 'Esenti i minori di :n anni.',
         'documents' => 'Documenti', 'children' => 'Bambini', 'pets' => 'Animali', 'smoking' => 'Fumo', 'languages' => 'Lingue parlate',
         'parking' => 'Parcheggio', 'parking_text' => 'Ampio parcheggio pubblico in Piazza Matteotti, a pochi passi dalla casa.',
         'ztl' => 'Traffico limitato (ZTL)', 'ztl_text' => 'La casa è fuori dalla ZTL. Ci si può fermare davanti per scaricare i bagagli.',

@@ -65,7 +65,38 @@ final class App
     /** @return array<string, mixed> */
     public function content(string $name): array
     {
-        return $this->services['content.' . $name] ??= require $this->root . '/content/' . $name . '.php';
+        return $this->services['content.' . $name] ??= $this->layered($name, require $this->root . '/content/' . $name . '.php');
+    }
+
+    /** The files as shipped, without the owner's edits: the admin compares against these. */
+    public function baseContent(string $name): array
+    {
+        return require $this->root . '/content/' . $name . '.php';
+    }
+
+    public function overrides(): \App\Storage\ContentOverrides
+    {
+        return $this->services['overrides'] ??= new \App\Storage\ContentOverrides($this->store());
+    }
+
+    public function forgetContent(): void
+    {
+        foreach (array_keys($this->services) as $key) {
+            if (str_starts_with($key, 'content.')) {
+                unset($this->services[$key]);
+            }
+        }
+    }
+
+    /** Admin edits (stored as differences) on top of the content files. */
+    private function layered(string $name, array $base): array
+    {
+        return match ($name) {
+            'settings' => $this->overrides()->apply('settings', $base),
+            'rooms' => array_map(fn (array $unit): array => $this->overrides()->apply('rooms.' . $unit['id'], $unit), $base),
+            'faq' => $this->overrides()->all()['faq'] ?? $base,
+            default => $base,
+        };
     }
 
     /** Dot access into content/settings.php; null means "not confirmed by the client yet". */
@@ -98,7 +129,13 @@ final class App
 
     public function store(): JsonStore
     {
-        return $this->services['store'] ??= new JsonStore($this->root . '/storage/data');
+        return $this->services['store'] ??= new JsonStore($this->storageDir() . '/data');
+    }
+
+    /** APP_STORAGE lets tests (or a host) keep data outside the project folder. */
+    public function storageDir(): string
+    {
+        return rtrim(Env::get('APP_STORAGE', $this->root . '/storage'), '/');
     }
 
     public function minNights(): int
@@ -115,7 +152,10 @@ final class App
             return;
         }
         // Some shared hosts lose sessions kept in the default folder.
-        session_save_path($this->root . '/storage/sessions');
+        if (!is_dir($this->storageDir() . '/sessions')) {
+            @mkdir($this->storageDir() . '/sessions', 0775, true);
+        }
+        session_save_path($this->storageDir() . '/sessions');
         session_name('ara_s');
         session_set_cookie_params([
             'httponly' => true,

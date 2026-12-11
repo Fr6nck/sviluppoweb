@@ -27,12 +27,14 @@ return [
         'checkin_to' => null,
         'checkout_by' => null,
         'min_nights' => null,
-        'tourist_tax' => null, // ['amount' => …, 'per' => 'person_night', 'max_nights' => …, 'exempt_under' => …]
+        'tourist_tax' => null, // ['amount' => € per person per night, 'max_nights' => …, 'exempt_under' => years]
         'cancellation' => ['it' => null, 'en' => null],
         'pets' => null,
         'smoking' => null,
         'children' => null,
         'languages' => null,
+        'documents' => null,
+        'accessibility' => null,
     ],
     'legal' => [
         'cin' => 'IT054001C26E019160',

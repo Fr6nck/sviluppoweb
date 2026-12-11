@@ -7,6 +7,7 @@ namespace App\Storage;
 final class Inbox
 {
     public const RETENTION = '-24 months';
+    public const STATUSES = ['new', 'read', 'confirmed', 'refused', 'archived'];
 
     public function __construct(private readonly JsonStore $store)
     {
@@ -14,12 +15,57 @@ final class Inbox
 
     public function add(array $entry): void
     {
-        $limit = (new \DateTimeImmutable(self::RETENTION))->format('c');
-        $this->store->update('inbox', static function (array $inbox) use ($entry, $limit): array {
-            // Retention is applied on every write: no cron needed on shared hosting.
-            $inbox = array_values(array_filter($inbox, static fn (array $row): bool => ($row['created'] ?? '') >= $limit));
+        $this->change(static function (array $inbox) use ($entry): array {
             $inbox[] = ['id' => bin2hex(random_bytes(8)), 'status' => 'new', 'created' => date('c')] + $entry;
             return $inbox;
+        });
+    }
+
+    /** @return list<array<string, mixed>> newest first */
+    public function all(): array
+    {
+        $rows = $this->store->read('inbox');
+        usort($rows, static fn (array $a, array $b): int => strcmp($b['created'], $a['created']));
+        return $rows;
+    }
+
+    public function find(string $id): ?array
+    {
+        foreach ($this->store->read('inbox') as $row) {
+            if (hash_equals($row['id'], $id)) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    public function setStatus(string $id, string $status): void
+    {
+        if (!in_array($status, self::STATUSES, true)) {
+            return;
+        }
+        $this->change(static function (array $inbox) use ($id, $status): array {
+            foreach ($inbox as &$row) {
+                if ($row['id'] === $id) {
+                    $row['status'] = $status;
+                }
+            }
+            return $inbox;
+        });
+    }
+
+    public function delete(string $id): void
+    {
+        $this->change(static fn (array $inbox): array => array_filter($inbox, static fn (array $row): bool => $row['id'] !== $id));
+    }
+
+    private function change(callable $fn): void
+    {
+        $limit = (new \DateTimeImmutable(self::RETENTION))->format('c');
+        $this->store->update('inbox', static function (array $inbox) use ($fn, $limit): array {
+            // Retention is applied on every write: no cron needed on shared hosting.
+            $inbox = array_filter($inbox, static fn (array $row): bool => ($row['created'] ?? '') >= $limit);
+            return array_values($fn($inbox));
         });
     }
 }

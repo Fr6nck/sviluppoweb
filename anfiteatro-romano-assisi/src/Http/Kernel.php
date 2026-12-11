@@ -27,6 +27,11 @@ final class Kernel
         if ($path === '/sitemap.xml') {
             return $this->sitemap();
         }
+        // The admin has no language prefix: it always speaks the owner's language.
+        if ($path === '/admin' || str_starts_with($path, '/admin/')) {
+            $app->setLocale($app->defaultLocale());
+            return (new \App\Controller\AdminController($app))->handle($request);
+        }
         if ($path === '/') {
             return Response::redirect($app->basePath . '/' . $app->defaultLocale() . '/', 302);
         }

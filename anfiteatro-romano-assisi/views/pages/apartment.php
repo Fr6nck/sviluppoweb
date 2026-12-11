@@ -65,8 +65,8 @@
       <dl class="datalist">
         <div><dt><?= e(t('info.checkin')) ?></dt><dd><?= val($app->setting('stay.checkin_from')) ?></dd></div>
         <div><dt><?= e(t('info.checkout')) ?></dt><dd><?= val($app->setting('stay.checkout_by')) ?></dd></div>
-        <div><dt><?= e(t('info.pets')) ?></dt><dd><?= val($app->setting('stay.pets')) ?></dd></div>
-        <div><dt><?= e(t('info.smoking')) ?></dt><dd><?= val($app->setting('stay.smoking')) ?></dd></div>
+        <div><dt><?= e(t('info.pets')) ?></dt><dd><?= val(loc($app->setting('stay.pets'))) ?></dd></div>
+        <div><dt><?= e(t('info.smoking')) ?></dt><dd><?= val(loc($app->setting('stay.smoking'))) ?></dd></div>
       </dl>
       <p><a class="link" href="<?= e(route('info')) ?>"><?= e(t('unit.all_info')) ?></a></p>
     </div>

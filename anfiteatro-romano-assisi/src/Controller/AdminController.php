@@ -1,0 +1,380 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Admin\Auth;
+use App\Admin\Dashboard;
+use App\Admin\Form;
+use App\Admin\Schema;
+use App\App;
+use App\Http\Request;
+use App\Http\Response;
+use App\Storage\ContentOverrides;
+use App\Storage\Inbox;
+use App\Support\Csrf;
+use App\Support\Env;
+
+/** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
+final class AdminController
+{
+    private const SUPER_ONLY = ['/faq', '/cronologia'];
+    public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
+
+    private Auth $auth;
+    private Inbox $inbox;
+    /** @var array{role: string, user: string, must_change: bool}|null */
+    private ?array $user = null;
+
+    public function __construct(private readonly App $app)
+    {
+        $this->auth = new Auth($app->store());
+        $this->inbox = new Inbox($app->store());
+    }
+
+    public function handle(Request $request): Response
+    {
+        $path = rtrim(substr($request->path, strlen('/admin')), '/');
+        $post = $request->method === 'POST';
+        if ($post && !Csrf::check($request->post['_token'] ?? null)) {
+            // 403, not 419: some servers turn 419 into 500.
+            return $this->message('Sessione scaduta', 'La pagina è rimasta aperta troppo a lungo. Torna indietro, ricarica la pagina e riprova.', 403);
+        }
+        if ($path === '/setup') {
+            return $this->setup($request, 'manager', 'ADMIN_SETUP_TOKEN');
+        }
+        if ($path === '/super') {
+            return $this->setup($request, 'super', 'SUPERADMIN_SETUP_TOKEN');
+        }
+        if ($path === '/tema' && $post) {
+            return $this->theme($request);
+        }
+        if ($path === '/login') {
+            return $this->login($request);
+        }
+
+        $this->user = $this->auth->current();
+        if ($this->user === null) {
+            return $this->redirect('/login');
+        }
+        if ($path === '/logout' && $post) {
+            $this->auth->logout();
+            return $this->redirect('/login');
+        }
+        // After a reset by the agency, the manager chooses a new password before anything else.
+        if ($this->user['must_change'] && $path !== '/account') {
+            return $this->redirect('/account');
+        }
+        if ($this->user['role'] !== 'super' && in_array($path, self::SUPER_ONLY, true)) {
+            return $this->notFound();
+        }
+
+        if (preg_match('#^/richieste/([a-f0-9]{16})$#', $path, $m)) {
+            return $this->request($request, $m[1]);
+        }
+        return match ($path) {
+            '' => $this->dashboard($request),
+            '/richieste' => $this->requests($request),
+            '/casa' => $this->house($request),
+            '/alloggio' => $this->unit($request),
+            '/faq' => $this->faq($request),
+            '/cronologia' => $this->history($request),
+            '/account' => $this->account($request),
+            default => $this->notFound(),
+        };
+    }
+
+    // ---------- accounts ----------
+
+    /** First creation of an account, only with the setup token from .env. Anyone else sees a 404. */
+    private function setup(Request $request, string $role, string $envKey): Response
+    {
+        $token = Env::get($envKey);
+        $given = $request->str('token', 200);
+        if ($token === '' || !hash_equals($token, $given) || $this->auth->exists($role)) {
+            return $this->notFound();
+        }
+        $error = null;
+        $name = '';
+        if ($request->method === 'POST') {
+            $name = strtolower($request->str('user', 40));
+            $password = (string) ($request->post['password'] ?? '');
+            $error = $password !== ($request->post['repeat'] ?? null) ? 'Le due password non coincidono.' : $this->auth->create($role, $name, $password);
+            if ($error === null) {
+                $this->flash('ok', 'Account creato. Ora puoi entrare. Ricorda di togliere il codice di attivazione dal file .env.');
+                return $this->redirect('/login');
+            }
+        }
+        return $this->page('setup', 'Crea l’account', ['role' => $role, 'token' => $given, 'error' => $error, 'name' => $name], $error ? 422 : 200, false);
+    }
+
+    private function login(Request $request): Response
+    {
+        if ($this->auth->current() !== null) {
+            return $this->redirect('');
+        }
+        $error = null;
+        if ($request->method === 'POST') {
+            $result = $this->auth->attempt(strtolower($request->str('user', 40)), (string) ($request->post['password'] ?? ''), $_SERVER['REMOTE_ADDR'] ?? '');
+            if ($result === 'ok') {
+                return $this->redirect('');
+            }
+            $error = $result === 'locked'
+                ? 'Troppi tentativi sbagliati da questa connessione. Riprova tra 15 minuti.'
+                : 'Nome utente o password non corretti.';
+        }
+        return $this->page('login', 'Accedi', ['error' => $error], $error ? 422 : 200, false);
+    }
+
+    private function account(Request $request): Response
+    {
+        $errors = [];
+        if ($request->method === 'POST') {
+            $new = (string) ($request->post['new'] ?? '');
+            if ($request->str('azione') === 'reset' && $this->user['role'] === 'super') {
+                $manager = $this->auth->username('manager');
+                if ($manager === null) {
+                    $errors['reset'] = 'L’account del gestore non esiste ancora.';
+                } elseif (!$this->auth->verify('super', (string) ($request->post['current'] ?? ''))) {
+                    $errors['reset'] = 'La tua password non è corretta.';
+                } elseif ($problem = $this->auth->passwordProblem($manager, $new)) {
+                    $errors['reset'] = $problem;
+                } else {
+                    $this->auth->setPassword('manager', $new, true);
+                    $this->flash('ok', 'Password del gestore cambiata. Al prossimo accesso dovrà sceglierne una sua.');
+                    return $this->redirect('/account');
+                }
+            } else {
+                if (!$this->auth->verify($this->user['role'], (string) ($request->post['current'] ?? ''))) {
+                    $errors['own'] = 'La password attuale non è corretta.';
+                } elseif ($new !== ($request->post['repeat'] ?? null)) {
+                    $errors['own'] = 'Le due password nuove non coincidono.';
+                } elseif ($problem = $this->auth->passwordProblem($this->user['user'], $new)) {
+                    $errors['own'] = $problem;
+                } else {
+                    $this->auth->setPassword($this->user['role'], $new, false);
+                    $this->flash('ok', 'Password cambiata. Le altre sessioni aperte con questo account sono state chiuse.');
+                    return $this->redirect('/account');
+                }
+            }
+        }
+        return $this->page('account', 'Account', ['errors' => $errors, 'manager' => $this->auth->username('manager')], $errors ? 422 : 200);
+    }
+
+    private function theme(Request $request): Response
+    {
+        $theme = $request->str('tema') === 'dark' ? 'dark' : 'light';
+        $back = $request->str('back', 200);
+        $response = $this->redirect(preg_match('#^(/[a-z0-9/-]*)?$#', $back) ? $back : '');
+        // Read by the server on the next page, so the right theme is there from the first paint.
+        setcookie('ara_theme', $theme, ['expires' => time() + 31536000, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+        return $response;
+    }
+
+    // ---------- sections ----------
+
+    private function dashboard(Request $request): Response
+    {
+        $inbox = $this->inbox->all();
+        $mode = $request->str('grafico') === 'mesi' ? 'mesi' : 'giorni';
+        $stats = new Dashboard($inbox);
+        return $this->page('dashboard', 'Bacheca', [
+            'stats' => $stats, 'mode' => $mode, 'series' => $stats->series($mode), 'latest' => array_slice($inbox, 0, 5),
+            'missing' => $this->missing(), 'unit' => $this->app->content('rooms')[0],
+        ]);
+    }
+
+    private function requests(Request $request): Response
+    {
+        $q = mb_strtolower($request->str('q', 80));
+        $status = $request->str('stato', 20);
+        $rows = array_filter($this->inbox->all(), static function (array $row) use ($q, $status): bool {
+            if ($status !== '' && $row['status'] !== $status) {
+                return false;
+            }
+            $haystack = mb_strtolower(implode(' ', [$row['name'] ?? '', $row['first_name'] ?? '', $row['last_name'] ?? '', $row['email'] ?? '', $row['ref'] ?? '', $row['unit'] ?? '']));
+            return $q === '' || str_contains($haystack, $q);
+        });
+        return $this->page('requests', 'Richieste', ['rows' => $rows, 'q' => $request->str('q', 80), 'status' => $status]);
+    }
+
+    private function request(Request $request, string $id): Response
+    {
+        $row = $this->inbox->find($id);
+        if ($row === null) {
+            return $this->notFound();
+        }
+        if ($request->method === 'POST') {
+            if ($request->str('azione') === 'elimina') {
+                if ($request->str('conferma') !== '1') {
+                    $this->flash('error', 'Per eliminare spunta la casella di conferma.');
+                    return $this->redirect("/richieste/$id");
+                }
+                $this->inbox->delete($id);
+                $this->flash('ok', 'Richiesta eliminata.');
+                return $this->redirect('/richieste');
+            }
+            $this->inbox->setStatus($id, $request->str('stato', 20));
+            $this->flash('ok', 'Stato aggiornato.');
+            return $this->redirect("/richieste/$id");
+        }
+        if ($row['status'] === 'new') {
+            $this->inbox->setStatus($id, 'read'); // opening marks as read
+            $row['status'] = 'read';
+        }
+        return $this->page('request', $row['type'] === 'booking' ? 'Richiesta ' . $row['ref'] : 'Messaggio', ['row' => $row]);
+    }
+
+    private function house(Request $request): Response
+    {
+        $sections = Schema::house();
+        $errors = [];
+        $values = null;
+        if ($request->method === 'POST') {
+            [$values, $errors] = Form::parse($sections, (array) ($request->post['f'] ?? []), $this->app->locales());
+            if (!$errors) {
+                $this->app->overrides()->save('settings', $values, $this->app->baseContent('settings'));
+                $this->flash('ok', 'Modifiche salvate. Sono già visibili sul sito.');
+                return $this->redirect('/casa');
+            }
+        }
+        return $this->page('form', 'La casa', [
+            'intro' => 'Contatti, orari e regole. Un campo vuoto compare sul sito come «da confermare».',
+            'action' => '/casa', 'sections' => $sections, 'errors' => $errors,
+            'values' => $values, 'source' => $this->app->content('settings'),
+        ], $errors ? 422 : 200);
+    }
+
+    private function unit(Request $request): Response
+    {
+        $unit = $this->app->content('rooms')[0];
+        $super = $this->user['role'] === 'super';
+        $sections = Schema::unit($super, (int) $unit['occupancy']['max']);
+        $errors = [];
+        $values = null;
+        if ($request->method === 'POST') {
+            [$values, $errors] = Form::parse($sections, (array) ($request->post['f'] ?? []), $this->app->locales());
+            if (!$errors) {
+                // Lowering the capacity removes the rates above the new maximum.
+                $newMax = $values['occupancy.max'] ?? $unit['occupancy']['max'];
+                for ($guests = (int) $newMax + 1; $guests <= 6; $guests++) {
+                    $values["rates.$guests"] = null;
+                }
+                $this->app->overrides()->save('rooms.' . $unit['id'], $values, $this->app->baseContent('rooms')[0]);
+                $this->flash('ok', 'Modifiche salvate. Sono già visibili sul sito.');
+                return $this->redirect('/alloggio');
+            }
+        }
+        return $this->page('form', 'Alloggio e tariffe', [
+            'intro' => 'I dati dell’appartamento e le tariffe a notte per numero di ospiti. Le tariffe non compaiono sul sito: servono per rispondere alle richieste e, più avanti, al calcolo automatico.',
+            'action' => '/alloggio', 'sections' => $sections, 'errors' => $errors, 'values' => $values, 'source' => $unit,
+        ], $errors ? 422 : 200);
+    }
+
+    private function faq(Request $request): Response
+    {
+        $list = array_values($this->app->content('faq'));
+        $errors = [];
+        $draft = null;
+        if ($request->method === 'POST') {
+            $action = $request->str('azione');
+            $i = (int) $request->str('i');
+            $item = ['q' => [], 'a' => []];
+            foreach ($this->app->locales() as $locale) {
+                $item['q'][$locale] = mb_substr(trim((string) ($request->post['q'][$locale] ?? '')), 0, 200);
+                $item['a'][$locale] = mb_substr(trim((string) ($request->post['a'][$locale] ?? '')), 0, 1500);
+            }
+            $complete = !in_array('', $item['q'], true) && !in_array('', $item['a'], true);
+            if ($action === 'ripristina') {
+                $this->app->overrides()->replace('faq', null);
+                $this->flash('ok', 'Domande originali ripristinate.');
+                return $this->redirect('/faq');
+            }
+            if (in_array($action, ['salva', 'aggiungi'], true) && !$complete) {
+                $errors[$action === 'aggiungi' ? 'new' : $i] = 'Scrivi domanda e risposta in tutte le lingue del sito.';
+                $draft = $item;
+            } elseif ($action === 'aggiungi') {
+                $list[] = $item;
+            } elseif (isset($list[$i])) {
+                if ($action === 'salva') {
+                    $list[$i] = $item;
+                } elseif ($action === 'elimina') {
+                    array_splice($list, $i, 1);
+                } elseif (in_array($action, ['su', 'giu'], true) && isset($list[$j = $i + ($action === 'su' ? -1 : 1)])) {
+                    [$list[$i], $list[$j]] = [$list[$j], $list[$i]];
+                }
+            }
+            if (!$errors) {
+                $this->app->overrides()->replace('faq', $list === $this->app->baseContent('faq') ? null : $list);
+                $this->flash('ok', 'Domande aggiornate.');
+                return $this->redirect('/faq');
+            }
+        }
+        return $this->page('faq', 'Domande frequenti', ['list' => $list, 'errors' => $errors, 'draft' => $draft,
+            'changed' => isset($this->app->overrides()->all()['faq'])], $errors ? 422 : 200);
+    }
+
+    private function history(Request $request): Response
+    {
+        if ($request->method === 'POST') {
+            $ok = $this->app->overrides()->restore($request->str('versione', 30));
+            $this->flash($ok ? 'ok' : 'error', $ok ? 'Versione ripristinata. Il ripristino è a sua volta una nuova versione.' : 'Versione non trovata.');
+            return $this->redirect('/cronologia');
+        }
+        $versions = [];
+        foreach ($this->app->store()->versions(ContentOverrides::ARCHIVE) as $version) {
+            $data = $this->app->store()->version(ContentOverrides::ARCHIVE, $version['id']) ?? [];
+            $count = 0;
+            foreach ($data as $key => $changes) {
+                $count += $key === 'faq' ? 1 : count($changes);
+            }
+            $versions[] = $version + ['count' => $count];
+        }
+        return $this->page('history', 'Cronologia', ['versions' => $versions]);
+    }
+
+    // ---------- helpers ----------
+
+    /** @return list<array{label: string, url: string}> */
+    private function missing(): array
+    {
+        return Schema::missing($this->app->content('settings'), $this->app->content('rooms')[0]);
+    }
+
+    private function page(string $template, string $title, array $data = [], int $status = 200, bool $chrome = true): Response
+    {
+        $view = $this->app->view();
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+        $shared = ['app' => $this->app, 'user' => $this->user, 'title' => $title, 'base' => $this->app->basePath . '/admin'];
+        $theme = $_COOKIE['ara_theme'] ?? '';
+        return new Response($view->render('admin/layout', $shared + [
+            'content' => $view->render("admin/$template", $data + $shared),
+            'chrome' => $chrome && $this->user !== null, 'flash' => $flash,
+            'theme' => in_array($theme, ['light', 'dark'], true) ? $theme : '',
+            'newCount' => $chrome && $this->user ? (new Dashboard($this->inbox->all()))->newCount() : 0,
+            'missingCount' => $chrome && $this->user ? count($this->missing()) : 0,
+        ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
+    }
+
+    private function message(string $title, string $text, int $status): Response
+    {
+        $this->user ??= $this->auth->current();
+        return $this->page('message', $title, ['text' => $text], $status, false);
+    }
+
+    private function notFound(): Response
+    {
+        return $this->message('Pagina non trovata', 'Questa pagina non esiste.', 404);
+    }
+
+    private function redirect(string $path): Response
+    {
+        return new Response('', 303, ['Location' => $this->app->basePath . '/admin' . $path, 'Cache-Control' => 'no-store']);
+    }
+
+    private function flash(string $type, string $text): void
+    {
+        $_SESSION['flash'] = [$type, $text];
+    }
+}

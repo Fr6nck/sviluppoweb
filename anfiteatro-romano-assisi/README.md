@@ -17,7 +17,7 @@ php -S 127.0.0.1:8080 -t public tools/router.php
 
 Then open http://127.0.0.1:8080. Needs PHP 8.2+ with GD. No Composer, no database, no build step.
 
-Tests (Node + Playwright, local only), with the server running:
+Tests (Node + Playwright, local only). They start their own server with an empty temporary storage folder:
 
 ```bash
 npm install
@@ -39,16 +39,39 @@ practices); then the menu, the lightbox, the contact form, the booking request a
 | Languages: Italian (default) and English, translated slugs, hreflang, canonical; add a language = one file in `content/lang` + one column in `src/I18n/Routes.php` | done |
 | Design system: tokens, type scale, buttons, header, full-screen menu, footer, forms, alerts | done |
 | Pages: home, apartment, neighbourhood, practical info, contact, booking, privacy, 404, `sitemap.xml`, `robots.txt` | done |
+| Admin panel: accounts and roles, dashboard, requests, settings, unit and rates, FAQ, history | done (core) |
 | Booking: dates → details → done, as a **request** saved in `storage/data/inbox.json` | done (request mode) |
 | Security: strict CSP (no inline scripts or styles), CSRF, honeypot, Post/Redirect/Get, escaped output, locked `storage/` | done |
 | Privacy: no third-party requests, one session cookie, requests deleted after 24 months | done |
 | Photos: `tools/build-images.php` builds WebP + JPG at two widths from `resources/photos` | done |
 
+## Admin panel (`/admin`)
+
+Two separate accounts, created once with a code set in `.env` (remove the code afterwards):
+
+- owner ("gestore"): `/admin/setup?token=<ADMIN_SETUP_TOKEN>`
+- agency (super admin): `/admin/super?token=<SUPERADMIN_SETUP_TOKEN>` — a 404 for anyone without the code
+
+| Section | Who | What |
+| --- | --- | --- |
+| Bacheca | both | requests to read, 30-day numbers with trend, server-drawn chart (7 days / 6 months), latest requests, arrivals, "Da completare" |
+| Richieste | both | inbox with search and status filter; detail, status, delete with confirmation; auto-deleted after 24 months |
+| La casa | both | contacts, address, host and legal data, times, minimum stay, tourist tax, house rules (per language) |
+| Alloggio e tariffe | both | rooms, beds, bathrooms, size, rate per number of guests; max guests only for the agency |
+| Domande frequenti | agency | add, edit, reorder, delete, restore originals |
+| Cronologia | agency | last 30 saved versions, one-click restore |
+| Account | both | change password; the agency can reset the owner's |
+
+Edits are stored as differences in `storage/data/overrides.json` and layered on `content/`, so a new release never
+erases them. Security: hashed passwords (10+ characters), 5 wrong attempts lock the connection for 15 minutes,
+sessions end after 2 hours idle or 12 hours, a password change closes other sessions, CSRF on every form,
+`no-store` on every page. Light and dark themes.
+
 ## Not built yet (later milestones of the brief)
 
-Admin panel, e-mails (requests are saved but **nobody is notified yet**), availability calendar and rates, iCal
-sync with Booking.com/Airbnb, online payment, preview gate, owner app (PWA, push), release zip and preflight,
-deploy guide. Until the calendar exists the booking flow does not check availability, and says so to the guest.
+E-mails (requests are saved and shown in the admin, but **nobody is notified by e-mail yet**), availability
+calendar and manual blocks, iCal sync with Booking.com/Airbnb, online payment, images and site-texts editors,
+e-mail recipients, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Until the calendar exists the booking flow does not check availability, and says so to the guest.
 
 ## To be confirmed by the client
 
@@ -76,7 +99,7 @@ content/    settings.php (the business), rooms.php, places.php, faq.php, gallery
 resources/  original photos (not published)
 storage/    data, sessions, logs — never deployed, never overwritten
 tools/      router.php (local server), build-images.php
-tests/      smoke.cjs
+tests/      smoke.cjs (public site), admin.cjs (admin panel), server.cjs (temporary test server)
 ```
 
 Fonts: Cormorant (display) and Manrope (text), both SIL Open Font License, self-hosted in `public/assets/fonts`.
