@@ -19,7 +19,11 @@ $assist = (string) $C['general']['email_assistenza'];
       <a href="<?= e($C['general']['privacy_url']) ?>"><?= tx($ft['privacy_label']) ?></a>
     </div>
   </div>
-  <div class="grid36 footer__pixels" aria-hidden="true"><?= pixel_cells(footer_dissolve()) ?></div>
+  <div class="footer__band" aria-hidden="true">
+    <!-- l'agent passeggia sulla fascia: i quadratini sotto la sua antenna saltano -->
+    <div class="footer__walk"><span class="bob footer__agent"><?= bot(34, 26, 8, '#F4E6F1', 6, 8, 9, '#12071A', '<span class="antenna"></span><span class="antenna__tip"></span>') ?></span></div>
+    <div class="grid36 footer__pixels"><?php foreach (footer_dissolve() as $i => $col): ?><span style="--c:<?= $i % 36 ?>;--r:<?= intdiv($i, 36) ?>"><?php if ($col !== null): ?><i style="background:<?= $col ?>"></i><?php endif; ?></span><?php endforeach; ?></div>
+  </div>
 </footer>
 
 </div>

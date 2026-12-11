@@ -390,21 +390,39 @@ em.sf { color: var(--accent); font-size: 1.06em; }
 .footer__h { font-family: var(--f-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #BFA5BC; }
 .footer__legal { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; color: #BFA5BC; font-size: 14px; }
 .footer__mail { color: inherit; text-decoration: none; }
-.footer__pixels { max-width: 1360px; margin: 72px auto 0; }
-/* la fascia "respira": opacità e spostamenti di una cella, sfalsati, cicli 6–14 s */
-.footer__pixels > span { animation: px-fade 9s ease-in-out infinite; will-change: opacity, transform; }
-.footer__pixels > span:nth-child(3n) { animation-name: px-right; animation-duration: 12s; }
-.footer__pixels > span:nth-child(5n) { animation-name: px-up; animation-duration: 14s; }
-.footer__pixels > span:nth-child(7n) { animation-name: px-left; animation-duration: 10s; }
-.footer__pixels > span:nth-child(4n + 1) { animation-duration: 6s; }
-.footer__pixels > span:nth-child(2n) { animation-delay: -3.5s; }
-.footer__pixels > span:nth-child(3n + 1) { animation-delay: -6s; }
-.footer__pixels > span:nth-child(5n + 2) { animation-delay: -9.5s; }
-.footer__pixels > span:nth-child(11n) { animation-delay: -1.5s; }
+.footer__band { position: relative; max-width: 1360px; margin: 72px auto 0; --walk: 26s; }
+.footer__pixels > span > i { display: block; width: 100%; height: 100%; }
+/* 1. la fascia "respira": opacità e piccoli spostamenti di una cella, sfalsati, cicli 6–14 s */
+.footer__pixels > span > i { animation: px-fade 9s ease-in-out infinite; will-change: opacity, transform; }
+.footer__pixels > span:nth-child(3n) > i { animation-name: px-right; animation-duration: 12s; }
+.footer__pixels > span:nth-child(5n) > i { animation-name: px-up; animation-duration: 14s; }
+.footer__pixels > span:nth-child(7n) > i { animation-name: px-left; animation-duration: 10s; }
+.footer__pixels > span:nth-child(4n + 1) > i { animation-duration: 6s; }
+.footer__pixels > span:nth-child(2n) > i { animation-delay: -3.5s; }
+.footer__pixels > span:nth-child(3n + 1) > i { animation-delay: -6s; }
+.footer__pixels > span:nth-child(5n + 2) > i { animation-delay: -9.5s; }
+.footer__pixels > span:nth-child(11n) > i { animation-delay: -1.5s; }
 @keyframes px-fade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes px-right { 0%, 20%, 100% { transform: none; opacity: 1; } 45%, 70% { transform: translateX(100%); opacity: .6; } }
 @keyframes px-left { 0%, 25%, 100% { transform: none; opacity: 1; } 50%, 75% { transform: translateX(-100%); opacity: .55; } }
 @keyframes px-up { 0%, 30%, 100% { transform: none; opacity: .9; } 55%, 80% { transform: translateY(-100%); opacity: .45; } }
+/* 2. l'agent cammina da sinistra a destra; ogni colonna salta quando lui le passa sopra
+      (stessa durata, ritardo proporzionale alla colonna --c; le righe sotto partono un attimo dopo) */
+.footer__walk { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 1; pointer-events: none; animation: agent-walk var(--walk) linear infinite; }
+.footer__agent { position: absolute; left: -17px; bottom: 3px; display: block; }
+.footer__agent .antenna__tip { animation: tip-glow 1.3s ease-in-out infinite; }
+.footer__agent .antenna__tip::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); animation: ping 1.3s ease-out infinite; }
+.footer__pixels > span { animation: px-hop var(--walk) linear infinite; animation-delay: calc((var(--c) + .5) / 36 * var(--walk) - var(--walk) + var(--r) * .09s); }
+@keyframes agent-walk { 0% { transform: translateX(0); opacity: 0; } 3%, 97% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes tip-glow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
+@keyframes px-hop {
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  1.1% { transform: translateY(-60%) scale(1.18) rotate(8deg); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  2.3% { transform: translateY(6%) scale(1.08, .9); }
+  3% { transform: translateY(-16%); }
+  3.8%, 100% { transform: none; }
+}
+@media (max-width: 600px) { .footer__agent { transform-origin: 50% 100%; scale: .75; } }
 
 /* ---------- Responsive (il layout a 1440 px resta quello del design) ---------- */
 @media (max-width: 900px) {
