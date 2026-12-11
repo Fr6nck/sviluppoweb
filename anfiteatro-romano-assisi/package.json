@@ -1,0 +1,12 @@
+{
+  "name": "anfiteatro-romano-assisi",
+  "private": true,
+  "description": "Local test tooling only. The site itself needs no Node and no build step.",
+  "scripts": {
+    "serve": "php -S 127.0.0.1:8080 -t public tools/router.php",
+    "test": "node tests/smoke.cjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0"
+  }
+}

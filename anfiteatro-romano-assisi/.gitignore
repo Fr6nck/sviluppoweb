@@ -1,0 +1,8 @@
+.env
+storage/data/*
+storage/sessions/*
+storage/logs/*
+storage/mail/*
+!storage/*/.gitkeep
+node_modules/
+dist/
