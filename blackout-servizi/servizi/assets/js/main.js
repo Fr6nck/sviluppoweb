@@ -286,4 +286,64 @@
       swap(tplErr, 'Connessione non riuscita. Controllate la rete e riprovate.');
     });
   });
+
+  /* ------------------------------------------------------------------
+   * Footer: la fascia di quadratini segue il cursore.
+   * I quadratini vicini al puntatore si sollevano (più vicino = più in alto)
+   * e l'agent smette di passeggiare per mettersi sopra il cursore.
+   * Quando il puntatore esce, tutto torna all'animazione normale.
+   * ------------------------------------------------------------------ */
+  (function () {
+    var band = $('.footer__band');
+    var grid = band && $('.footer__pixels', band);
+    if (!grid || !window.PointerEvent) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    var footer = band.closest('.footer') || band;
+    var cells = $$('span', grid).filter(function (c) { return c.parentNode === grid; });
+    var COLS = 36, RADIUS = 3.4;      // raggio d'azione, in celle
+    var lifts = [], px = 0, py = 0, raf = 0, live = false, leaveTimer = 0;
+
+    function draw() {
+      raf = 0;
+      var r = grid.getBoundingClientRect();
+      var size = r.width / COLS;
+      for (var i = 0; i < cells.length; i++) {
+        var cx = r.left + (i % COLS + 0.5) * size;
+        var cy = r.top + (Math.floor(i / COLS) + 0.5) * size;
+        var d = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py)) / size;
+        var v = live && d < RADIUS ? Math.round((1 - d / RADIUS) * 100) / 100 : 0;
+        if (v !== (lifts[i] || 0)) { lifts[i] = v; cells[i].style.setProperty('--lift', v); }
+      }
+      if (live) band.style.setProperty('--ax', Math.max(0, Math.min(r.width, px - r.left)).toFixed(1) + 'px');
+    }
+    function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
+
+    function enter() {
+      clearTimeout(leaveTimer);
+      band.classList.remove('is-leaving');
+      if (!live) { live = true; band.classList.add('is-live'); }
+    }
+    function leave() {
+      if (!live) return;
+      live = false;
+      schedule();                               // i quadratini tornano giù
+      band.classList.add('is-leaving');         // l'agent svanisce, poi riprende a passeggiare
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(function () { band.classList.remove('is-live', 'is-leaving'); }, 260);
+    }
+
+    footer.addEventListener('pointermove', function (e) {
+      var r = band.getBoundingClientRect();
+      // zona attiva: la fascia più un margine sopra, dove cammina l'agent
+      if (e.clientY < r.top - 110 || e.clientY > r.bottom + 10) { leave(); return; }
+      px = e.clientX; py = e.clientY;
+      enter();
+      schedule();
+    });
+    footer.addEventListener('pointerleave', leave);
+    footer.addEventListener('pointercancel', leave);
+    footer.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') leave(); });
+  })();
+
 })();

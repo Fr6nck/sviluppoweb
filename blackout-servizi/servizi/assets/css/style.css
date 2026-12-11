@@ -409,6 +409,11 @@ em.sf { color: var(--accent); font-size: 1.06em; }
   0%, 3.4%, 100% { transform: none; }
   1.5% { transform: translateY(-45%); }
 }
+/* 3. con il cursore (main.js): i quadratini vicini si sollevano e l'agent si mette sopra il puntatore */
+.footer__pixels > span > i { transform: translateY(calc(var(--lift, 0) * -85%)); transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+.footer__band.is-live .footer__pixels > span { animation: none; }
+.footer__band.is-live .footer__walk { animation: none; transform: translateX(var(--ax, 0px)); transition: transform .32s cubic-bezier(.2, .8, .3, 1), opacity .2s ease; }
+.footer__band.is-leaving .footer__walk { opacity: 0; }
 @media (max-width: 600px) { .footer__agent { transform-origin: 50% 100%; scale: .75; } }
 
 /* ---------- Responsive (il layout a 1440 px resta quello del design) ---------- */
