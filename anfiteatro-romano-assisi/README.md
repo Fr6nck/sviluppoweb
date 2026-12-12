@@ -69,7 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built yet (later milestones of the brief)
 
-Channel-manager switch, `.env` editor, preview gate, release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails, online payment, the owner app and the images and site-texts editors are built: see the sections below.
+`.env` editor, release zip and preflight (which will also have to report disconnected channels), deploy guide. Calendar, Booking.com sync, e-mails, online payment, the owner app, the images and site-texts editors, the preview gate and the channel switch are built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -112,9 +112,9 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 - **Public site**: a search over occupied nights only answers "not available". The browser never receives the occupied dates and no alternative dates are suggested.
 - A request blocks its nights only once it is **confirmed**; confirming over nights that are already taken is refused.
 
-Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect).
+Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window.
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs` and `tests/content.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs`, `tests/content.cjs` and `tests/gate.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
 
 ## E-mails
 
@@ -193,3 +193,22 @@ Differences from the brief, on purpose: photos keep their own proportions and ar
 - Every save of images and texts is a version in **Cronologia**.
 
 Not verified: uploads on the real host (PHP limits, GD with WebP, folder permissions), real phone photos (the suite draws its own pictures, including a sideways one with an EXIF note).
+
+## Preview gate (`/admin/accesso`, agency)
+
+While it is on, every public address answers with a page asking for the access code, in the language of the address.
+
+- **On/off and code** in the admin; the code is stored in `storage/data/access.json` and shown there to be passed on (it is a shared code, not a password). `SITE_ACCESS_CODE` in `.env` wins: a value closes the site with that code (not shown in the admin), `off` keeps it open.
+- **Not gated**: `/admin`, the payment notice, the calendar link for the channels, the guest's calendar link. Whoever is signed in to the admin sees the site without the code, so the texts preview keeps working.
+- **The gate page** carries nothing of the site: its background is `public/assets/img/gate.jpg`, one photo blurred beyond recognition by `php tools/build-gate-image.php`. Answers 200 (422 after a wrong code) with `noindex` and `no-store`; `robots.txt` disallows everything and the sitemap is closed while the gate is on.
+- **Codes**: capitals and surrounding spaces are forgiven; ten wrong codes from one connection lock it for 15 minutes; changing the code closes the site again for whoever was inside. A form sent from outside is not processed.
+- **Limit**: the gate protects pages. Photos, styles and scripts are plain files served by the web server: whoever knows a photo's exact address can open it.
+
+## Channel switch (`/admin/canali`, agency, test feature)
+
+Disconnects the site from the channels' calendars and reconnects it.
+
+- **Disconnect** (needs a confirmation box): nothing is read from the channels any more — not by the public search, not by "Aggiorna ora" — and the nights read before are removed, so they become bookable on the site. The links stay saved. Direct bookings and manual blocks are untouched and listed on the page; the site's own calendar link keeps answering.
+- **Reconnect**: reads every calendar again at once and says so if a channel does not answer.
+- **Warning**: while disconnected, every admin page of both accounts shows it.
+- **To remove the feature** delete `src/Booking/ChannelSwitch.php`, `views/admin/channels.php`, the second half of `tests/gate.cjs`, and the lines marked `channel switch` in `src/App.php`, `src/Booking/ExternalCalendars.php`, `src/Controller/AdminController.php` and `views/admin/layout.php`.

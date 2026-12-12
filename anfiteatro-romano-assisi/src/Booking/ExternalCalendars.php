@@ -54,6 +54,10 @@ final class ExternalCalendars
     public function refresh(string $unit, bool $force = false): void
     {
         $state = $this->state($unit);
+        // channel switch (test feature): while disconnected nothing is read from the channels.
+        if (!(new ChannelSwitch($this->store))->connected()) {
+            return;
+        }
         if ($state['url'] === null || (!$force && $state['checked_at'] !== null && time() - $state['checked_at'] < self::FRESH)) {
             return;
         }

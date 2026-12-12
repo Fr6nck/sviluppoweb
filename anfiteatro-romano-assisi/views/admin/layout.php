@@ -4,7 +4,7 @@ $nav = [
     '' => 'Bacheca', '/richieste' => 'Richieste', '/calendario' => 'Calendario', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
 ];
 if (($user['role'] ?? '') === 'super') {
-    $nav += ['/immagini' => 'Immagini', '/testi' => 'Testi del sito', '/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail'];
+    $nav += ['/immagini' => 'Immagini', '/testi' => 'Testi del sito', '/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail', '/accesso' => 'Accesso al sito', '/canali' => 'Canali (prova)'];
 } else {
     $nav += ['/alloggio/foto' => 'Foto dell’appartamento'];
 }
@@ -70,6 +70,7 @@ $token = App\Support\Csrf::token();
 <?php endif; ?>
 <main id="main" tabindex="-1">
   <?php if ($flash): ?><div class="alert alert--<?= e($flash[0]) ?>" role="<?= $flash[0] === 'error' ? 'alert' : 'status' ?>"><?= e($flash[1]) ?></div><?php endif; ?>
+  <?php foreach ($notices ?? [] as $notice): ?><div class="alert alert--notice"><strong>Attenzione.</strong> <?= e($notice['text']) ?><?php if ($notice['url']): ?> <a href="<?= e($base . $notice['url']) ?>"><?= e($notice['link']) ?></a><?php endif; ?></div><?php endforeach; ?>
   <h1><?= e($title) ?></h1>
   <?= $content ?>
   <p class="version">Versione del sito: <?= $version ? e($version['date'] . ' · ' . $version['commit']) : 'sviluppo (nessuna release costruita)' ?></p>

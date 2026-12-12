@@ -24,7 +24,7 @@ final class Kernel
         if ($path === '/robots.txt') {
             return $this->robots();
         }
-        if ($path === '/sitemap.xml') {
+        if ($path === '/sitemap.xml' && !$app->access()->closed()) {
             return $this->sitemap();
         }
         if (preg_match('#^/ical/([a-z0-9-]+)/([a-f0-9]{32})\.ics$#', $path, $m)) {
@@ -40,6 +40,12 @@ final class Kernel
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             $app->setLocale($app->defaultLocale());
             return (new \App\Controller\AdminController($app))->handle($request);
+        }
+        // Site in preview: everything public asks for the code first. Whoever is signed in to the admin walks through,
+        // so the agency and the owner can see the site they are working on.
+        $access = $app->access();
+        if ($access->closed() && !$access->unlocked() && (new \App\Admin\Auth($app->store()))->current() === null) {
+            return (new \App\Controller\GateController($app))->handle($request);
         }
         if ($path === '/') {
             return Response::redirect($app->basePath . '/' . $app->defaultLocale() . '/', 302);

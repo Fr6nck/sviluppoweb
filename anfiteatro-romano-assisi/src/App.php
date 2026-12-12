@@ -54,7 +54,8 @@ final class App
 
     public function noindex(): bool
     {
-        return Env::get('APP_NOINDEX', '1') !== '0';
+        // A site closed by the access code is never offered to search engines, whatever .env says.
+        return Env::get('APP_NOINDEX', '1') !== '0' || $this->access()->closed();
     }
 
     public function baseUrl(): string
@@ -127,6 +128,16 @@ final class App
     public function baseStrings(string $locale): array
     {
         return require $this->root . '/content/lang/' . $locale . '.php';
+    }
+
+    public function access(): \App\Support\Access
+    {
+        return $this->services['access'] ??= new \App\Support\Access($this);
+    }
+
+    public function channelSwitch(): \App\Booking\ChannelSwitch
+    {
+        return $this->services['channelSwitch'] ??= new \App\Booking\ChannelSwitch($this->store());
     }
 
     public function images(): \App\Media\Images

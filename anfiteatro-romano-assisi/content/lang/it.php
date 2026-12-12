@@ -192,6 +192,15 @@ return [
         ],
         'event' => ['title' => 'Soggiorno · :name', 'ref' => 'Riferimento della prenotazione: :ref', 'phone' => 'Telefono: :phone'],
     ],
+    'gate' => [
+        'title' => 'Sito in anteprima',
+        'text' => 'Stiamo preparando il sito. Per vederlo serve il codice di accesso.',
+        'label' => 'Codice di accesso',
+        'submit' => 'Entra',
+        'wrong' => 'Il codice non è corretto. Ricontrollalo e riprova.',
+        'locked' => 'Troppi tentativi sbagliati. Riprova tra 15 minuti.',
+        'expired' => 'La pagina è rimasta aperta troppo a lungo. Riprova.',
+    ],
     'pay' => [
         'bar_note' => 'Prenoti e paghi online, in sicurezza.', 'bar_submit' => 'Verifica',
         'step_pay' => 'Pagamento', 'step_result' => 'Conferma',

@@ -316,3 +316,15 @@ h3 { margin: 18px 0 10px; font: 600 .9375rem/1.4 var(--sans); }
   .media-rows li { flex-direction: column; }
   .focal-previews { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- site access, channel switch, notices ---- */
+.alert--notice { border: 2px solid var(--accent); }
+.alert--notice a { font-weight: 600; white-space: nowrap; }
+.choice { display: grid; gap: 10px; padding: 0; margin: 0; }
+.choice legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.code-big { display: inline-block; padding: 4px 12px; border: 1px dashed var(--field-line); border-radius: 8px; font: 600 1.125rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; overflow-wrap: anywhere; }
+.facts { display: grid; gap: 10px; margin: 12px 0 0; }
+.facts div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 16px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .facts div { grid-template-columns: minmax(0, 1fr); } }

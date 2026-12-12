@@ -192,6 +192,15 @@ return [
         ],
         'event' => ['title' => 'Stay · :name', 'ref' => 'Booking reference: :ref', 'phone' => 'Phone: :phone'],
     ],
+    'gate' => [
+        'title' => 'Site in preview',
+        'text' => 'We are getting the site ready. You need the access code to see it.',
+        'label' => 'Access code',
+        'submit' => 'Enter',
+        'wrong' => 'The code is not correct. Check it and try again.',
+        'locked' => 'Too many wrong attempts. Try again in 15 minutes.',
+        'expired' => 'The page was left open for too long. Try again.',
+    ],
     'pay' => [
         'bar_note' => 'Book and pay online, securely.', 'bar_submit' => 'Check',
         'step_pay' => 'Payment', 'step_result' => 'Confirmation',

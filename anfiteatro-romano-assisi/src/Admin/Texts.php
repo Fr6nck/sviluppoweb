@@ -26,6 +26,7 @@ final class Texts
         'booking' => ['Prenota', 'book'],
         'pay' => ['Pagamento online', null],
         'privacy' => ['Privacy', 'privacy'],
+        'gate' => ['Pagina con il codice di accesso', null],
         'nav' => ['Menu', 'home'],
         'footer' => ['Piè di pagina', 'home'],
         'common' => ['Parole ricorrenti', 'home'],

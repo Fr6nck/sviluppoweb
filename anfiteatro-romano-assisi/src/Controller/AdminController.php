@@ -18,7 +18,7 @@ use App\Support\Env;
 /** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
 final class AdminController
 {
-    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi'];
+    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi', '/accesso', '/canali'];
     public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
 
     private Auth $auth;
@@ -99,6 +99,8 @@ final class AdminController
             '/alloggio' => $this->unit($request),
             '/faq' => $this->faq($request),
             '/testi' => $this->texts($request),
+            '/accesso' => $this->access($request),
+            '/canali' => $this->channelSwitch($request), // channel switch (test feature)
             '/cronologia' => $this->history($request),
             '/email' => $this->email($request),
             '/account' => $this->account($request),
@@ -359,6 +361,10 @@ final class AdminController
         if ($request->method === 'POST') {
             switch ($request->str('azione')) {
                 case 'aggiorna':
+                    if (!$this->app->channelSwitch()->connected()) { // channel switch (test feature)
+                        $this->flash('error', 'I canali sono scollegati: non ho letto nulla. Li ricollega l’agenzia dalla pagina Canali.');
+                        return $this->redirect($back);
+                    }
                     $channels->refresh($unit['id'], true);
                     $error = $channels->state($unit['id'])['error'];
                     $this->flash($error ? 'error' : 'ok', $error ? 'Il canale non ha risposto: restano valide le ultime notti lette.' : 'Calendario del canale aggiornato.');
@@ -513,6 +519,66 @@ final class AdminController
             $versions[] = $version + ['count' => $count];
         }
         return $this->page('history', 'Cronologia', ['versions' => $versions]);
+    }
+
+    // ---------- site access (preview gate) ----------
+
+    private function access(Request $request): Response
+    {
+        $access = $this->app->access();
+        $error = null;
+        $draft = null;
+        if ($request->method === 'POST') {
+            if ($access->env() !== null) {
+                $this->flash('error', 'L’accesso è deciso dal file .env (SITE_ACCESS_CODE): da qui non si può cambiare.');
+                return $this->redirect('/accesso');
+            }
+            if ($request->str('azione') === 'genera') {
+                // Proposed, not saved: the agency reads it, then decides.
+                $draft = ['on' => $request->str('stato') === 'on', 'code' => \App\Support\Access::suggest()];
+            } else {
+                $on = $request->str('stato') === 'on';
+                $draft = ['on' => $on, 'code' => $request->str('codice', 80)];
+                $error = $on && $draft['code'] === '' ? 'Per chiudere il sito serve un codice: scrivilo o fattene proporre uno.' : $access->save($on, $draft['code']);
+                if ($error === null) {
+                    $this->flash('ok', $on ? 'Sito chiuso dal codice. Chi lo aveva già inserito con un codice diverso deve reinserirlo.' : 'Sito aperto a tutti.');
+                    return $this->redirect('/accesso');
+                }
+            }
+        }
+        return $this->page('access', 'Accesso al sito', ['access' => $access, 'draft' => $draft ?? $access->saved(), 'error' => $error], $error ? 422 : 200);
+    }
+
+    // ---------- channel switch (test feature): delete this method with the files listed in ChannelSwitch.php ----------
+
+    private function channelSwitch(Request $request): Response
+    {
+        $switch = $this->app->channelSwitch();
+        $channels = $this->app->channels();
+        $units = $this->app->content('rooms');
+        if ($request->method === 'POST') {
+            if ($request->str('azione') === 'scollega') {
+                if ($request->str('capito') !== '1') {
+                    $this->flash('error', 'Prima di scollegare, spunta la casella: conferma che hai capito cosa succede.');
+                    return $this->redirect('/canali#azione');
+                }
+                $switch->disconnect($this->user['user']);
+                $this->flash('ok', 'Canali scollegati. Le notti lette da Booking.com non bloccano più il sito; i link sono rimasti salvati.');
+            } elseif ($request->str('azione') === 'ricollega') {
+                $errors = $switch->reconnect($channels, array_column($units, 'id'), $this->user['user']);
+                $this->flash($errors ? 'error' : 'ok', $errors
+                    ? 'Canali ricollegati, ma la lettura non è riuscita: ' . implode(' ', $errors) . ' Il sito riprova da solo; intanto controlla il calendario.'
+                    : 'Canali ricollegati e calendari riletti adesso.');
+            }
+            return $this->redirect('/canali');
+        }
+        $rows = [];
+        foreach ($units as $unit) {
+            $kept = array_values(array_filter($this->app->availability()->periods($unit['id']),
+                static fn (array $p): bool => $p['source'] !== 'channel' && empty($p['hold']) && $p['to'] > date('Y-m-d')));
+            $rows[] = ['unit' => $unit, 'state' => $channels->state($unit['id']), 'kept' => $kept];
+        }
+        return $this->page('channels', 'Canali (funzione di prova)', ['switch' => $switch->state(), 'rows' => $rows]);
     }
 
     // ---------- images and texts ----------
@@ -707,9 +773,30 @@ final class AdminController
             'newCount' => $chrome && $this->user ? (new Dashboard($this->counted()))->newCount() : 0,
             'missingCount' => $chrome && $this->user ? count($this->missing()) : 0,
             'vapid' => $chrome && $this->user ? $this->app->notifications()->publicKey() : '',
+            'notices' => $chrome && $this->user ? $this->notices($template) : [],
         ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow',
             // Public pages may be shown inside the texts editor (same site only); admin pages inside nothing at all.
             'X-Frame-Options' => 'DENY', 'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"]);
+    }
+
+    /**
+     * Things both accounts must not forget while they last, shown above the page.
+     * @return list<array{text: string, url: ?string, link: ?string}>
+     */
+    private function notices(string $template): array
+    {
+        $super = $this->user['role'] === 'super';
+        $notices = [];
+        // channel switch (test feature)
+        if (!$this->app->channelSwitch()->connected()) {
+            $notices[] = ['text' => 'Canali scollegati: le prenotazioni di Booking.com non bloccano le notti sul sito. Rischio di doppie prenotazioni.',
+                'url' => $super ? '/canali' : null, 'link' => $super ? 'Ricollega' : null];
+        }
+        if ($template === 'dashboard' && $this->app->access()->closed()) {
+            $notices[] = ['text' => 'Il sito è in anteprima: i visitatori vedono solo la pagina con il codice di accesso. Tu, da qui, lo vedi normalmente.',
+                'url' => $super ? '/accesso' : null, 'link' => $super ? 'Accesso al sito' : null];
+        }
+        return $notices;
     }
 
     private function message(string $title, string $text, int $status): Response
