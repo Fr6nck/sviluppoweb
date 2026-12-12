@@ -106,6 +106,7 @@ final class BookingController extends PageController
             // and never shows the guest an error (the reason goes to the error log and to the admin).
             $this->app->outbox()->send($this->app->messages()->newRequest($row));
             $this->app->outbox()->send($this->app->messages()->requestReceived($row));
+            $this->app->notifications()->announce('request', $row);
             return $done;
         }
         // Payment mode: the booking is saved as pending with the amount computed here. Nobody is

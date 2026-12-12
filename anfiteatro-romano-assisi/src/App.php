@@ -165,6 +165,46 @@ final class App
         return $this->services['inbox'] ??= new \App\Storage\Inbox($this->store());
     }
 
+    public function notifications(): \App\Push\Notifications
+    {
+        return $this->services['notifications'] ??= new \App\Push\Notifications($this);
+    }
+
+    /** @var list<callable> */
+    private array $deferred = [];
+
+    /** Work to do after the page has been sent (push notifications): the visitor never waits for it. */
+    public function defer(callable $job): void
+    {
+        $this->deferred[] = $job;
+    }
+
+    public function runDeferred(): void
+    {
+        if (!$this->deferred) {
+            return;
+        }
+        // Close the session first, or the visitor's next click would wait for these jobs.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        // Hand the finished page to the browser now, where the server allows it.
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        ignore_user_abort(true);
+        foreach ($this->deferred as $job) {
+            try {
+                $job();
+            } catch (\Throwable $e) {
+                error_log('Deferred job failed: ' . $e->getMessage());
+            }
+        }
+        $this->deferred = [];
+    }
+
     public function payments(): \App\Payment\Payments
     {
         return $this->services['payments'] ??= new \App\Payment\Payments($this);
@@ -197,6 +237,14 @@ final class App
     public function startSession(): void
     {
         if (PHP_SAPI === 'cli') {
+            return;
+        }
+        // The owner app's own files are fetched in the background by the service worker, also while
+        // someone is signing in. With a session they could arrive carrying the id that the login has
+        // just replaced, be given a fresh empty one, and sign the owner out a moment after the login.
+        // They need no session — and the offline page is stored on the phone, so it must not have one.
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if (preg_match('#/admin/(manifest\.webmanifest|sw\.js|offline)$#', $path) === 1) {
             return;
         }
         // Some shared hosts lose sessions kept in the default folder.

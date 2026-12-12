@@ -40,6 +40,16 @@ final class AdminController
             // 403, not 419: some servers turn 419 into 500.
             return $this->message('Sessione scaduta', 'La pagina è rimasta aperta troppo a lungo. Torna indietro, ricarica la pagina e riprova.', 403);
         }
+        // The app's own files: no login, because the browser fetches them before anyone has signed in.
+        if ($path === '/manifest.webmanifest') {
+            return $this->manifest();
+        }
+        if ($path === '/sw.js') {
+            return $this->serviceWorker();
+        }
+        if ($path === '/offline') {
+            return $this->message('Sei offline', 'Non c’è connessione a internet. Le richieste sono al sicuro sul sito: riprova appena torna la rete.', 200);
+        }
         if ($path === '/setup') {
             return $this->setup($request, 'manager', 'ADMIN_SETUP_TOKEN');
         }
@@ -82,6 +92,7 @@ final class AdminController
             '/cronologia' => $this->history($request),
             '/email' => $this->email($request),
             '/account' => $this->account($request),
+            '/notifiche' => $post ? $this->push($request) : $this->notFound(),
             default => $this->notFound(),
         };
     }
@@ -160,7 +171,73 @@ final class AdminController
                 }
             }
         }
-        return $this->page('account', 'Account', ['errors' => $errors, 'manager' => $this->auth->username('manager')], $errors ? 422 : 200);
+        $notifications = $this->app->notifications();
+        return $this->page('account', 'Account', ['errors' => $errors, 'manager' => $this->auth->username('manager'),
+            'devices' => $notifications->devices($this->user['role']), 'lastPush' => $notifications->last(), 'allDevices' => count($notifications->devices())], $errors ? 422 : 200);
+    }
+
+    // ---------- owner app ----------
+
+    private function manifest(): Response
+    {
+        $base = $this->app->basePath . '/admin';
+        $icon = fn (string $file): string => $this->app->basePath . '/assets/img/app/' . $file;
+        return new Response((string) json_encode([
+            'id' => $base, 'name' => 'Gestione ' . $this->app->setting('name'), 'short_name' => 'Gestione', 'lang' => 'it',
+            // No trailing slash: admin links have none, and the scope must contain them.
+            'start_url' => $base, 'scope' => $base, 'display' => 'standalone', 'background_color' => '#0f0f0f', 'theme_color' => '#0f0f0f',
+            'icons' => [
+                ['src' => $icon('icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $icon('icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $icon('icon-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => $icon('badge-96.png'), 'sizes' => '96x96', 'type' => 'image/png', 'purpose' => 'monochrome'],
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 200, ['Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'no-cache']);
+    }
+
+    private function serviceWorker(): Response
+    {
+        $base = $this->app->basePath . '/admin';
+        $shell = [asset('css/admin.css'), asset('img/app/icon-192.png')];
+        $js = strtr((string) file_get_contents($this->app->root . '/resources/sw.js'), [
+            '__BASE__' => $base, '__SHELL__' => json_encode($shell, JSON_UNESCAPED_SLASHES), '__VERSION__' => substr(md5(implode('|', $shell)), 0, 8),
+            '__ICON__' => asset('img/app/icon-192.png'), '__BADGE__' => asset('img/app/badge-96.png'),
+        ]);
+        return new Response($js, 200, [
+            'Content-Type' => 'text/javascript; charset=utf-8', 'Cache-Control' => 'no-cache',
+            // The file sits at /admin/sw.js, whose default scope is /admin/ — but admin pages are /admin and /admin/richieste.
+            'Service-Worker-Allowed' => $base,
+        ]);
+    }
+
+    /** Phone notifications: called by the app's script (answers JSON) and by the forms on the account page. */
+    private function push(Request $request): Response
+    {
+        $notifications = $this->app->notifications();
+        $role = $this->user['role'];
+        $json = static fn (array $data, int $status = 200): Response => new Response((string) json_encode($data), $status, ['Content-Type' => 'application/json', 'Cache-Control' => 'no-store']);
+        switch ($request->str('azione')) {
+            case 'stato': // does the server know this browser's subscription?
+                $device = $notifications->find($request->str('endpoint', 1000));
+                return $json(['known' => $device !== null && $device['role'] === $role, 'id' => $device['id'] ?? null]);
+            case 'iscrivi':
+                $error = $notifications->subscribe($role, $request->str('endpoint', 1001), $request->str('p256dh', 200), $request->str('auth', 100), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+                return $json($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
+            case 'disattiva':
+                $notifications->remove($role, null, $request->str('endpoint', 1000));
+                return $json(['ok' => true]);
+            case 'rimuovi':
+                $notifications->remove($role, $request->str('id', 20));
+                $this->flash('ok', 'Dispositivo tolto: non riceverà più notifiche.');
+                return $this->redirect('/account#notifiche');
+            case 'prova':
+                $result = $notifications->send('Notifica di prova', 'Le notifiche del sito arrivano su questo dispositivo.', '/admin/account#notifiche', 'prova', $role);
+                $this->flash($result['total'] > 0 && $result['delivered'] === $result['total'] ? 'ok' : 'error', $result['total'] === 0
+                    ? 'Nessun dispositivo attivo per questo account: prima attiva le notifiche su un telefono.'
+                    : "Notifica di prova consegnata ai servizi di notifica per {$result['delivered']} di {$result['total']} dispositivi." . ($result['delivered'] < $result['total'] ? ' Guarda qui sotto la risposta per ogni dispositivo.' : ' Dovrebbe comparire entro pochi secondi.'));
+                return $this->redirect('/account#notifiche');
+        }
+        return $this->notFound();
     }
 
     private function theme(Request $request): Response
@@ -509,6 +586,7 @@ final class AdminController
             'theme' => in_array($theme, ['light', 'dark'], true) ? $theme : '',
             'newCount' => $chrome && $this->user ? (new Dashboard($this->counted()))->newCount() : 0,
             'missingCount' => $chrome && $this->user ? count($this->missing()) : 0,
+            'vapid' => $chrome && $this->user ? $this->app->notifications()->publicKey() : '',
         ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
     }
 

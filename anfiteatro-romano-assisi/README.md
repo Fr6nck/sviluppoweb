@@ -69,7 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built yet (later milestones of the brief)
 
-Channel-manager switch, images and site-texts editors, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails and online payment are built: see the sections below.
+Channel-manager switch, images and site-texts editors, `.env` editor, preview gate, release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails, online payment and the owner app are built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -114,7 +114,7 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 
 Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect).
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs` and `tests/payment.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php` and `tests/pwa.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
 
 ## E-mails
 
@@ -134,7 +134,7 @@ Guest e-mails are in the guest's language and answer to the first recipient; own
 - **Transports** (`MAIL_TRANSPORT`): `log` writes `.eml` files in `storage/mail` and sends nothing (development); `smtp` (recommended) speaks EHLO / STARTTLS on 587 / TLS on 465 / AUTH LOGIN without libraries; `mail` uses PHP `mail()`. On failure the admin shows the step and the server's exact reply (e.g. `535 authentication failed`). The password is never shown or logged.
 - **To go live**: set `MAIL_TRANSPORT=smtp` and the `MAIL_SMTP_*` / `MAIL_FROM_ADDRESS` keys in `.env` (the sender should be the mailbox you log in with), save the recipients, press "Invia un messaggio di prova" and check that it arrives.
 
-Not built: push notifications to the owner. Real delivery (spam filters, SPF/DKIM of the final domain) can only be checked with the client's real mailbox.
+Real delivery (spam filters, SPF/DKIM of the final domain) can only be checked with the client's real mailbox.
 
 ## Online payment (SumUp Hosted Checkout)
 
@@ -153,3 +153,20 @@ Off by default: with `PAYMENT_PROVIDER` empty the site works in request mode. Wi
 Another provider (Viva Wallet, Stripe Checkout) is one class implementing `src/Payment/HostedCheckout.php`.
 
 **Not verified against the real SumUp.** The suite runs against `tests/fake-sumup.php`; the request and response fields in `src/Payment/SumUpCheckout.php` follow SumUp's checkout API as I know it and must be tried with the client's sandbox keys before going live. No real payment was ever attempted.
+
+## Owner app (PWA) and phone notifications
+
+The admin installs on the phone as an app and notifies the owner. Nothing is added to the public site.
+
+- **Files served without login**: `/admin/manifest.webmanifest`, `/admin/sw.js` (source: `resources/sw.js`), `/admin/offline`. The scope is `/admin` without trailing slash (header `Service-Worker-Allowed`), with a fallback to `/admin/`.
+- **Service worker**: shows notifications, sets the number on the app icon, opens the right request when a notification is tapped, shows an offline page. It stores only the offline page, the admin stylesheet and one icon — never admin pages.
+- **Install banner**: after login, on phones only. Android/Chrome: "Installa"; iPhone: the three Safari steps. "Non ora" hides it for 14 days on that device.
+- **Notifications**: Account → "Notifiche sul telefono" shows this device's state (on, off, blocked, not possible, "install first" on iPhone), the account's devices with "Togli", a test notification, the push service's reply per device when it failed, and the last notification the site sent. Inside the installed app an invitation appears while the device is not subscribed.
+- **When**: new stay request, booking paid, payment to check, new contact message — to every device of both accounts, after the page has been sent to the guest. With online payment on, the notification leaves when the payment is confirmed, not when the guest opens the payment page.
+- **What travels**: title, dates, number of guests, amount, the page to open and the number to read. No names, contacts or message text.
+- **Server** (`src/Push`): VAPID keys created on first use in `storage/data/notifiche.json` with the devices; payload encrypted per RFC 8291 and signed per RFC 8292 with OpenSSL and cURL only (`tests/push-check.php` reproduces the RFC 8291 example byte for byte). Endpoints must be https on Google, Apple, Mozilla or Microsoft push hosts; 10 devices per account, 30 in total; subscriptions answering 404/410 are removed.
+- **Icons**: `public/assets/img/app/`, rebuilt with `php tools/build-icons.php`.
+
+Needs https in production (service workers and push do not work on plain http, except on localhost). iPhone: iOS 16.4+, notifications only in the installed app, which has its own login.
+
+**Not verified on real phones or against real push services.** The suite uses a fake push service that checks the VAPID signature and lets the test decrypt the message, a stubbed `PushManager`, and emulated Android/iPhone screens. Installing on a real Android and a real iPhone and sending the test notification is the first thing to do on the staging domain.

@@ -54,6 +54,7 @@ final class ContactController extends PageController
         $row = $this->app->inbox()->add(['type' => 'message', 'lang' => $this->app->locale()] + $old);
         // Saved first, e-mailed second: see BookingController.
         $this->app->outbox()->send($this->app->messages()->newMessage($row));
+        $this->app->notifications()->announce('message', $row);
         return $done;
     }
 }

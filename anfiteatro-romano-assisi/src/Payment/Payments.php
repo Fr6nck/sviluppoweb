@@ -192,6 +192,7 @@ final class Payments
     {
         $outbox = $this->app->outbox();
         $messages = $this->app->messages();
+        $this->app->notifications()->announce($row['payment']['status'] === 'paid' ? 'paid' : 'check', $row);
         if ($row['payment']['status'] === 'paid') {
             $outbox->send($messages->bookingPaid($row));
             if ($outbox->send($messages->bookingConfirmed($row)) === null) {

@@ -233,3 +233,20 @@ input[type="date"] { width: 100%; min-height: 46px; padding: 10px 14px; border: 
 #blocchi { margin-top: 20px; }
 .status--test { background: var(--cal-channel-bg); color: var(--cal-channel-fg); border-color: var(--cal-channel-bg); }
 .card h3 { margin: 22px 0 4px; }
+
+/* Owner app: install and notification banners, at the bottom of the phone screen */
+.appbar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 30; max-width: 520px; margin-inline: auto; padding: 18px 20px; border-radius: 20px;
+  background: var(--btn-bg); color: var(--btn-fg); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+.appbar[hidden] { display: none; }
+.appbar h2 { font-size: 1.375rem; margin-bottom: 6px; color: inherit; }
+.appbar ol { margin: 8px 0 0; padding-left: 1.3em; list-style: decimal; display: grid; gap: 6px; }
+.appbar__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.appbar .btn { background: var(--btn-fg); color: var(--btn-bg); border-color: var(--btn-fg); }
+.appbar .btn--ghost { background: transparent; color: var(--btn-fg); border-color: var(--btn-fg); }
+.appbar__error { font-weight: 600; margin-top: 10px; }
+.card .appbar__error { color: var(--danger); }
+.checklist { list-style: disc; padding-left: 1.2em; display: grid; gap: 8px; margin-top: 8px; color: var(--muted); font-size: .9375rem; }
+#notifiche { margin-top: 20px; }
+#notifiche .rows form { margin: 0; }
+/* Buttons set their own display: the hidden attribute must still win. */
+[hidden] { display: none !important; }

@@ -11,3 +11,4 @@ use App\Http\Request;
 $app = new App(dirname(__DIR__));
 $app->startSession();
 (new Kernel($app))->handle(Request::fromGlobals())->send();
+$app->runDeferred(); // push notifications to the owner, after the page has gone out
