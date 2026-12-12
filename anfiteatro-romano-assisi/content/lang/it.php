@@ -162,10 +162,31 @@ return [
         'controller_title' => 'Chi tratta i dati', 'controller_text' => 'Titolare del trattamento:',
         'sections' => [
             ['Quali dati raccogliamo', 'Solo quelli che scrivi tu nei moduli del sito. Nel modulo di contatto: nome, e-mail, telefono (se lo indichi) e il messaggio. Nella richiesta di soggiorno: nome e cognome, e-mail, telefono, paese, date, numero di ospiti ed eventuali note.', 'Il sito non raccoglie dati di pagamento.'],
-            ['Perché li usiamo', 'Per rispondere al tuo messaggio o alla tua richiesta di soggiorno. Non li usiamo per pubblicità e non li cediamo ad altri.'],
+            ['Perché li usiamo', 'Per rispondere al tuo messaggio o alla tua richiesta di soggiorno. Non li usiamo per pubblicità e non li cediamo ad altri.', 'Dopo una richiesta di soggiorno il sito ti invia in automatico un’e-mail di ricevuta e, se la struttura conferma, un’e-mail di conferma. Messaggi e richieste arrivano per e-mail anche alla struttura, attraverso il suo fornitore di posta elettronica. Non inviamo newsletter.'],
             ['Per quanto tempo', 'Messaggi e richieste vengono cancellati automaticamente dopo 24 mesi.'],
             ['Cookie', 'Il sito usa un solo cookie tecnico di sessione, necessario per proteggere l’invio dei moduli. Non ci sono cookie di profilazione, statistiche o strumenti di terze parti: per questo non compare un banner.', 'Caratteri e immagini sono serviti da questo sito. I link «Mappa» aprono Google Maps solo quando li scegli tu.'],
             ['I tuoi diritti', 'Puoi chiedere di vedere, correggere o cancellare i tuoi dati scrivendoci dalla pagina Contatti. Puoi anche rivolgerti al Garante per la protezione dei dati personali.'],
         ],
+    ],
+    'mail' => [
+        'lang' => 'it',
+        'signature' => "A presto,\n:name",
+        'labels' => ['ref' => 'Riferimento', 'arrival' => 'Arrivo', 'departure' => 'Partenza', 'nights' => 'Notti', 'guests' => 'Ospiti',
+            'checkin' => 'Check-in', 'checkout' => 'Check-out', 'where' => 'Dove'],
+        'from_time' => 'dalle :from', 'between' => 'dalle :from alle :to', 'by_time' => 'entro le :by',
+        'received' => [
+            'subject' => 'Abbiamo ricevuto la tua richiesta · :ref',
+            'title' => 'richiesta ricevuta.',
+            'intro' => 'Ciao :name, abbiamo ricevuto la tua richiesta di soggiorno. Non è ancora una prenotazione: controlliamo la disponibilità e ti rispondiamo per e-mail con il totale.',
+            'note' => 'Non hai pagato nulla. Se vuoi aggiungere o correggere qualcosa, rispondi a questa e-mail.',
+        ],
+        'confirmed' => [
+            'subject' => 'Prenotazione confermata · :ref',
+            'title' => 'prenotazione confermata.',
+            'intro' => 'Ciao :name, il tuo soggiorno è confermato. Ti aspettiamo ad Assisi.',
+            'calendar' => 'Aggiungi il soggiorno al tuo calendario:',
+            'note' => 'Trovi lo stesso evento anche in allegato (file .ics). Per qualsiasi domanda rispondi a questa e-mail.',
+        ],
+        'event' => ['title' => 'Soggiorno · :name', 'ref' => 'Riferimento della prenotazione: :ref', 'phone' => 'Telefono: :phone'],
     ],
 ];

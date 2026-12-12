@@ -150,8 +150,29 @@ final class App
     /** Secret for the calendar export link, created on first use. */
     public function icalToken(): string
     {
-        $token = $this->store()->read('secret')['ical'] ?? null;
-        return $token ?? $this->store()->update('secret', static fn (array $s): array => $s + ['ical' => bin2hex(random_bytes(16))])['ical'];
+        return $this->secret('ical');
+    }
+
+    /** A server-side secret by name, created on first use and kept in storage (never in the code). */
+    public function secret(string $name): string
+    {
+        $value = $this->store()->read('secret')[$name] ?? null;
+        return $value ?? $this->store()->update('secret', static fn (array $s): array => $s + [$name => bin2hex(random_bytes(16))])[$name];
+    }
+
+    public function inbox(): \App\Storage\Inbox
+    {
+        return $this->services['inbox'] ??= new \App\Storage\Inbox($this->store());
+    }
+
+    public function outbox(): \App\Mail\Outbox
+    {
+        return $this->services['outbox'] ??= new \App\Mail\Outbox($this);
+    }
+
+    public function messages(): \App\Mail\Messages
+    {
+        return $this->services['messages'] ??= new \App\Mail\Messages($this, $this->outbox());
     }
 
     /** APP_STORAGE lets tests (or a host) keep data outside the project folder. */

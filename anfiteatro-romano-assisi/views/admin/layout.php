@@ -4,7 +4,7 @@ $nav = [
     '' => 'Bacheca', '/richieste' => 'Richieste', '/calendario' => 'Calendario', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
 ];
 if (($user['role'] ?? '') === 'super') {
-    $nav += ['/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia'];
+    $nav += ['/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail'];
 }
 $nav += ['/account' => 'Account'];
 $here = rtrim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), strlen($base)), '/');

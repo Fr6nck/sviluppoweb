@@ -31,8 +31,12 @@ $data = $booking ? [
         <input type="hidden" name="_token" value="<?= e($token) ?>">
         <div class="field"><label for="stato">Segna come</label>
           <select id="stato" name="stato"><?php foreach ($labels as $key => $label): ?><option value="<?= e($key) ?>"<?= $row['status'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></div>
+        <?php if ($booking && $row['status'] !== 'confirmed'): ?>
+        <label class="check"><input type="checkbox" name="avvisa" value="1" checked> <span>Quando confermo, invia all’ospite l’e-mail di conferma con «aggiungi al calendario»</span></label>
+        <?php endif; ?>
         <button class="btn" type="submit">Salva lo stato</button>
-        <?php if ($booking): ?><p class="help">«Confermata» chiude queste notti sul sito e nel calendario inviato a Booking.com. L’e-mail automatica di conferma all’ospite non è ancora attiva: rispondi tu con «Rispondi per e-mail».</p><?php endif; ?>
+        <?php if ($booking): ?><p class="help">«Confermata» chiude queste notti sul sito e nel calendario inviato a Booking.com. L’e-mail di conferma parte una sola volta, nella lingua dell’ospite, e solo se la casella è spuntata.</p><?php endif; ?>
+        <?php if (!empty($row['confirmation_sent'])): ?><p class="help"><strong>E-mail di conferma inviata all’ospite il <?= e(date('d/m/Y \\a\\l\\l\\e H:i', strtotime($row['confirmation_sent']))) ?>.</strong></p><?php endif; ?>
       </form>
     </section>
     <section class="card card--danger" aria-labelledby="delete-title">

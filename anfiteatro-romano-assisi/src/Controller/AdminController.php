@@ -18,7 +18,7 @@ use App\Support\Env;
 /** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
 final class AdminController
 {
-    private const SUPER_ONLY = ['/faq', '/cronologia'];
+    private const SUPER_ONLY = ['/faq', '/cronologia', '/email'];
     public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
 
     private Auth $auth;
@@ -80,6 +80,7 @@ final class AdminController
             '/alloggio' => $this->unit($request),
             '/faq' => $this->faq($request),
             '/cronologia' => $this->history($request),
+            '/email' => $this->email($request),
             '/account' => $this->account($request),
             default => $this->notFound(),
         };
@@ -225,7 +226,18 @@ final class AdminController
                 }
             }
             $this->inbox->setStatus($id, $status);
-            $this->flash('ok', 'Stato aggiornato.');
+            $confirming = $status === 'confirmed' && $row['type'] === 'booking' && $row['status'] !== 'confirmed';
+            if ($confirming && $request->str('avvisa') === '1') {
+                $error = $this->app->outbox()->send($this->app->messages()->bookingConfirmed(['status' => 'confirmed'] + $row));
+                if ($error === null) {
+                    $this->inbox->mark($id, ['confirmation_sent' => date('c')]);
+                    $this->flash('ok', 'Prenotazione confermata. L’ospite ha ricevuto l’e-mail di conferma con il calendario.');
+                } else {
+                    $this->flash('error', 'Prenotazione confermata, ma l’e-mail all’ospite non è partita (' . $error . '). Scrivigli tu con «Rispondi per e-mail».');
+                }
+            } else {
+                $this->flash('ok', $confirming ? 'Prenotazione confermata. Nessuna e-mail inviata all’ospite, come hai scelto.' : 'Stato aggiornato.');
+            }
             return $this->redirect("/richieste/$id");
         }
         if ($row['status'] === 'new') {
@@ -403,6 +415,53 @@ final class AdminController
         return $this->page('history', 'Cronologia', ['versions' => $versions]);
     }
 
+    /** Who receives the requests, how mail is sent, and a test message (agency only). */
+    private function email(Request $request): Response
+    {
+        $outbox = $this->app->outbox();
+        $errors = [];
+        $old = null;
+        if ($request->method === 'POST') {
+            if ($request->str('azione') === 'prova') {
+                // One test a minute: enough to try a fix, too slow to turn the button into a mail cannon.
+                $last = (int) ($this->app->store()->read('mail')['last_test'] ?? 0);
+                if (time() - $last < 60) {
+                    $this->flash('error', 'Hai appena inviato una prova: aspetta ' . (60 - (time() - $last)) . ' secondi e riprova.');
+                    return $this->redirect('/email#prova');
+                }
+                $this->app->store()->update('mail', static fn (array $m): array => ['last_test' => time()] + $m);
+                $error = $outbox->send($this->app->messages()->test($this->user['user']));
+                $this->flash($error ? 'error' : 'ok', $error
+                    ? 'Il messaggio di prova non è partito. Dove si è fermato: ' . $error
+                    : ($outbox->transport() === 'log'
+                        ? 'Messaggio di prova salvato in storage/mail (modalità di sviluppo: non è partito davvero).'
+                        : 'Messaggio di prova consegnato al server di posta per ' . implode(', ', $outbox->recipients()) . '. Controlla che arrivi, anche nella posta indesiderata.'));
+                return $this->redirect('/email#prova');
+            }
+            $old = array_slice(array_map(static fn ($v): string => trim((string) $v), (array) ($request->post['destinatari'] ?? [])), 0, \App\Mail\Outbox::MAX_RECIPIENTS);
+            $list = [];
+            foreach ($old as $i => $address) {
+                if ($address === '') {
+                    continue;
+                }
+                if (!filter_var($address, FILTER_VALIDATE_EMAIL) || strlen($address) > 190) {
+                    $errors[$i] = 'Scrivi un indirizzo e-mail valido, per esempio nome@esempio.it.';
+                } elseif (!in_array(strtolower($address), $list, true)) {
+                    $list[] = strtolower($address);
+                }
+            }
+            if (!$errors) {
+                $outbox->saveRecipients($list);
+                $this->flash('ok', $list ? 'Destinatari salvati.' : 'Elenco svuotato: vale l’indirizzo di riserva del file .env, se c’è.');
+                return $this->redirect('/email');
+            }
+        }
+        return $this->page('email', 'E-mail', [
+            'saved' => $old ?? $outbox->savedRecipients(), 'active' => $outbox->recipients(), 'errors' => $errors,
+            'summary' => $outbox->summary(), 'warnings' => $outbox->warnings(), 'lastError' => $outbox->lastError(),
+        ], $errors ? 422 : 200);
+    }
+
     // ---------- helpers ----------
 
     /** @return list<array{label: string, url: string}> */
@@ -412,6 +471,12 @@ final class AdminController
         $missing = Schema::missing($this->app->content('settings'), $unit);
         if ($this->app->channels()->state($unit['id'])['url'] === null) {
             $missing[] = ['label' => 'Calendario: link iCal di Booking.com', 'url' => '/admin/calendario#canale'];
+        }
+        if (!$this->app->outbox()->recipients()) {
+            // Only the agency can open the e-mail page; the owner is told who to ask.
+            $missing[] = $this->user['role'] === 'super'
+                ? ['label' => 'E-mail: chi riceve le richieste', 'url' => '/admin/email']
+                : ['label' => 'E-mail: chi riceve le richieste (lo imposta l’agenzia)', 'url' => '/admin#da-completare'];
         }
         return $missing;
     }

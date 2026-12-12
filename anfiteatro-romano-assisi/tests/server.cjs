@@ -22,5 +22,5 @@ module.exports = async function startServer(port, extraEnv = {}) {
   for (let i = 0; i < 50; i++) {
     try { await fetch(base + '/robots.txt'); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
-  return { base, storage, stop: () => php.kill(), phpProblems: () => log.split('\n').filter((l) => /warning|notice|deprecated|fatal|error/i.test(l)) };
+  return { base, storage, stop: () => php.kill(), log: () => log, phpProblems: () => log.split('\n').filter((l) => /warning|notice|deprecated|fatal|error/i.test(l)) };
 };

@@ -30,6 +30,9 @@ final class Kernel
         if (preg_match('#^/ical/([a-z0-9-]+)/([a-f0-9]{32})\.ics$#', $path, $m)) {
             return $this->icalExport($m[1], $m[2]);
         }
+        if (preg_match('#^/soggiorno/(ARA-\d{6}-[A-Z0-9]{4})/([a-f0-9]{32})\.ics$#', $path, $m)) {
+            return $this->stayCalendar($m[1], $m[2]);
+        }
         // The admin has no language prefix: it always speaks the owner's language.
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             $app->setLocale($app->defaultLocale());
@@ -74,6 +77,27 @@ final class Kernel
         $host = parse_url($this->app->baseUrl(), PHP_URL_HOST) ?: 'localhost';
         return new Response(\App\Booking\Ical::build($events, $host, 'Non disponibile'), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8', 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',
+        ]);
+    }
+
+    /** "Add to calendar" for the guest: only while the booking is confirmed, only with the right code. */
+    private function stayCalendar(string $ref, string $code): Response
+    {
+        $calendar = new \App\Booking\StayCalendar($this->app);
+        $row = null;
+        foreach ($this->app->inbox()->all() as $candidate) {
+            if (($candidate['ref'] ?? '') === $ref && $candidate['status'] === 'confirmed') {
+                $row = $candidate;
+            }
+        }
+        if ($row === null || !hash_equals($calendar->code($ref), $code)) {
+            return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+        $locale = in_array($row['lang'], $this->app->locales(), true) ? $row['lang'] : $this->app->defaultLocale();
+        $t = new \App\I18n\Translator($this->app->root . '/content/lang', $locale, $this->app->defaultLocale());
+        return new Response($calendar->ics($row, $t), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8', 'Content-Disposition' => 'attachment; filename="soggiorno-' . $ref . '.ics"',
+            'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',
         ]);
     }
 

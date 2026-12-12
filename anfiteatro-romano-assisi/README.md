@@ -69,9 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built yet (later milestones of the brief)
 
-E-mails (requests are saved and shown in the admin, but **nobody is notified by e-mail yet**), availability
-calendar and manual blocks, iCal sync with Booking.com/Airbnb, online payment, images and site-texts editors,
-e-mail recipients, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Until the calendar exists the booking flow does not check availability, and says so to the guest.
+Online payment and its e-mails, channel-manager switch, images and site-texts editors, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Calendar, Booking.com sync and e-mails are built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -114,6 +112,26 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 - **Public site**: a search over occupied nights only answers "not available". The browser never receives the occupied dates and no alternative dates are suggested.
 - A request blocks its nights only once it is **confirmed**; confirming over nights that are already taken is refused.
 
-Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect), e-mails, payments.
+Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect), payments.
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs` and `tests/calendar.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php` and `tests/mail.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+
+## E-mails
+
+| E-mail | To | When |
+| --- | --- | --- |
+| New request | recipients | a guest sends a stay request |
+| Request received | guest | same moment; says it is not a booking yet |
+| Booking confirmed + calendar | guest | the owner sets the request to "Confermata" with the box "invia all'ospite" ticked (on by default) |
+| New message | recipients | contact form |
+| Test message | recipients | button in Admin → E-mail (one a minute) |
+
+Guest e-mails are in the guest's language and answer to the first recipient; owner e-mails are in Italian and answer to the guest. Every e-mail has a text part and an HTML part in the site's design (`src/Mail/Content.php`, logo `public/assets/img/email-logo.png`, rebuilt with `php tools/build-email-logo.php`). Values the client has not confirmed (check-in times, phone, street) are left out of e-mails, never guessed.
+
+- **Saved first, mailed second**: a request or message is stored before any e-mail leaves. If the mail server fails the guest sees no error; the reason goes to the PHP error log and to Admin → E-mail.
+- **Guest calendar**: the confirmation carries a Google Calendar link, a link to `/soggiorno/<ref>/<code>.ics` (code = keyed hash of the reference; 404 unless the booking is confirmed) and the same file attached. Whole-day event until check-in/check-out times are set in "La casa", then the exact times. Never the guest's name.
+- **Recipients** (Admin → E-mail, agency only, 404 for the manager): up to 5 addresses; with none saved, `MAIL_TO_ADDRESS` is used.
+- **Transports** (`MAIL_TRANSPORT`): `log` writes `.eml` files in `storage/mail` and sends nothing (development); `smtp` (recommended) speaks EHLO / STARTTLS on 587 / TLS on 465 / AUTH LOGIN without libraries; `mail` uses PHP `mail()`. On failure the admin shows the step and the server's exact reply (e.g. `535 authentication failed`). The password is never shown or logged.
+- **To go live**: set `MAIL_TRANSPORT=smtp` and the `MAIL_SMTP_*` / `MAIL_FROM_ADDRESS` keys in `.env` (the sender should be the mailbox you log in with), save the recipients, press "Invia un messaggio di prova" and check that it arrives.
+
+Not built: e-mails about payments (there are no payments yet) and push notifications to the owner. Real delivery (spam filters, SPF/DKIM of the final domain) can only be checked with the client's real mailbox.

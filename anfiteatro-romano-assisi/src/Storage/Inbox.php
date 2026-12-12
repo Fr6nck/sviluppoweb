@@ -13,10 +13,26 @@ final class Inbox
     {
     }
 
-    public function add(array $entry): void
+    /** @return array<string, mixed> the entry as saved, with its id */
+    public function add(array $entry): array
     {
-        $this->change(static function (array $inbox) use ($entry): array {
-            $inbox[] = ['id' => bin2hex(random_bytes(8)), 'status' => 'new', 'created' => date('c')] + $entry;
+        $row = ['id' => bin2hex(random_bytes(8)), 'status' => 'new', 'created' => date('c')] + $entry;
+        $this->change(static function (array $inbox) use ($row): array {
+            $inbox[] = $row;
+            return $inbox;
+        });
+        return $row;
+    }
+
+    /** Adds facts to an entry (for example when the confirmation e-mail went out). */
+    public function mark(string $id, array $fields): void
+    {
+        $this->change(static function (array $inbox) use ($id, $fields): array {
+            foreach ($inbox as &$row) {
+                if ($row['id'] === $id) {
+                    $row = $fields + $row;
+                }
+            }
             return $inbox;
         });
     }

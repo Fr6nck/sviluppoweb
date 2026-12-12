@@ -10,9 +10,9 @@ use App\Support\Csrf;
 
 /**
  * Booking flow in request mode. Steps live in the URL (?passo=date|dati|fatto) so they can be
- * shared and the back button works. Availability and prices are not computed yet: the site
- * calendar, rates and channel sync arrive with the booking-engine milestone, and until then
- * the page says clearly that this is a request the host answers by hand.
+ * shared and the back button works. Availability is checked on the server; prices are not
+ * computed yet, so the page says clearly that this is a request the host answers by hand. The
+ * owner gets "new request" and the guest "request received" by e-mail.
  */
 final class BookingController extends PageController
 {
@@ -80,8 +80,12 @@ final class BookingController extends PageController
             return $this->show('book', ['step' => 'dati', 'fieldErrors' => $fieldErrors, 'old' => $old] + $base, 422);
         }
 
-        (new \App\Storage\Inbox($this->app->store()))->add(['type' => 'booking', 'ref' => $ref, 'lang' => $this->app->locale(),
+        $row = $this->app->inbox()->add(['type' => 'booking', 'ref' => $ref, 'lang' => $this->app->locale(),
             'unit' => $unit['id']] + $criteria->query() + $old);
+        // The request is saved before any e-mail: a mail server that is down never loses a request
+        // and never shows the guest an error (the reason goes to the error log and to the admin).
+        $this->app->outbox()->send($this->app->messages()->newRequest($row));
+        $this->app->outbox()->send($this->app->messages()->requestReceived($row));
         return $done;
     }
 }

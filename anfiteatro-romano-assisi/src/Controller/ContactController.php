@@ -51,7 +51,9 @@ final class ContactController extends PageController
             return $this->show('contact', ['sent' => false, 'errors' => $errors, 'old' => $old], 422);
         }
 
-        (new \App\Storage\Inbox($this->app->store()))->add(['type' => 'message', 'lang' => $this->app->locale()] + $old);
+        $row = $this->app->inbox()->add(['type' => 'message', 'lang' => $this->app->locale()] + $old);
+        // Saved first, e-mailed second: see BookingController.
+        $this->app->outbox()->send($this->app->messages()->newMessage($row));
         return $done;
     }
 }

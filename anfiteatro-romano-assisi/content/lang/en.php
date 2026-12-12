@@ -162,10 +162,31 @@ return [
         'controller_title' => 'Who handles the data', 'controller_text' => 'Data controller:',
         'sections' => [
             ['Which data we collect', 'Only what you write in the forms of this site. In the contact form: name, e-mail, phone (if you give it) and your message. In the stay request: first and last name, e-mail, phone, country, dates, number of guests and any notes.', 'The site collects no payment data.'],
-            ['Why we use them', 'To answer your message or your stay request. We do not use them for advertising and we do not pass them on to others.'],
+            ['Why we use them', 'To answer your message or your stay request. We do not use them for advertising and we do not pass them on to others.', 'After a stay request the site automatically sends you an e-mail saying it was received and, if the host confirms, a confirmation e-mail. Messages and requests also reach the host by e-mail, through its e-mail provider. We send no newsletters.'],
             ['For how long', 'Messages and requests are deleted automatically after 24 months.'],
             ['Cookies', 'The site uses a single technical session cookie, needed to protect the forms. There are no profiling cookies, statistics or third-party tools: that is why you see no banner.', 'Fonts and images are served by this site. The “Map” links open Google Maps only when you choose them.'],
             ['Your rights', 'You can ask to see, correct or delete your data by writing to us from the Contact page. You can also contact the Italian Data Protection Authority (Garante per la protezione dei dati personali).'],
         ],
+    ],
+    'mail' => [
+        'lang' => 'en',
+        'signature' => "See you soon,\n:name",
+        'labels' => ['ref' => 'Reference', 'arrival' => 'Arrival', 'departure' => 'Departure', 'nights' => 'Nights', 'guests' => 'Guests',
+            'checkin' => 'Check-in', 'checkout' => 'Check-out', 'where' => 'Where'],
+        'from_time' => 'from :from', 'between' => 'from :from to :to', 'by_time' => 'by :by',
+        'received' => [
+            'subject' => 'We have received your request · :ref',
+            'title' => 'request received.',
+            'intro' => 'Hello :name, we have received your stay request. It is not a booking yet: we check availability and answer by e-mail with the total.',
+            'note' => 'You have paid nothing. If you want to add or correct something, just reply to this e-mail.',
+        ],
+        'confirmed' => [
+            'subject' => 'Booking confirmed · :ref',
+            'title' => 'booking confirmed.',
+            'intro' => 'Hello :name, your stay is confirmed. We look forward to welcoming you in Assisi.',
+            'calendar' => 'Add the stay to your calendar:',
+            'note' => 'The same event is attached to this e-mail (.ics file). For any question, just reply to this e-mail.',
+        ],
+        'event' => ['title' => 'Stay · :name', 'ref' => 'Booking reference: :ref', 'phone' => 'Phone: :phone'],
     ],
 ];
