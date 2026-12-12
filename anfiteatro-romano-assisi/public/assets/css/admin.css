@@ -328,3 +328,14 @@ h3 { margin: 18px 0 10px; font: 600 .9375rem/1.4 var(--sans); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .facts div { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- go-live checks ---- */
+.preflight-run { align-items: center; margin-bottom: 20px; }
+.preflight-run .help { margin: 0; flex: 1; min-width: min(100%, 260px); }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; }
+.checks li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.checks li:first-child { border-top: 0; }
+.checks .status { justify-self: start; }
+.checks p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.checks strong { overflow-wrap: anywhere; }
+@media (max-width: 520px) { .checks li { grid-template-columns: minmax(0, 1fr); } }

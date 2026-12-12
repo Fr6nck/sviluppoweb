@@ -18,7 +18,7 @@ use App\Support\Env;
 /** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
 final class AdminController
 {
-    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi', '/accesso', '/canali'];
+    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi', '/accesso', '/canali', '/verifica'];
     public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
 
     private Auth $auth;
@@ -100,6 +100,7 @@ final class AdminController
             '/faq' => $this->faq($request),
             '/testi' => $this->texts($request),
             '/accesso' => $this->access($request),
+            '/verifica' => $this->preflight($request),
             '/canali' => $this->channelSwitch($request), // channel switch (test feature)
             '/cronologia' => $this->history($request),
             '/email' => $this->email($request),
@@ -519,6 +520,18 @@ final class AdminController
             $versions[] = $version + ['count' => $count];
         }
         return $this->page('history', 'Cronologia', ['versions' => $versions]);
+    }
+
+    // ---------- go-live checks ----------
+
+    private function preflight(Request $request): Response
+    {
+        $preflight = new \App\Support\Preflight($this->app);
+        // Reading the channels takes a few seconds: only when asked, with the button.
+        $rows = $preflight->run($request->method === 'POST');
+        return $this->page('preflight', 'Verifica prima della pubblicazione', [
+            'rows' => $rows, 'totals' => \App\Support\Preflight::totals($rows), 'environment' => $preflight->environment(), 'full' => $request->method === 'POST',
+        ]);
     }
 
     // ---------- site access (preview gate) ----------

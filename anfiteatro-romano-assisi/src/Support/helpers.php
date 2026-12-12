@@ -38,7 +38,7 @@ function route(string $page, array $query = [], ?string $locale = null): string
 function asset(string $path): string
 {
     $app = App::get();
-    $file = $app->root . '/public/assets/' . $path;
+    $file = $app->publicDir . '/assets/' . $path;
     return $app->basePath . '/assets/' . $path . (is_file($file) ? '?v=' . filemtime($file) : '');
 }
 

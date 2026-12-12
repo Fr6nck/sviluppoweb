@@ -18,8 +18,12 @@ final class App
     private string $locale;
     public string $basePath = '';
 
-    public function __construct(public readonly string $root)
+    /** The web root: where index.php lives. On some hosts it is not the project's own public/ folder (see the deploy guide). */
+    public readonly string $publicDir;
+
+    public function __construct(public readonly string $root, ?string $publicDir = null)
     {
+        $this->publicDir = rtrim($publicDir ?? $root . '/public', '/');
         Env::load($root . '/.env');
         $this->locale = $this->defaultLocale();
         self::$instance = $this;
@@ -148,7 +152,7 @@ final class App
     /** Where uploads are published. Tests point it elsewhere, so they never write into the project. */
     public function mediaDir(): string
     {
-        return rtrim(Env::get('APP_MEDIA', ''), '/') ?: $this->root . '/public/assets/media';
+        return rtrim(Env::get('APP_MEDIA', ''), '/') ?: $this->publicDir . '/assets/media';
     }
 
     public function routes(): Routes

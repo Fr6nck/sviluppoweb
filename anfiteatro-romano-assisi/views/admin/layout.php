@@ -4,7 +4,7 @@ $nav = [
     '' => 'Bacheca', '/richieste' => 'Richieste', '/calendario' => 'Calendario', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
 ];
 if (($user['role'] ?? '') === 'super') {
-    $nav += ['/immagini' => 'Immagini', '/testi' => 'Testi del sito', '/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail', '/accesso' => 'Accesso al sito', '/canali' => 'Canali (prova)'];
+    $nav += ['/immagini' => 'Immagini', '/testi' => 'Testi del sito', '/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail', '/accesso' => 'Accesso al sito', '/canali' => 'Canali (prova)', '/verifica' => 'Verifica'];
 } else {
     $nav += ['/alloggio/foto' => 'Foto dell’appartamento'];
 }

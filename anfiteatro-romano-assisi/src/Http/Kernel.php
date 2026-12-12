@@ -36,6 +36,9 @@ final class Kernel
         if (preg_match('#^/soggiorno/(ARA-\d{6}-[A-Z0-9]{4})/([a-f0-9]{32})\.ics$#', $path, $m)) {
             return $this->stayCalendar($m[1], $m[2]);
         }
+        if (str_starts_with($path, '/preflight/')) {
+            return $this->preflight(substr($path, 11));
+        }
         // The admin has no language prefix: it always speaks the owner's language.
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             $app->setLocale($app->defaultLocale());
@@ -131,6 +134,22 @@ final class Kernel
         return new Response($calendar->ics($row, $t), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8', 'Content-Disposition' => 'attachment; filename="soggiorno-' . $ref . '.ics"',
             'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',
+        ]);
+    }
+
+    /**
+     * Go-live checks for whoever has the code from .env — for hosts without a command line.
+     * Without a long enough PREFLIGHT_TOKEN the address does not exist.
+     */
+    private function preflight(string $given): Response
+    {
+        $token = \App\Support\Env::get('PREFLIGHT_TOKEN');
+        if (strlen($token) < \App\Support\Preflight::MIN_TOKEN || !hash_equals($token, $given)) {
+            return (new PageController($this->app))->notFound();
+        }
+        $preflight = new \App\Support\Preflight($this->app);
+        return new Response($preflight->text($preflight->run()), 200, [
+            'Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow',
         ]);
     }
 

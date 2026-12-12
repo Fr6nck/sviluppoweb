@@ -67,9 +67,9 @@ erases them. Security: hashed passwords (10+ characters), 5 wrong attempts lock 
 sessions end after 2 hours idle or 12 hours, a password change closes other sessions, CSRF on every form,
 `no-store` on every page. Light and dark themes.
 
-## Not built yet (later milestones of the brief)
+## Not built (from the brief)
 
-`.env` editor, release zip and preflight (which will also have to report disconnected channels), deploy guide. Calendar, Booking.com sync, e-mails, online payment, the owner app, the images and site-texts editors, the preview gate and the channel switch are built: see the sections below.
+The `.env` editor in the admin (brief 9.13): configuration is edited in the `.env` file on the server. Everything else in the brief's milestones is built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -114,7 +114,7 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 
 Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window.
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs`, `tests/content.cjs` and `tests/gate.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs`, `tests/content.cjs`, `tests/gate.cjs` and `tests/release.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
 
 ## E-mails
 
@@ -212,3 +212,26 @@ Disconnects the site from the channels' calendars and reconnects it.
 - **Reconnect**: reads every calendar again at once and says so if a channel does not answer.
 - **Warning**: while disconnected, every admin page of both accounts shows it.
 - **To remove the feature** delete `src/Booking/ChannelSwitch.php`, `views/admin/channels.php`, the second half of `tests/gate.cjs`, and the lines marked `channel switch` in `src/App.php`, `src/Booking/ExternalCalendars.php`, `src/Controller/AdminController.php` and `views/admin/layout.php`.
+
+## Release build, preflight, deploy guide
+
+### Release build
+```bash
+php tools/build-release.php --prova=https://prova.example.it --produzione=https://www.example.it
+```
+- Copies `src/`, `views/`, `content/`, `public/`, `resources/sw.js`, `tools/preflight.php` and an empty `storage/` skeleton into a clean folder, writes `config/versione.php` (date + commit, `+modifiche` if git is dirty) and rebuilds the gate background.
+- **Tests the copy, not the working tree**: with no `.env` and no data it requests every page in every language, the 404, robots, sitemap, the first booking step, the admin login, the manifest and the service worker — once at the root of a domain and once inside a sub-folder. It stops on a wrong status, a PHP warning in the log, a static file that is asked for and missing, a link or style-sheet address that would leave the folder, a PHP syntax error anywhere, or a file that must not ship (`.env`, data, uploads, tests, dev tools, original photos).
+- Output: `dist/anfiteatro-romano-assisi-<date>-<time>.zip` with `sito/`, `env/prova.env` and `env/produzione.env` (fresh one-time codes, different in each, never printed), `varianti/` (`.htaccess` forcing https; `index.php` for hosts with a fixed `public_html`), `DEPLOY.md`, `LEGGIMI.txt`. `--tieni` keeps the unpacked folder.
+- All of `public/assets` ships, not only what the rendered pages reference: any shipped photo can be chosen later in the admin, and the admin's own files are only requested after login.
+
+### Preflight
+One list (`src/Support/Preflight.php`), three doors: `php tools/preflight.php [--senza-rete]` (exit 1 on a block), Admin → **Verifica** (agency), and `/preflight/<PREFLIGHT_TOKEN>` as plain text for hosts without a shell (404 unless the token is set and at least 24 characters).
+
+It checks PHP and extensions (GD with WebP, OpenSSL with prime256v1, cURL, mbstring, EXIF), upload limit, writable folders, `.env` (environment, https address, errors hidden), search engines and gate by environment, the two accounts and leftover activation codes, mail transport/sender/recipients, payment keys and mode, channel switch and channel calendars (re-read in the full run), push keys and devices, values still to confirm, and — in the full run on a real server — that `.env`, the data and the code cannot be fetched from outside.
+
+`APP_ENV` decides severity: in `production` missing accounts, leftover codes, mail on `log`, no recipients, disconnected channels, an http address block; in `staging` they are warnings, but a staging site open to Google blocks.
+
+### Deploy guide
+`docs/DEPLOY.md` (Italian, for agency and owner): upload layouts (domain on `public/`, or fixed `public_html`), `.env`, permissions, accounts, mail, SumUp test then live, iCal both ways, the app on the phone, preflight, opening the site, updating, backups, troubleshooting. The web root is wherever `index.php` lives (`App::$publicDir`), which is what makes the `public_html` layout work.
+
+Hosting and domains are **not confirmed by the client**, so the guide is generic for Apache/LiteSpeed shared hosting and the procedure **has not been run on a real host**. `tests/release.cjs` builds from a copy of the project, breaks it in five ways to see the build stop, assembles the `public_html` layout and serves it (pages, admin, an upload), and runs the preflight by environment.
