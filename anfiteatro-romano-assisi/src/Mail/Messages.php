@@ -193,7 +193,7 @@ final class Messages
     private function translator(string $locale): Translator
     {
         $locale = in_array($locale, $this->app->locales(), true) ? $locale : $this->app->defaultLocale();
-        return new Translator($this->app->root . '/content/lang', $locale, $this->app->defaultLocale());
+        return new Translator($this->app->strings($locale), $this->app->strings($this->app->defaultLocale()));
     }
 
     /** @param list<string> $to */

@@ -1,4 +1,4 @@
-<p class="intro">Ogni salvataggio di La casa, Alloggio e tariffe e Domande frequenti resta qui: le ultime <?= App\Storage\JsonStore::KEEP ?> versioni. Ripristinare riporta il sito a com’era dopo quel salvataggio.</p>
+<p class="intro">Ogni salvataggio di La casa, Alloggio e tariffe, Immagini, Testi del sito e Domande frequenti resta qui: le ultime <?= App\Storage\JsonStore::KEEP ?> versioni. Ripristinare riporta il sito a com’era dopo quel salvataggio.</p>
 <?php if (!$versions): ?>
 <div class="card"><p class="muted">Ancora nessuna modifica salvata: il sito mostra i contenuti originali.</p></div>
 <?php else: ?>

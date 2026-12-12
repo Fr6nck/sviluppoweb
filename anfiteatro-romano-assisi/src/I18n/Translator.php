@@ -10,10 +10,11 @@ final class Translator
     /** @var array<string, mixed> */
     private array $fallback;
 
-    public function __construct(string $dir, string $locale, string $fallbackLocale)
+    /** @param array<string, mixed> $strings @param array<string, mixed> $fallback */
+    public function __construct(array $strings, array $fallback)
     {
-        $this->strings = require "$dir/$locale.php";
-        $this->fallback = $locale === $fallbackLocale ? $this->strings : require "$dir/$fallbackLocale.php";
+        $this->strings = $strings;
+        $this->fallback = $fallback;
     }
 
     public function raw(string $key): mixed

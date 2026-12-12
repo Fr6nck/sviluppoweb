@@ -9,3 +9,6 @@ RewriteRule ^ index.php [QSA,L]
 Header set Cache-Control "public, max-age=31536000"
 </FilesMatch>
 </IfModule>
+<Files ".user.ini">
+Require all denied
+</Files>

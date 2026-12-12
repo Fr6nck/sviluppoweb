@@ -2,6 +2,7 @@
 // Italian UI strings. A list with two items is a plural: [one, many]. Texts use only facts given by the client.
 return [
     'common' => [
+        'photo_by' => 'Foto di :name',
         'tbc' => 'da confermare', 'skip' => 'Vai al contenuto', 'book' => 'Prenota', 'book_now' => 'Prenota ora',
         'write_us' => 'Scrivici', 'menu' => 'Menu', 'close' => 'Chiudi', 'lang_label' => 'Lingua',
         'quick_nav' => 'Navigazione rapida', 'main_nav' => 'Navigazione principale', 'see_photos' => 'Guarda le foto',

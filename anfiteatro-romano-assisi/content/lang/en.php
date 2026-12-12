@@ -2,6 +2,7 @@
 // English UI strings. Same keys as it.php; a list with two items is a plural: [one, many].
 return [
     'common' => [
+        'photo_by' => 'Photo by :name',
         'tbc' => 'to be confirmed', 'skip' => 'Skip to content', 'book' => 'Book', 'book_now' => 'Book now',
         'write_us' => 'Write to us', 'menu' => 'Menu', 'close' => 'Close', 'lang_label' => 'Language',
         'quick_nav' => 'Quick navigation', 'main_nav' => 'Main navigation', 'see_photos' => 'See the photos',

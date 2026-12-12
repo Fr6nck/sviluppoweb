@@ -4,7 +4,9 @@ $nav = [
     '' => 'Bacheca', '/richieste' => 'Richieste', '/calendario' => 'Calendario', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
 ];
 if (($user['role'] ?? '') === 'super') {
-    $nav += ['/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail'];
+    $nav += ['/immagini' => 'Immagini', '/testi' => 'Testi del sito', '/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia', '/email' => 'E-mail'];
+} else {
+    $nav += ['/alloggio/foto' => 'Foto dell’appartamento'];
 }
 $nav += ['/account' => 'Account'];
 $here = rtrim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), strlen($base)), '/');
@@ -18,10 +20,10 @@ $token = App\Support\Csrf::token();
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= e($title) ?> · Gestione <?= e($app->setting('name')) ?></title>
-<link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
+<link rel="icon" href="<?= e($app->images()->iconUrl('32') ?? asset('img/favicon.svg')) ?>"<?= $app->images()->icon() ? ' type="image/png"' : ' type="image/svg+xml"' ?>>
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 <link rel="manifest" href="<?= e($base) ?>/manifest.webmanifest">
-<link rel="apple-touch-icon" href="<?= e(asset('img/app/apple-touch-180.png')) ?>">
+<link rel="apple-touch-icon" href="<?= e($app->images()->iconUrl('180') ?? asset('img/app/apple-touch-180.png')) ?>">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -53,7 +55,7 @@ $token = App\Support\Csrf::token();
 </header>
 <nav class="side" aria-label="Sezioni">
   <ul>
-  <?php foreach ($nav as $path => $label): $current = $path === '' ? $here === '' : str_starts_with($here, $path); ?>
+  <?php foreach ($nav as $path => $label): $current = $path === '' ? $here === '' : ($here === $path || str_starts_with($here, $path . '/')) && !($path === '/alloggio' && str_starts_with($here, '/alloggio/foto')); ?>
     <li><a href="<?= e($base . $path) ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= e($label) ?><?php if ($path === '/richieste' && $newCount > 0): ?> <span class="badge"><?= $newCount ?><span class="sr-only"> da leggere</span></span><?php endif; ?></a></li>
   <?php endforeach; ?>
   </ul>

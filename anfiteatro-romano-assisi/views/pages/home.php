@@ -15,7 +15,7 @@
 
 <section class="cover section--bone" aria-label="<?= e(t('home.cover_label')) ?>">
   <div class="cover__media" data-parallax>
-    <?= picture('ingresso', alt('ingresso'), '100vw', true) ?>
+    <?= picture(slot('home.hero'), alt(slot('home.hero')), '100vw', true) ?>
   </div>
   <div class="wrap cover__bar">
     <?= $view->partial('booking-bar', ['app' => $app, 'unit' => $unit]) ?>
@@ -46,7 +46,7 @@
 <section class="section section--bone feature">
   <div class="wrap feature__grid">
     <a class="feature__photo reveal" href="<?= e(route('apartment')) ?>" data-cursor="<?= e(t('common.discover')) ?>" tabindex="-1" aria-hidden="true">
-      <?= picture('camera', '', '(min-width: 992px) 58vw, 92vw') ?>
+      <?= picture(slot('home.story'), '', '(min-width: 992px) 58vw, 92vw') ?>
     </a>
     <div class="feature__text">
       <p class="micro reveal"><?= e(t('home.feature_kicker')) ?></p>

@@ -18,7 +18,7 @@ use App\Support\Env;
 /** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
 final class AdminController
 {
-    private const SUPER_ONLY = ['/faq', '/cronologia', '/email'];
+    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi'];
     public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
 
     private Auth $auth;
@@ -36,6 +36,11 @@ final class AdminController
     {
         $path = rtrim(substr($request->path, strlen('/admin')), '/');
         $post = $request->method === 'POST';
+        // An upload over the server's limit arrives with no fields at all — not even the token. Say what happened
+        // instead of "session expired".
+        if ($post && !$request->post && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            return $this->message('File troppo pesante', 'Il file supera il limite di questo server (' . round(\App\Media\Processor::serverLimit() / 1048576, 1) . ' MB). Torna indietro e caricane uno più leggero.', 413);
+        }
         if ($post && !Csrf::check($request->post['_token'] ?? null)) {
             // 403, not 419: some servers turn 419 into 500.
             return $this->message('Sessione scaduta', 'La pagina è rimasta aperta troppo a lungo. Torna indietro, ricarica la pagina e riprova.', 403);
@@ -75,8 +80,12 @@ final class AdminController
         if ($this->user['must_change'] && $path !== '/account') {
             return $this->redirect('/account');
         }
-        if ($this->user['role'] !== 'super' && in_array($path, self::SUPER_ONLY, true)) {
+        if ($this->user['role'] !== 'super' && in_array(preg_replace('#^(/[a-z]+)/.*$#', '$1', $path), self::SUPER_ONLY, true)) {
             return $this->notFound();
+        }
+        // The agency manages every image; the owner only the photos of the apartment, from its page.
+        if (preg_match('#^/(immagini|alloggio/foto)(?:/([a-z0-9-]{1,40}))?$#', $path, $m)) {
+            return $this->images($request, $m[1] !== 'immagini', $m[2] ?? null);
         }
 
         if (preg_match('#^/richieste/([a-f0-9]{16})$#', $path, $m)) {
@@ -89,6 +98,7 @@ final class AdminController
             '/casa' => $this->house($request),
             '/alloggio' => $this->unit($request),
             '/faq' => $this->faq($request),
+            '/testi' => $this->texts($request),
             '/cronologia' => $this->history($request),
             '/email' => $this->email($request),
             '/account' => $this->account($request),
@@ -181,7 +191,11 @@ final class AdminController
     private function manifest(): Response
     {
         $base = $this->app->basePath . '/admin';
-        $icon = fn (string $file): string => $this->app->basePath . '/assets/img/app/' . $file;
+        $images = $this->app->images();
+        // The agency may have uploaded the client's own icon: the app on the phone uses it too.
+        // (The small one-colour badge of the notifications stays the original: a colour logo would show as a grey square.)
+        $sizes = ['icon-192.png' => '192', 'icon-512.png' => '512', 'icon-maskable-512.png' => 'maskable'];
+        $icon = fn (string $file): string => (isset($sizes[$file]) ? $images->iconUrl($sizes[$file]) : null) ?? $this->app->basePath . '/assets/img/app/' . $file;
         return new Response((string) json_encode([
             'id' => $base, 'name' => 'Gestione ' . $this->app->setting('name'), 'short_name' => 'Gestione', 'lang' => 'it',
             // No trailing slash: admin links have none, and the scope must contain them.
@@ -198,10 +212,11 @@ final class AdminController
     private function serviceWorker(): Response
     {
         $base = $this->app->basePath . '/admin';
-        $shell = [asset('css/admin.css'), asset('img/app/icon-192.png')];
+        $appIcon = $this->app->images()->iconUrl('192') ?? asset('img/app/icon-192.png');
+        $shell = [asset('css/admin.css'), $appIcon];
         $js = strtr((string) file_get_contents($this->app->root . '/resources/sw.js'), [
             '__BASE__' => $base, '__SHELL__' => json_encode($shell, JSON_UNESCAPED_SLASHES), '__VERSION__' => substr(md5(implode('|', $shell)), 0, 8),
-            '__ICON__' => asset('img/app/icon-192.png'), '__BADGE__' => asset('img/app/badge-96.png'),
+            '__ICON__' => $appIcon, '__BADGE__' => asset('img/app/badge-96.png'),
         ]);
         return new Response($js, 200, [
             'Content-Type' => 'text/javascript; charset=utf-8', 'Cache-Control' => 'no-cache',
@@ -493,11 +508,116 @@ final class AdminController
             $data = $this->app->store()->version(ContentOverrides::ARCHIVE, $version['id']) ?? [];
             $count = 0;
             foreach ($data as $key => $changes) {
-                $count += $key === 'faq' ? 1 : count($changes);
+                $count += in_array($key, ['faq', \App\Media\Images::KEY], true) ? 1 : count($changes);
             }
             $versions[] = $version + ['count' => $count];
         }
         return $this->page('history', 'Cronologia', ['versions' => $versions]);
+    }
+
+    // ---------- images and texts ----------
+
+    private function images(Request $request, bool $ownerPage, ?string $id): Response
+    {
+        $images = $this->app->images();
+        $home = $ownerPage ? '/alloggio/foto' : '/immagini';
+        $photo = $id === null ? null : $images->photo($id);
+        if ($id !== null && $photo === null) {
+            return $this->notFound();
+        }
+        if ($request->method === 'POST') {
+            $back = $id === null ? $home : "$home/$id";
+            try {
+                switch ($request->str('azione', 20)) {
+                    case 'carica':
+                        $back = $home . '/' . $images->add($_FILES['foto'] ?? null, (array) ($request->post['alt'] ?? []), isset($request->post['galleria']));
+                        $done = 'Foto caricata. Qui sotto puoi controllare la descrizione e l’inquadratura, poi scegliere dove farla comparire.';
+                        break;
+                    case 'sostituisci':
+                        $images->replace((string) $id, $_FILES['foto'] ?? null);
+                        $done = 'Foto sostituita: è già cambiata in tutti i punti del sito in cui compare.';
+                        break;
+                    case 'descrivi':
+                        // The credit is a matter of rights: the agency writes it.
+                        $images->describe((string) $id, (array) ($request->post['alt'] ?? []), $ownerPage ? null : $request->str('credito', 200),
+                            (int) $request->str('fx', 3), (int) $request->str('fy', 3));
+                        $done = 'Modifiche salvate.';
+                        break;
+                    case 'ripristina':
+                        $images->restore((string) $id);
+                        $done = 'Foto originale ripristinata, con la sua descrizione.';
+                        break;
+                    case 'elimina':
+                        $images->delete((string) $id);
+                        [$back, $done] = [$home . '#foto', 'Foto eliminata dal sito.'];
+                        break;
+                    case 'posti':
+                        $images->place((array) ($request->post['posto'] ?? []), $ownerPage);
+                        [$back, $done] = [$home . '#posti', 'Salvato: le foto scelte sono già sul sito.'];
+                        break;
+                    case 'galleria':
+                        $images->arrange($request->str('mossa', 10), $request->str('foto_id', 40));
+                        [$back, $done] = [$home . '#galleria', 'Galleria aggiornata.'];
+                        break;
+                    case 'icona':
+                    case 'icona-originale':
+                        if ($ownerPage) {
+                            return $this->notFound();
+                        }
+                        $request->str('azione') === 'icona' ? $images->setIcon($_FILES['icona'] ?? null) : $images->restoreIcon();
+                        [$back, $done] = [$home . '#icona', 'Icona aggiornata. I browser la tengono in memoria a lungo: per vederla subito apri il sito in una finestra anonima.'];
+                        break;
+                    default:
+                        return $this->notFound();
+                }
+                $this->flash('ok', $done);
+            } catch (\App\Media\MediaException $refused) {
+                $this->flash('error', $refused->getMessage());
+            }
+            return $this->redirect($back);
+        }
+        $shared = ['home' => $home, 'ownerPage' => $ownerPage, 'images' => $images, 'limit' => \App\Media\Processor::serverLimit()];
+        if ($photo !== null) {
+            return $this->page('image', 'Foto', $shared + ['photo' => $photo, 'used' => $images->usedIn($photo['id'])]);
+        }
+        return $this->page('images', $ownerPage ? 'Foto dell’appartamento' : 'Immagini', $shared);
+    }
+
+    private function texts(Request $request): Response
+    {
+        $texts = new \App\Admin\Texts($this->app);
+        $groups = $texts->groups();
+        $locale = $request->str('lingua', 5);
+        $locale = in_array($locale, $this->app->locales(), true) ? $locale : $this->app->defaultLocale();
+        $group = $request->str('pagina', 30);
+        $group = isset($groups[$group]) ? $group : (string) array_key_first($groups);
+        $here = '/testi?' . http_build_query(['pagina' => $group, 'lingua' => $locale]);
+        $errors = [];
+        $draft = [];
+        if ($request->method === 'POST') {
+            $key = $request->str('ripristina', 120);
+            if ($key !== '') {
+                // Only inside the page being edited: the button cannot be bent into wiping another page.
+                if ($key === $group || str_starts_with($key, $group . '.')) {
+                    $texts->restore($locale, $key);
+                    $this->flash('ok', $key === $group ? 'Testi originali di questa pagina ripristinati.' : 'Testo originale ripristinato.');
+                }
+                return $this->redirect($here);
+            }
+            $draft = array_filter((array) ($request->post['t'] ?? []), 'is_string');
+            $errors = $texts->save($group, $locale, $draft);
+            if (!$errors) {
+                $this->flash('ok', 'Testi salvati. Sono già sul sito.');
+                return $this->redirect($here);
+            }
+        }
+        $this->app->setLocale($locale); // the preview link and the language names follow the language being edited
+        $preview = $groups[$group][1] === null ? null : route($groups[$group][1], [], $locale);
+        $this->app->setLocale($this->app->defaultLocale());
+        return $this->page('texts', 'Testi del sito', [
+            'groups' => $groups, 'group' => $group, 'locale' => $locale, 'families' => $texts->strings($group, $locale),
+            'counts' => $texts->changedCounts($locale), 'errors' => $errors, 'draft' => $draft, 'preview' => $preview, 'here' => $here,
+        ], $errors ? 422 : 200);
     }
 
     /** Who receives the requests, how mail is sent, and a test message (agency only). */
@@ -587,7 +707,9 @@ final class AdminController
             'newCount' => $chrome && $this->user ? (new Dashboard($this->counted()))->newCount() : 0,
             'missingCount' => $chrome && $this->user ? count($this->missing()) : 0,
             'vapid' => $chrome && $this->user ? $this->app->notifications()->publicKey() : '',
-        ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
+        ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow',
+            // Public pages may be shown inside the texts editor (same site only); admin pages inside nothing at all.
+            'X-Frame-Options' => 'DENY', 'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"]);
     }
 
     private function message(string $title, string $text, int $status): Response

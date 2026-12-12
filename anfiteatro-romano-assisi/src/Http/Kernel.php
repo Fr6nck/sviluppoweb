@@ -121,7 +121,7 @@ final class Kernel
             return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
         $locale = in_array($row['lang'], $this->app->locales(), true) ? $row['lang'] : $this->app->defaultLocale();
-        $t = new \App\I18n\Translator($this->app->root . '/content/lang', $locale, $this->app->defaultLocale());
+        $t = new \App\I18n\Translator($this->app->strings($locale), $this->app->strings($this->app->defaultLocale()));
         return new Response($calendar->ics($row, $t), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8', 'Content-Disposition' => 'attachment; filename="soggiorno-' . $ref . '.ics"',
             'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',

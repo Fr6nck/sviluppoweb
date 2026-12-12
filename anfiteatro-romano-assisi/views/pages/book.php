@@ -31,7 +31,7 @@ $test = $enabled && $payments->mode() === 'test';
   <?php elseif ($step === 'dati'): ?>
     <div class="book-grid">
       <aside class="summary" aria-labelledby="summary-title">
-        <div class="summary__photo"><?= picture('camera', alt('camera'), '(min-width: 992px) 30vw, 92vw') ?></div>
+        <div class="summary__photo"><?= picture(slot('book.summary'), alt(slot('book.summary')), '(min-width: 992px) 30vw, 92vw') ?></div>
         <h2 class="title" id="summary-title"><?= e(t('booking.summary')) ?></h2>
         <dl class="datalist">
           <div><dt><?= e(t('booking.unit')) ?></dt><dd><?= e(loc($unit['name'])) ?></dd></div>

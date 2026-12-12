@@ -16,9 +16,9 @@
     </nav>
     <div class="menu__side">
       <div class="menu__photos" aria-hidden="true">
-        <?= picture('bagno', '', '160px') ?>
-        <?= picture('finestra-cucina', '', '160px') ?>
-        <?= picture('credenza', '', '160px') ?>
+        <?= picture(slot('menu.1'), '', '160px') ?>
+        <?= picture(slot('menu.2'), '', '160px') ?>
+        <?= picture(slot('menu.3'), '', '160px') ?>
       </div>
       <a class="btn btn--bone" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?></a>
       <ul class="menu__small">

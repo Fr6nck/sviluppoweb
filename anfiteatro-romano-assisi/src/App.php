@@ -93,8 +93,9 @@ final class App
     {
         return match ($name) {
             'settings' => $this->overrides()->apply('settings', $base),
-            'rooms' => array_map(fn (array $unit): array => $this->overrides()->apply('rooms.' . $unit['id'], $unit), $base),
             'faq' => $this->overrides()->all()['faq'] ?? $base,
+            'rooms' => array_map(fn (array $unit): array => ['hero' => $this->images()->slot('unit.hero'), 'gallery' => $this->images()->gallery()]
+                + $this->overrides()->apply('rooms.' . $unit['id'], $unit), $base),
             default => $base,
         };
     }
@@ -114,7 +115,29 @@ final class App
 
     public function translator(): Translator
     {
-        return $this->services['translator'] ??= new Translator($this->root . '/content/lang', $this->locale, $this->defaultLocale());
+        return $this->services['translator'] ??= new Translator($this->strings($this->locale), $this->strings($this->defaultLocale()));
+    }
+
+    /** The texts of a language: the shipped file with the agency's edits on top. */
+    public function strings(string $locale): array
+    {
+        return $this->overrides()->apply('texts.' . $locale, $this->baseStrings($locale));
+    }
+
+    public function baseStrings(string $locale): array
+    {
+        return require $this->root . '/content/lang/' . $locale . '.php';
+    }
+
+    public function images(): \App\Media\Images
+    {
+        return $this->services['images'] ??= new \App\Media\Images($this);
+    }
+
+    /** Where uploads are published. Tests point it elsewhere, so they never write into the project. */
+    public function mediaDir(): string
+    {
+        return rtrim(Env::get('APP_MEDIA', ''), '/') ?: $this->root . '/public/assets/media';
     }
 
     public function routes(): Routes

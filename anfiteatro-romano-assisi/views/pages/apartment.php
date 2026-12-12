@@ -32,8 +32,8 @@
       <?php endforeach; ?>
     </ol>
     <div class="duo">
-      <div class="reveal"><?= picture('specchio-roccia', alt('specchio-roccia'), '(min-width: 768px) 46vw, 92vw') ?></div>
-      <div class="reveal"><?= picture('camera-como', alt('camera-como'), '(min-width: 768px) 46vw, 92vw') ?></div>
+      <div class="reveal"><?= picture(slot('apartment.detail1'), alt(slot('apartment.detail1')), '(min-width: 768px) 46vw, 92vw') ?></div>
+      <div class="reveal"><?= picture(slot('apartment.detail2'), alt(slot('apartment.detail2')), '(min-width: 768px) 46vw, 92vw') ?></div>
     </div>
   </div>
 </section>

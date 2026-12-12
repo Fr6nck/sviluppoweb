@@ -69,7 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built yet (later milestones of the brief)
 
-Channel-manager switch, images and site-texts editors, `.env` editor, preview gate, release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails, online payment and the owner app are built: see the sections below.
+Channel-manager switch, `.env` editor, preview gate, release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails, online payment, the owner app and the images and site-texts editors are built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -114,7 +114,7 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 
 Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect).
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php` and `tests/pwa.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs` and `tests/content.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
 
 ## E-mails
 
@@ -170,3 +170,26 @@ The admin installs on the phone as an app and notifies the owner. Nothing is add
 Needs https in production (service workers and push do not work on plain http, except on localhost). iPhone: iOS 16.4+, notifications only in the installed app, which has its own login.
 
 **Not verified on real phones or against real push services.** The suite uses a fake push service that checks the VAPID signature and lets the test decrypt the message, a stubbed `PushManager`, and emulated Android/iPhone screens. Installing on a real Android and a real iPhone and sending the test notification is the first thing to do on the staging domain.
+
+## Images (`/admin/immagini`) and site texts (`/admin/testi`)
+
+Both are for the agency account; the owner gets a 404 on them and has **Foto dell’appartamento** (`/admin/alloggio/foto`) instead: upload, descriptions, the big photo of the apartment page and the gallery.
+
+### Images
+- **Upload pipeline** (`src/Media/Processor.php`, GD): JPG, PNG or WebP up to 15 MB and 60 megapixels; turned upright from EXIF; written again as WebP + JPG at 720 and 1440 px with a weight cap. Only the pixels survive and the site chooses the file name, so a program hidden in a picture does not. Refusals say what to do: not an image, HEIC from an iPhone, too small (under 1200 × 700), too heavy, too many pixels.
+- **Files** go to `public/assets/media/` (own `.htaccess`, not in git, never deleted — an older version in the history may still point to them). Every upload gets a new name, so year-long browser caches never show the old picture. Back this folder up with `storage/`.
+- **Where photos appear**: ten places (home opening, home presentation, two on the apartment page, booking summary, three in the menu, social preview, apartment opening) each choose a photo from the library; the gallery can be reordered, extended and trimmed.
+- **Per photo**: description in each language (required), author (agency only; shown as “Foto di …” in the gallery), a point of interest that stays in view where the photo is cropped, replace the file, restore the original, delete (uploaded photos not in use).
+- **Site icon**: a square PNG of 512 px or more becomes the browser icon, the Apple icon and the icons of the owner app. The header mark is typeset, not an image, so there is no logo slot; the logo in e-mails stays `email-logo.png`.
+- **Server limit**: `public/.user.ini` asks PHP for 16 MB uploads. Where the host ignores it, set `upload_max_filesize` and `post_max_size` in the hosting panel; the page shows the real limit.
+
+Differences from the brief, on purpose: photos keep their own proportions and are cropped by the page (with the point of interest) instead of one file per ratio; the working size is 2600 px but the largest published file is 1440 px, as for the shipped photos.
+
+### Site texts
+- Every sentence of both languages and of the e-mails (about 370 per language), one group at a time, in three families: important, for Google, secondary.
+- Only differences from `content/lang/*.php` are saved (`texts.<language>` in the overrides), so a release can add sentences without erasing edits. An emptied field, “Ripristina” on a sentence, or “Ripristina tutti” on a page go back to the original, which is shown next to each changed sentence.
+- Protected: `:placeholders` and `[text|page]` link markers must stay; `<` and `>` are refused (texts are shown as written, never as HTML).
+- **Preview**: the public page sits in a frame next to the form; the sentence in the focused field is outlined and follows the typing. Nothing reaches the site before saving. Groups without a page (e-mails, Google, errors, payment) have no preview. For this, public pages now allow frames from the same site only (`frame-ancestors 'self'`); admin pages still allow none.
+- Every save of images and texts is a version in **Cronologia**.
+
+Not verified: uploads on the real host (PHP limits, GD with WebP, folder permissions), real phone photos (the suite draws its own pictures, including a sideways one with an EXIF note).

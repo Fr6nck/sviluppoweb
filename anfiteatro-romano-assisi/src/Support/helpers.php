@@ -77,11 +77,13 @@ function human_date(\DateTimeInterface $date): string
 function picture(string $name, string $alt, string $sizes = '100vw', bool $eager = false, string $class = ''): string
 {
     $app = App::get();
-    $meta = $app->content('photos')[$name] ?? null;
+    $meta = $app->images()->photo($name);
     if ($meta === null) {
         return '';
     }
-    $base = $app->basePath . '/assets/img/photos/' . $name;
+    $base = $app->basePath . $meta['src'];
+    // The point of interest chosen in the admin keeps the subject in view where the photo is cropped.
+    $class = trim($class . ($meta['fx'] !== 50 ? ' fx-' . $meta['fx'] : '') . ($meta['fy'] !== 50 ? ' fy-' . $meta['fy'] : ''));
     $set = static fn (string $ext): string => "$base-720.$ext {$meta['small']}w, $base-1440.$ext {$meta['w']}w";
     return '<picture>'
         . '<source type="image/webp" srcset="' . e($set('webp')) . '" sizes="' . e($sizes) . '">'
@@ -94,13 +96,27 @@ function picture(string $name, string $alt, string $sizes = '100vw', bool $eager
 
 function photo_url(string $name, int $width = 1440): string
 {
-    return App::get()->basePath . "/assets/img/photos/$name-$width.jpg";
+    $app = App::get();
+    return $app->basePath . ($app->images()->photo($name)['src'] ?? '/assets/img/photos/' . $name) . "-$width.jpg";
 }
 
 /** Alt text of a photo in the current language. */
 function alt(string $name): string
 {
-    return (string) loc(App::get()->content('gallery')[$name] ?? '');
+    return (string) loc(App::get()->images()->photo($name)['alt'] ?? '');
+}
+
+/** The photo shown in a named place of the site (chosen in the admin). */
+function slot(string $place): string
+{
+    return App::get()->images()->slot($place);
+}
+
+/** Who took a photo, when the admin says so: shown with the photo in the gallery. */
+function credit(string $name): string
+{
+    $credit = (string) (App::get()->images()->photo($name)['credit'] ?? '');
+    return $credit === '' ? '' : t('common.photo_by', [':name' => $credit]);
 }
 
 /**

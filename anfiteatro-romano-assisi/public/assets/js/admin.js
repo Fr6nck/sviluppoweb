@@ -175,3 +175,100 @@
     }
   }
 })();
+
+/* ---- images and texts editors ---- */
+(function () {
+  'use strict';
+
+  /* Point of interest: the two crops follow the sliders, with the same classes the site uses. */
+  var crops = document.querySelector('[data-focal-preview]');
+  if (crops) {
+    var sliders = document.querySelectorAll('[data-focal]');
+    var frame = function () {
+      var classes = [];
+      Array.prototype.forEach.call(sliders, function (slider) {
+        if (slider.value !== '50') { classes.push(slider.getAttribute('data-focal') + '-' + slider.value); }
+      });
+      Array.prototype.forEach.call(crops.querySelectorAll('img'), function (img) { img.className = classes.join(' '); });
+    };
+    Array.prototype.forEach.call(sliders, function (slider) { slider.addEventListener('input', frame); });
+  }
+
+  /* Texts: show in the page, inside the frame, the sentence being edited, and change it while typing. */
+  var preview = document.querySelector('[data-preview]');
+  if (!preview) { return; }
+  var status = document.querySelector('[data-preview-status]');
+  var marked = null;
+  var active = null;
+  var squeeze = function (text) { return text.replace(/\s+/g, ' ').trim(); };
+  // The site fills ":name" and turns "[words|page]" into a link, so the page never holds the sentence
+  // exactly as written: look for its longest stretch of plain words.
+  var stretch = function (text) {
+    var best = '';
+    text.replace(/\[([^|\]]+)\|\w+\]/g, '\u0000$1\u0000').split(/\u0000|:[a-z_]+\b/).forEach(function (part) {
+      part = squeeze(part);
+      if (part.length > best.length) { best = part; }
+    });
+    return best;
+  };
+  var say = function (text) { if (status) { status.textContent = text; } };
+  var unmark = function () {
+    if (marked) { marked.style.outline = ''; marked.style.outlineOffset = ''; marked = null; }
+  };
+  var visible = function (element) { return element.getClientRects().length > 0; };
+  var find = function (doc, wanted) {
+    var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, null);
+    var node, hidden = null;
+    while ((node = walker.nextNode())) {
+      var parent = node.parentElement;
+      if (!parent || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(parent.tagName) || squeeze(node.nodeValue).indexOf(wanted) === -1) { continue; }
+      if (visible(parent)) { return { node: node, element: parent }; }
+      hidden = hidden || { node: node, element: parent };
+    }
+    if (hidden) { return hidden; }
+    // Split over several pieces (a link in the middle, letters animated one by one): take the smallest box that holds it all.
+    var boxes = doc.body.querySelectorAll('*'), best = null;
+    for (var i = 0; i < boxes.length; i++) {
+      if (!/^(SCRIPT|STYLE|NOSCRIPT)$/.test(boxes[i].tagName) && squeeze(boxes[i].textContent).indexOf(wanted) !== -1) { best = boxes[i]; }
+    }
+    return best ? { node: null, element: best } : null;
+  };
+  var show = function (field) {
+    var doc;
+    try { doc = preview.contentDocument; } catch (e) { doc = null; }
+    unmark();
+    if (!doc || !doc.body) { return; }
+    var shown = field.previewText === undefined ? field.getAttribute('data-shown') : field.previewText;
+    var wanted = stretch(shown);
+    var hit = wanted.length > 1 ? find(doc, wanted) : null;
+    field.previewNode = null;
+    if (!hit) {
+      say('Questa frase non si vede in questa pagina così com’è: compare solo in certi momenti (per esempio dopo l’invio di un modulo) o in un’altra pagina.');
+      return;
+    }
+    marked = hit.element;
+    marked.style.outline = '3px solid #e3692b';
+    marked.style.outlineOffset = '4px';
+    marked.scrollIntoView({ block: 'center' });
+    // Only a sentence that sits whole in one piece of text can follow the typing.
+    if (hit.node && squeeze(hit.node.nodeValue) === squeeze(shown)) {
+      field.previewNode = hit.node;
+      say(visible(marked) ? 'Evidenziata nella pagina: cambia mentre scrivi.' : 'Trovata, ma in una parte della pagina ora chiusa (per esempio il menu).');
+    } else {
+      say('Evidenziata nella pagina. Contiene parti che il sito riempie da solo: la vedrai cambiata dopo il salvataggio.');
+    }
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (field) {
+    field.addEventListener('focus', function () { active = field; show(field); });
+    field.addEventListener('input', function () {
+      if (field.previewNode && field.value.trim() !== '') {
+        field.previewNode.nodeValue = field.value;
+        field.previewText = field.value;
+      }
+    });
+  });
+  preview.addEventListener('load', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (field) { field.previewText = undefined; field.previewNode = null; });
+    if (active) { show(active); }
+  });
+})();
