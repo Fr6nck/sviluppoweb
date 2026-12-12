@@ -142,6 +142,7 @@ return [
         'change_dates' => 'Change the dates', 'submit' => 'Send the request',
         'done_tag' => '{thank you}',
         'done_text' => 'We have received your request. It is not yet a booking: we will reply by e-mail with availability and the total.',
+        'unavailable' => 'These dates are not available. Try different dates, or write to us.',
         'ref' => 'Reference', 'back_home' => 'Back to home',
         'errors' => [
             'dates_required' => 'Choose your arrival and departure dates.', 'past' => 'The arrival date is in the past.',

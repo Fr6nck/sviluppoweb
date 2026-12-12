@@ -32,7 +32,7 @@ $data = $booking ? [
         <div class="field"><label for="stato">Segna come</label>
           <select id="stato" name="stato"><?php foreach ($labels as $key => $label): ?><option value="<?= e($key) ?>"<?= $row['status'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></div>
         <button class="btn" type="submit">Salva lo stato</button>
-        <?php if ($booking): ?><p class="help">Per ora lo stato serve a te: l’e-mail automatica di conferma all’ospite non è ancora attiva. Rispondi tu con «Rispondi per e-mail».</p><?php endif; ?>
+        <?php if ($booking): ?><p class="help">«Confermata» chiude queste notti sul sito e nel calendario inviato a Booking.com. L’e-mail automatica di conferma all’ospite non è ancora attiva: rispondi tu con «Rispondi per e-mail».</p><?php endif; ?>
       </form>
     </section>
     <section class="card card--danger" aria-labelledby="delete-title">

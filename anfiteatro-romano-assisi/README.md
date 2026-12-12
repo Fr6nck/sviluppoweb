@@ -103,3 +103,17 @@ tests/      smoke.cjs (public site), admin.cjs (admin panel), server.cjs (tempor
 ```
 
 Fonts: Cormorant (display) and Manrope (text), both SIL Open Font License, self-hosted in `public/assets/fonts`.
+
+## Calendar and Booking.com sync
+
+Admin → **Calendario** (`/admin/calendario`). One status per night, in this order: direct booking (D), channel booking (B), manual block (M).
+
+- **Booking.com → site**: paste the iCal export link of Booking.com (Airbnb works the same way). The site reads it at most every 20 minutes, when someone searches dates or opens the calendar, or at once with "Aggiorna ora". https only, 6 s timeout, 2 MB maximum; only dates are stored, never guest names; cancelled events are ignored; if a read fails the last nights read stay valid and the error is shown.
+- **Site → Booking.com**: the calendar page shows a secret link (`/ical/appartamento/<token>.ics`) to paste into Booking.com. It publishes confirmed requests and manual blocks as dates titled "Non disponibile" — no names, no notes — and never sends back nights that came from the channel.
+- **Manual blocks**: first blocked night, departure day, optional private note.
+- **Public site**: a search over occupied nights only answers "not available". The browser never receives the occupied dates and no alternative dates are suggested.
+- A request blocks its nights only once it is **confirmed**; confirming over nights that are already taken is refused.
+
+Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect), e-mails, payments.
+
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs` and `tests/calendar.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).

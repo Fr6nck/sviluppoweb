@@ -1,7 +1,7 @@
 <?php
 /** Admin layout: sidebar on desktop, top navigation on phones, light and dark themes. */
 $nav = [
-    '' => 'Bacheca', '/richieste' => 'Richieste', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
+    '' => 'Bacheca', '/richieste' => 'Richieste', '/calendario' => 'Calendario', '/casa' => 'La casa', '/alloggio' => 'Alloggio e tariffe',
 ];
 if (($user['role'] ?? '') === 'super') {
     $nav += ['/faq' => 'Domande frequenti', '/cronologia' => 'Cronologia'];

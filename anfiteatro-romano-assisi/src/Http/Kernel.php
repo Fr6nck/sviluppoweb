@@ -27,6 +27,9 @@ final class Kernel
         if ($path === '/sitemap.xml') {
             return $this->sitemap();
         }
+        if (preg_match('#^/ical/([a-z0-9-]+)/([a-f0-9]{32})\.ics$#', $path, $m)) {
+            return $this->icalExport($m[1], $m[2]);
+        }
         // The admin has no language prefix: it always speaks the owner's language.
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             $app->setLocale($app->defaultLocale());
@@ -50,6 +53,28 @@ final class Kernel
             'book' => (new BookingController($app))->handle($request),
             default => (new PageController($app))->show($page),
         };
+    }
+
+    /**
+     * Calendar the channels import: confirmed direct bookings and manual blocks, dates only.
+     * Nights read from the channels are never published back.
+     */
+    private function icalExport(string $unitId, string $token): Response
+    {
+        $known = in_array($unitId, array_column($this->app->content('rooms'), 'id'), true);
+        if (!$known || !hash_equals($this->app->icalToken(), $token)) {
+            return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+        $events = [];
+        foreach ($this->app->availability()->periods($unitId) as $period) {
+            if ($period['source'] !== 'channel') {
+                $events[] = ['id' => $period['source'] . '-' . $period['id'], 'from' => $period['from'], 'to' => $period['to']];
+            }
+        }
+        $host = parse_url($this->app->baseUrl(), PHP_URL_HOST) ?: 'localhost';
+        return new Response(\App\Booking\Ical::build($events, $host, 'Non disponibile'), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8', 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',
+        ]);
     }
 
     private function robots(): Response

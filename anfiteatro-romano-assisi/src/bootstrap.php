@@ -13,3 +13,6 @@ spl_autoload_register(static function (string $class): void {
 });
 
 require __DIR__ . '/Support/helpers.php';
+
+// The house is in Italy: nights, check-in days and "today" are always Italian time.
+date_default_timezone_set('Europe/Rome');

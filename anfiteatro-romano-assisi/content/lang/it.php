@@ -142,6 +142,7 @@ return [
         'change_dates' => 'Cambia le date', 'submit' => 'Invia la richiesta',
         'done_tag' => '{grazie}',
         'done_text' => 'Abbiamo ricevuto la tua richiesta. Non è ancora una prenotazione: ti rispondiamo per e-mail con disponibilità e totale.',
+        'unavailable' => 'Queste date non sono disponibili. Prova a cambiare le date, oppure scrivici.',
         'ref' => 'Riferimento', 'back_home' => 'Torna alla home',
         'errors' => [
             'dates_required' => 'Scegli la data di arrivo e quella di partenza.', 'past' => 'La data di arrivo è già passata.',

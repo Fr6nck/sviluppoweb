@@ -75,6 +75,7 @@ final class AdminController
         return match ($path) {
             '' => $this->dashboard($request),
             '/richieste' => $this->requests($request),
+            '/calendario' => $this->calendar($request),
             '/casa' => $this->house($request),
             '/alloggio' => $this->unit($request),
             '/faq' => $this->faq($request),
@@ -214,7 +215,16 @@ final class AdminController
                 $this->flash('ok', 'Richiesta eliminata.');
                 return $this->redirect('/richieste');
             }
-            $this->inbox->setStatus($id, $request->str('stato', 20));
+            $status = $request->str('stato', 20);
+            // Confirming closes the nights on the site and for the channels: never over nights already taken.
+            if ($status === 'confirmed' && $row['type'] === 'booking' && $row['status'] !== 'confirmed') {
+                $this->app->channels()->refresh($row['unit']);
+                if (!$this->app->availability()->isFree($row['unit'], $row['arrivo'], $row['partenza'], $id)) {
+                    $this->flash('error', 'Non posso confermare: una o più di queste notti sono già occupate. Guarda il calendario.');
+                    return $this->redirect("/richieste/$id");
+                }
+            }
+            $this->inbox->setStatus($id, $status);
             $this->flash('ok', 'Stato aggiornato.');
             return $this->redirect("/richieste/$id");
         }
@@ -223,6 +233,66 @@ final class AdminController
             $row['status'] = 'read';
         }
         return $this->page('request', $row['type'] === 'booking' ? 'Richiesta ' . $row['ref'] : 'Messaggio', ['row' => $row]);
+    }
+
+    private function calendar(Request $request): Response
+    {
+        $unit = $this->app->content('rooms')[0];
+        $channels = $this->app->channels();
+        $month = \DateTimeImmutable::createFromFormat('!Y-m', $request->str('mese', 7)) ?: new \DateTimeImmutable('first day of this month midnight');
+        $back = '/calendario?mese=' . $month->format('Y-m');
+        $blockError = null;
+        $linkError = null;
+        $old = [];
+        if ($request->method === 'POST') {
+            switch ($request->str('azione')) {
+                case 'aggiorna':
+                    $channels->refresh($unit['id'], true);
+                    $error = $channels->state($unit['id'])['error'];
+                    $this->flash($error ? 'error' : 'ok', $error ? 'Il canale non ha risposto: restano valide le ultime notti lette.' : 'Calendario del canale aggiornato.');
+                    return $this->redirect($back);
+                case 'link':
+                    $url = $request->str('url', 600);
+                    if ($url === '') {
+                        $channels->setUrl($unit['id'], null);
+                        $this->flash('ok', 'Collegamento tolto. Le notti lette dal canale non bloccano più il sito.');
+                        return $this->redirect($back);
+                    }
+                    if (($linkError = $channels->linkProblem($url)) === null) {
+                        $channels->setUrl($unit['id'], $url);
+                        $error = $channels->state($unit['id'])['error'];
+                        $this->flash($error ? 'error' : 'ok', $error ? 'Link salvato, ma la prima lettura non è riuscita: ' . $error : 'Link salvato e calendario letto.');
+                        return $this->redirect($back);
+                    }
+                    $old['url'] = $url;
+                    break;
+                case 'blocca':
+                    $old = ['from' => $request->str('dal', 10), 'to' => $request->str('al', 10), 'note' => preg_replace('/\s+/u', ' ', $request->str('nota', 200))];
+                    if (($blockError = $this->app->blocks()->add($unit['id'], $old['from'], $old['to'], $old['note'])) === null) {
+                        $this->flash('ok', 'Date bloccate: da subito non sono più prenotabili dal sito.');
+                        return $this->redirect($back . '#blocchi');
+                    }
+                    break;
+                case 'sblocca':
+                    $this->app->blocks()->remove($request->str('id', 20));
+                    $this->flash('ok', 'Blocco tolto.');
+                    return $this->redirect($back . '#blocchi');
+            }
+        } else {
+            $channels->refresh($unit['id']);
+        }
+        $availability = $this->app->availability();
+        $first = $month->modify('first day of this month');
+        $blocks = [];
+        foreach ($this->app->blocks()->all() as $block) {
+            $blocks[] = $block + ['overlap' => $availability->channelOverlap($unit['id'], $block)];
+        }
+        return $this->page('calendar', 'Calendario', [
+            'unit' => $unit, 'month' => $first, 'nights' => $availability->nights($unit['id'], $first->format('Y-m-d'), $first->modify('+1 month')->format('Y-m-d')),
+            'periods' => $availability->periods($unit['id']), 'channel' => $channels->state($unit['id']), 'blocks' => $blocks,
+            'blockError' => $blockError, 'linkError' => $linkError, 'old' => $old,
+            'exportUrl' => $this->app->baseUrl() . $this->app->basePath . '/ical/' . $unit['id'] . '/' . $this->app->icalToken() . '.ics',
+        ], $blockError || $linkError ? 422 : 200);
     }
 
     private function house(Request $request): Response
@@ -338,7 +408,12 @@ final class AdminController
     /** @return list<array{label: string, url: string}> */
     private function missing(): array
     {
-        return Schema::missing($this->app->content('settings'), $this->app->content('rooms')[0]);
+        $unit = $this->app->content('rooms')[0];
+        $missing = Schema::missing($this->app->content('settings'), $unit);
+        if ($this->app->channels()->state($unit['id'])['url'] === null) {
+            $missing[] = ['label' => 'Calendario: link iCal di Booking.com', 'url' => '/admin/calendario#canale'];
+        }
+        return $missing;
     }
 
     private function page(string $template, string $title, array $data = [], int $status = 200, bool $chrome = true): Response

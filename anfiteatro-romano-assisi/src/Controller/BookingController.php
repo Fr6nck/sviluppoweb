@@ -26,7 +26,7 @@ final class BookingController extends PageController
             $this->app->minNights(), $unit['occupancy']['max'],
         );
         $errors = array_map(fn (string $key): string => t("booking.errors.$key", [':n' => (string) $this->app->minNights()], $this->app->minNights()), $problems);
-        $base = ['criteria' => $criteria, 'errors' => [], 'fieldErrors' => [], 'old' => [], 'query' => $request->query];
+        $base = ['unavailable' => false, 'criteria' => $criteria, 'errors' => [], 'fieldErrors' => [], 'old' => [], 'query' => $request->query];
 
         if ($step === 'fatto') {
             $ref = $request->str('rif', 20);
@@ -37,6 +37,13 @@ final class BookingController extends PageController
         // A direct link to the details step with invalid dates must not open the form.
         if ($criteria === null) {
             return $this->show('book', ['step' => 'date', 'errors' => $hasDates ? $errors : []] + $base, $hasDates ? 422 : 200);
+        }
+        // Availability is decided here, on the server. The answer is only "free" or "not free":
+        // no occupied dates and no alternative dates ever reach the browser.
+        $this->app->channels()->refresh($unit['id']);
+        $q = $criteria->query();
+        if (!$this->app->availability()->isFree($unit['id'], $q['arrivo'], $q['partenza'])) {
+            return $this->show('book', ['step' => 'date', 'unavailable' => true] + $base);
         }
         if ($request->method !== 'POST') {
             return $this->show('book', ['step' => 'dati'] + $base);

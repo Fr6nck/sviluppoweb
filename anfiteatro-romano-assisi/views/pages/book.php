@@ -17,6 +17,7 @@ $titles = ['date' => t('booking.title_dates'), 'dati' => t('booking.title_detail
   <div class="wrap">
   <?php if ($step === 'date'): ?>
     <?php if ($errors): ?><div class="alert alert--error" role="alert"><?php foreach ($errors as $error): ?><p><?= e($error) ?></p><?php endforeach; ?></div><?php endif; ?>
+    <?php if ($unavailable): ?><div class="alert alert--error" role="alert"><p><?= e(t('booking.unavailable')) ?></p><p><a class="link" href="<?= e(route('contact')) ?>"><?= e(t('common.write_us')) ?></a></p></div><?php endif; ?>
     <?= $view->partial('booking-bar', ['app' => $app, 'unit' => $unit, 'query' => $query]) ?>
     <div class="alert alert--note"><strong><?= e(t('booking.honest_title')) ?></strong> <?= e(t('booking.honest_text')) ?></div>
 

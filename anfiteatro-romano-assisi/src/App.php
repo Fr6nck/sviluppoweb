@@ -132,6 +132,28 @@ final class App
         return $this->services['store'] ??= new JsonStore($this->storageDir() . '/data');
     }
 
+    public function channels(): \App\Booking\ExternalCalendars
+    {
+        return $this->services['channels'] ??= new \App\Booking\ExternalCalendars($this->store());
+    }
+
+    public function blocks(): \App\Booking\ManualBlocks
+    {
+        return $this->services['blocks'] ??= new \App\Booking\ManualBlocks($this->store());
+    }
+
+    public function availability(): \App\Booking\Availability
+    {
+        return $this->services['availability'] ??= new \App\Booking\Availability(new \App\Storage\Inbox($this->store()), $this->channels(), $this->blocks());
+    }
+
+    /** Secret for the calendar export link, created on first use. */
+    public function icalToken(): string
+    {
+        $token = $this->store()->read('secret')['ical'] ?? null;
+        return $token ?? $this->store()->update('secret', static fn (array $s): array => $s + ['ical' => bin2hex(random_bytes(16))])['ical'];
+    }
+
     /** APP_STORAGE lets tests (or a host) keep data outside the project folder. */
     public function storageDir(): string
     {
