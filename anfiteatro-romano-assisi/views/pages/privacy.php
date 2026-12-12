@@ -12,5 +12,9 @@
     <h2><?= e($section[0]) ?></h2>
     <?php foreach (array_slice($section, 1) as $p): ?><p><?= e($p) ?></p><?php endforeach; ?>
     <?php endforeach; ?>
+    <?php if ($app->payments()->enabled()): $section = $app->translator()->raw('pay.privacy'); ?>
+    <h2><?= e($section[0]) ?></h2>
+    <?php foreach (array_slice($section, 1) as $p): ?><p><?= e(strtr($p, [':provider' => $app->payments()->providerName()])) ?></p><?php endforeach; ?>
+    <?php endif; ?>
   </div>
 </section>

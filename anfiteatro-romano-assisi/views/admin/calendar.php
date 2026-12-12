@@ -57,7 +57,7 @@ $visible = array_filter($periods, static fn (array $p): bool => $p['from'] < $mo
     <?php foreach ($visible as $p): ?>
     <li><span><span class="cal-mark cal-mark--<?= $p['source'] ?>" aria-hidden="true"><?= $sources[$p['source']][0] ?></span>
       <strong><?= e($sources[$p['source']][1]) ?></strong> dal <?= e($d($p['from'])) ?> al <?= e($d($p['to'])) ?>
-      <?php if ($p['source'] === 'direct'): ?> · <a href="<?= e($base) ?>/richieste/<?= e($p['id']) ?>"><?= e($p['label']) ?></a><?php endif; ?>
+      <?php if ($p['source'] === 'direct'): ?> · <a href="<?= e($base) ?>/richieste/<?= e($p['id']) ?>"><?= e($p['label']) ?></a><?= !empty($p['hold']) ? ' · in attesa di pagamento (notti tenute per 35 minuti)' : '' ?><?php endif; ?>
       <?php if ($p['source'] === 'manual' && $p['note'] !== ''): ?> · <?= e($p['note']) ?><?php endif; ?></span></li>
     <?php endforeach; ?>
   </ul>

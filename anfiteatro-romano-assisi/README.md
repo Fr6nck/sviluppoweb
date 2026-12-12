@@ -69,7 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built yet (later milestones of the brief)
 
-Online payment and its e-mails, channel-manager switch, images and site-texts editors, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Calendar, Booking.com sync and e-mails are built: see the sections below.
+Channel-manager switch, images and site-texts editors, `.env` editor, preview gate, owner app (PWA, push), release zip and preflight, deploy guide. Calendar, Booking.com sync, e-mails and online payment are built: see the sections below.
 
 ## To be confirmed by the client
 
@@ -112,9 +112,9 @@ Admin → **Calendario** (`/admin/calendario`). One status per night, in this or
 - **Public site**: a search over occupied nights only answers "not available". The browser never receives the occupied dates and no alternative dates are suggested.
 - A request blocks its nights only once it is **confirmed**; confirming over nights that are already taken is refused.
 
-Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect), payments.
+Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window. Not built yet: the channel-manager switch (disconnect/reconnect).
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php` and `tests/mail.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs` and `tests/payment.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
 
 ## E-mails
 
@@ -134,4 +134,22 @@ Guest e-mails are in the guest's language and answer to the first recipient; own
 - **Transports** (`MAIL_TRANSPORT`): `log` writes `.eml` files in `storage/mail` and sends nothing (development); `smtp` (recommended) speaks EHLO / STARTTLS on 587 / TLS on 465 / AUTH LOGIN without libraries; `mail` uses PHP `mail()`. On failure the admin shows the step and the server's exact reply (e.g. `535 authentication failed`). The password is never shown or logged.
 - **To go live**: set `MAIL_TRANSPORT=smtp` and the `MAIL_SMTP_*` / `MAIL_FROM_ADDRESS` keys in `.env` (the sender should be the mailbox you log in with), save the recipients, press "Invia un messaggio di prova" and check that it arrives.
 
-Not built: e-mails about payments (there are no payments yet) and push notifications to the owner. Real delivery (spam filters, SPF/DKIM of the final domain) can only be checked with the client's real mailbox.
+Not built: push notifications to the owner. Real delivery (spam filters, SPF/DKIM of the final domain) can only be checked with the client's real mailbox.
+
+## Online payment (SumUp Hosted Checkout)
+
+Off by default: with `PAYMENT_PROVIDER` empty the site works in request mode. With `PAYMENT_PROVIDER=sumup` and the keys for the current `PAYMENT_MODE` (`test` or `live`), a guest books and pays the full stay online **when the unit has a rate for that number of guests** (Admin → Alloggio e tariffe). No rate for that many guests = request mode for that search, as before.
+
+- **Price**: computed on the server (`src/Booking/Quote.php`): rate for N guests × nights. The form carries no amount. The tourist tax is shown separately as a worst-case figure and is not charged online.
+- **Flow**: details + billing data → booking saved as *pending* → page on this site with a link to SumUp → SumUp → back to the result page. Card data never touches the site. Nobody is e-mailed until the payment is confirmed.
+- **Truth comes from SumUp's API**: the return page and the webhook (`POST /pagamenti/sumup`, unsigned) only say which payment to check. The change to *paid* happens under the archive lock, so e-mails go out once.
+- **Paid** → owner gets "Prenotazione pagata", guest gets the confirmation with the calendar; the nights are closed on the site and in the export for Booking.com.
+- **To check** (`check`) → amount different from the expected one, or paid on an expired page after the nights were sold to someone else. Owner warned, guest told only "being checked"; the owner confirms by hand or refunds from the SumUp account (refunds are not done from the site).
+- **Holds and limits**: an open payment page keeps the nights for 35 minutes (not published to Booking.com); 5 payment pages per booking; 6 per hour per connection (stored as a daily-rotated hash for one hour).
+- **Test mode**: the guest sees a notice, e-mail subjects start with `[TEST]`, the admin shows "Prova". After switching to `live`, test bookings no longer block nights or count in the dashboard.
+- **Billing data**: address, postcode, city, country; optional tax code; company name, VAT number and SDI code behind a checkbox (CSS `:has()`). Italian codice fiscale and partita IVA are checked with their check digits. Stored with the booking, never sent to SumUp.
+- **Admin**: each booking shows its payment block and "Verifica con SumUp"; unfinished payments are listed but are not counted as requests.
+
+Another provider (Viva Wallet, Stripe Checkout) is one class implementing `src/Payment/HostedCheckout.php`.
+
+**Not verified against the real SumUp.** The suite runs against `tests/fake-sumup.php`; the request and response fields in `src/Payment/SumUpCheckout.php` follow SumUp's checkout API as I know it and must be tried with the client's sandbox keys before going live. No real payment was ever attempted.

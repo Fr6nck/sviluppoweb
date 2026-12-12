@@ -52,10 +52,16 @@ final class Messages
         $calendar = new StayCalendar($this->app);
         $in = $this->app->setting('stay.checkin_from');
         $to = $this->app->setting('stay.checkin_to');
-        $content = (new Content())
-            ->title($t->get('mail.confirmed.title'))
-            ->paragraph($t->get('mail.confirmed.intro', [':name' => $row['first_name']]))
+        $paid = ($row['payment']['status'] ?? null) === 'paid';
+        $content = new Content();
+        $content->title($t->get('mail.confirmed.title'));
+        if ($this->isTest($row)) {
+            $content->notice($t->get('mail.test_notice'), 'warning');
+        }
+        $content
+            ->paragraph($t->get($paid ? 'mail.confirmed.intro_paid' : 'mail.confirmed.intro', [':name' => $row['first_name']]))
             ->data($this->stayRows($row, $t) + [
+                $t->get('mail.labels.paid') => $paid ? money($row['payment']['received'], $t->raw('mail.lang')) : null,
                 // Times the client has not confirmed yet are left out rather than guessed.
                 $t->get('mail.labels.checkin') => $in === null ? null : ($to === null ? $t->get('mail.from_time', [':from' => $in]) : $t->get('mail.between', [':from' => $in, ':to' => $to])),
                 $t->get('mail.labels.checkout') => ($out = $this->app->setting('stay.checkout_by')) === null ? null : $t->get('mail.by_time', [':by' => $out]),
@@ -64,9 +70,75 @@ final class Messages
             ->paragraph($t->get('mail.confirmed.calendar'))
             ->buttons([['Google Calendar', $calendar->googleUrl($row, $t)], ['Apple Calendar · Outlook', $calendar->url($row['ref'])]])
             ->note($t->get('mail.confirmed.note'));
-        $message = $this->compose($content, $t, [$row['email']], $t->get('mail.confirmed.subject', [':ref' => $row['ref']]), $this->outbox->recipients()[0] ?? null);
+        $message = $this->compose($content, $t, [$row['email']], $this->testPrefix($row) . $t->get('mail.confirmed.subject', [':ref' => $row['ref']]), $this->outbox->recipients()[0] ?? null);
         $message->attachments[] = ['name' => 'soggiorno-' . $row['ref'] . '.ics', 'type' => 'text/calendar; charset=UTF-8; method=PUBLISH', 'data' => $calendar->ics($row, $t)];
         return $message;
+    }
+
+    /** To the owner: a booking paid online. The nights are already closed. */
+    public function bookingPaid(array $row): MailMessage
+    {
+        $t = $this->translator($this->app->defaultLocale());
+        $name = trim($row['first_name'] . ' ' . $row['last_name']);
+        $content = new Content();
+        $content->title('prenotazione pagata.');
+        if ($this->isTest($row)) {
+            $content->notice('PROVA: pagamento fatto in modalità di prova. Nessun denaro è stato incassato.', 'warning');
+        }
+        $content
+            ->paragraph("$name ha prenotato e pagato online. Le notti sono già chiuse sul sito e nel calendario inviato a Booking.com; l’ospite ha ricevuto la conferma con il calendario.")
+            ->data($this->stayRows($row, $t) + ['Pagato online' => money($row['payment']['received'], 'it') . ' (' . $this->app->payments()->providerName() . ')',
+                'Tariffa a notte' => money($row['rate'], 'it')] + $this->guestRows($row, $t) + $this->billingRows($row))
+            ->buttons([['Apri la prenotazione', $this->adminUrl($row)]])
+            ->note('Per scrivere all’ospite basta rispondere a questa e-mail.');
+        return $this->compose($content, $t, $this->outbox->recipients(), $this->testPrefix($row) . sprintf('Prenotazione pagata %s · %s → %s · %s', $row['ref'],
+            date('d/m', strtotime($row['arrivo'])), date('d/m/Y', strtotime($row['partenza'])), $name), $row['email']);
+    }
+
+    /** To the owner: money arrived but something does not add up. The guest has been told nothing. */
+    public function paymentToCheck(array $row): MailMessage
+    {
+        $t = $this->translator($this->app->defaultLocale());
+        $name = trim($row['first_name'] . ' ' . $row['last_name']);
+        $why = ($row['payment']['reason'] ?? '') === 'amount'
+            ? 'L’importo ricevuto è diverso da quello atteso.'
+            : 'Il pagamento è arrivato quando la pagina era scaduta e nel frattempo una o più di queste notti sono state occupate.';
+        $content = new Content();
+        $content->title('pagamento da verificare.')->notice($why . ' L’ospite non ha ricevuto nessuna conferma: decidi tu.', 'warning');
+        if ($this->isTest($row)) {
+            $content->notice('PROVA: pagamento fatto in modalità di prova.');
+        }
+        $content
+            ->data($this->stayRows($row, $t) + ['Importo atteso' => money($row['payment']['expected'], 'it'),
+                'Importo ricevuto' => money($row['payment']['received'], 'it') . ' ' . $row['payment']['received_currency']] + $this->guestRows($row, $t))
+            ->paragraph('Controlla il pagamento nel tuo conto ' . $this->app->payments()->providerName() . '. Se è tutto a posto, segna la richiesta come «Confermata»: l’ospite riceve la conferma. Altrimenti scrivi all’ospite e rimborsa dal conto.')
+            ->buttons([['Apri la prenotazione', $this->adminUrl($row)]]);
+        return $this->compose($content, $t, $this->outbox->recipients(), $this->testPrefix($row) . 'Pagamento da verificare ' . $row['ref'] . ' · ' . $name, $row['email']);
+    }
+
+    private function isTest(array $row): bool
+    {
+        return ($row['payment']['mode'] ?? null) === 'test';
+    }
+
+    private function testPrefix(array $row): string
+    {
+        return $this->isTest($row) ? '[TEST] ' : '';
+    }
+
+    /** @return array<string, string> */
+    private function guestRows(array $row, Translator $t): array
+    {
+        return ['Nome' => trim($row['first_name'] . ' ' . $row['last_name']), 'E-mail' => $row['email'], 'Telefono' => $row['phone'], 'Paese' => $row['country'],
+            'Note' => $row['notes'], 'Lingua dell’ospite' => $t->raw('languages.' . $row['lang']) ?? $row['lang']];
+    }
+
+    /** @return array<string, string> */
+    private function billingRows(array $row): array
+    {
+        $b = $row['billing'] ?? [];
+        return $b ? ['Fatturazione' => trim(($b['bill_company_name'] !== '' ? $b['bill_company_name'] . "\n" : '') . $b['bill_address'] . "\n" . $b['bill_postcode'] . ' ' . $b['bill_city'] . "\n" . $b['bill_country']),
+            'Codice fiscale' => $b['bill_tax_code'], 'Partita IVA' => $b['bill_vat'], 'Codice destinatario' => $b['bill_sdi']] : [];
     }
 
     /** To the owner: a message from the contact form. */

@@ -181,7 +181,7 @@ async function login(page, B, token, kind, user, password) {
   check(timed.ics.includes('+39 075 000000') && timed.text.includes('+39 075 000000'), 'phone in the calendar event and in the footer once known');
   await page.selectOption('#stato', 'read'); await page.click('#status-title ~ form button');
   await page.selectOption('#stato', 'confirmed'); await page.click('#status-title ~ form button');
-  check(read(box).length === mails.length + 1, 'confirming again (after un-confirming) sends again only with the box on');
+  check(read(box).length === mails.length, 'the confirmation goes out once: confirming again after un-confirming sends nothing');
 
   // --- super admin: recipients and test ---
   const sctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });

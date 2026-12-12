@@ -70,6 +70,26 @@ final class Inbox
         });
     }
 
+    /**
+     * Changes one entry while the archive is locked, so two requests arriving together (the guest
+     * coming back from the payment page and the provider's notice) cannot both make the same change.
+     * @param callable(array): array $change
+     * @return array<string, mixed>|null the entry after the change
+     */
+    public function edit(string $id, callable $change): ?array
+    {
+        $result = null;
+        $this->change(static function (array $inbox) use ($id, $change, &$result): array {
+            foreach ($inbox as &$row) {
+                if ($row['id'] === $id) {
+                    $row = $result = $change($row);
+                }
+            }
+            return $inbox;
+        });
+        return $result;
+    }
+
     public function delete(string $id): void
     {
         $this->change(static fn (array $inbox): array => array_filter($inbox, static fn (array $row): bool => $row['id'] !== $id));

@@ -16,12 +16,12 @@
     <thead><tr><th scope="col">Da</th><th scope="col">Tipo</th><th scope="col">Date del soggiorno</th><th scope="col">Ricevuta</th><th scope="col">Stato</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $row): $booking = $row['type'] === 'booking'; ?>
-      <tr<?= $row['status'] === 'new' ? ' class="is-new"' : '' ?>>
+      <tr<?= $row['status'] === 'new' && $payments->counts($row) ? ' class="is-new"' : '' ?>>
         <th scope="row"><a href="<?= e($base) ?>/richieste/<?= e($row['id']) ?>"><?= e($booking ? trim($row['first_name'] . ' ' . $row['last_name']) : $row['name']) ?></a><br><span class="muted"><?= e($row['email']) ?></span></th>
         <td><?= $booking ? 'Soggiorno<br><span class="muted">' . e($row['ref']) . '</span>' : 'Messaggio' ?></td>
         <td><?= $booking ? e(date('d/m/Y', strtotime($row['arrivo'])) . ' → ' . date('d/m/Y', strtotime($row['partenza']))) : '—' ?></td>
         <td><?= e(date('d/m/Y H:i', strtotime($row['created']))) ?></td>
-        <td><span class="status status--<?= e($row['status']) ?>"><?= e($labels[$row['status']]) ?></span></td>
+        <td><span class="status status--<?= e($row['status']) ?>"><?= e($labels[$row['status']]) ?></span><?php if ($state = App\Payment\Payments::state($row)): ?><br><span class="muted"><?= e(App\Payment\Payments::LABELS[$state]) ?><?= $row['payment']['mode'] === 'test' ? ' · prova' : '' ?></span><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

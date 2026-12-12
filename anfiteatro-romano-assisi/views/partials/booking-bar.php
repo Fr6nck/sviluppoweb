@@ -19,10 +19,10 @@ $maxGuests = $unit['occupancy']['max'];
     <label for="bar-ospiti"><?= e(t('booking.guests')) ?></label>
     <input id="bar-ospiti" type="number" name="ospiti" required min="1" max="<?= $maxGuests ?? 8 ?>" inputmode="numeric" value="<?= e(is_string($q['ospiti'] ?? null) && ctype_digit($q['ospiti']) ? $q['ospiti'] : '2') ?>">
   </div>
-  <button class="btn btn--ink" type="submit"><?= e(t('booking.bar_submit')) ?> <?= icon('arrow') ?></button>
+  <button class="btn btn--ink" type="submit"><?= e(t($app->payments()->enabled() ? 'pay.bar_submit' : 'booking.bar_submit')) ?> <?= icon('arrow') ?></button>
   <p class="bar__note">
     <?= e(t('booking.min_stay')) ?>: <?= $app->setting('stay.min_nights') === null ? tbc() : e(t('booking.nights', [], $min)) ?>.
     <?= e(t('booking.tax')) ?>: <?= $app->setting('stay.tourist_tax.amount') === null ? tbc() : e(t('booking.tax_excluded')) ?>.
-    <?= e(t('booking.request_note')) ?>
+    <?= e(t($app->payments()->enabled() ? 'pay.bar_note' : 'booking.request_note')) ?>
   </p>
 </form>

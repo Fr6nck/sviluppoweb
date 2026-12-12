@@ -177,12 +177,12 @@ final class AdminController
 
     private function dashboard(Request $request): Response
     {
-        $inbox = $this->inbox->all();
+        $inbox = $this->counted();
         $mode = $request->str('grafico') === 'mesi' ? 'mesi' : 'giorni';
         $stats = new Dashboard($inbox);
         return $this->page('dashboard', 'Bacheca', [
             'stats' => $stats, 'mode' => $mode, 'series' => $stats->series($mode), 'latest' => array_slice($inbox, 0, 5),
-            'missing' => $this->missing(), 'unit' => $this->app->content('rooms')[0],
+            'missing' => $this->missing(), 'payments' => $this->app->payments(), 'unit' => $this->app->content('rooms')[0],
         ]);
     }
 
@@ -197,7 +197,7 @@ final class AdminController
             $haystack = mb_strtolower(implode(' ', [$row['name'] ?? '', $row['first_name'] ?? '', $row['last_name'] ?? '', $row['email'] ?? '', $row['ref'] ?? '', $row['unit'] ?? '']));
             return $q === '' || str_contains($haystack, $q);
         });
-        return $this->page('requests', 'Richieste', ['rows' => $rows, 'q' => $request->str('q', 80), 'status' => $status]);
+        return $this->page('requests', 'Richieste', ['payments' => $this->app->payments(), 'rows' => $rows, 'q' => $request->str('q', 80), 'status' => $status]);
     }
 
     private function request(Request $request, string $id): Response
@@ -215,6 +215,14 @@ final class AdminController
                 $this->inbox->delete($id);
                 $this->flash('ok', 'Richiesta eliminata.');
                 return $this->redirect('/richieste');
+            }
+            if ($request->str('azione') === 'verifica' && isset($row['payment'])) {
+                $result = $this->app->payments()->settle($row);
+                $state = \App\Payment\Payments::state($result['row']);
+                $this->flash($result['error'] ? 'error' : 'ok', $result['error']
+                    ? 'Non sono riuscito a chiedere a ' . $this->app->payments()->providerName() . ': ' . $result['error']
+                    : ($result['changed'] ? 'Stato aggiornato dal fornitore: ' : 'Nessuna novità dal fornitore: ') . mb_strtolower(\App\Payment\Payments::LABELS[$state]) . '.');
+                return $this->redirect("/richieste/$id");
             }
             $status = $request->str('stato', 20);
             // Confirming closes the nights on the site and for the channels: never over nights already taken.
@@ -244,7 +252,7 @@ final class AdminController
             $this->inbox->setStatus($id, 'read'); // opening marks as read
             $row['status'] = 'read';
         }
-        return $this->page('request', $row['type'] === 'booking' ? 'Richiesta ' . $row['ref'] : 'Messaggio', ['row' => $row]);
+        return $this->page('request', $row['type'] === 'booking' ? 'Richiesta ' . $row['ref'] : 'Messaggio', ['row' => $row, 'payments' => $this->app->payments()]);
     }
 
     private function calendar(Request $request): Response
@@ -464,6 +472,13 @@ final class AdminController
 
     // ---------- helpers ----------
 
+    /** The inbox without unfinished payments and without test bookings once payments are live. */
+    private function counted(): array
+    {
+        $payments = $this->app->payments();
+        return array_values(array_filter($this->inbox->all(), static fn (array $row): bool => $payments->counts($row)));
+    }
+
     /** @return list<array{label: string, url: string}> */
     private function missing(): array
     {
@@ -492,7 +507,7 @@ final class AdminController
             'content' => $view->render("admin/$template", $data + $shared),
             'chrome' => $chrome && $this->user !== null, 'flash' => $flash,
             'theme' => in_array($theme, ['light', 'dark'], true) ? $theme : '',
-            'newCount' => $chrome && $this->user ? (new Dashboard($this->inbox->all()))->newCount() : 0,
+            'newCount' => $chrome && $this->user ? (new Dashboard($this->counted()))->newCount() : 0,
             'missingCount' => $chrome && $this->user ? count($this->missing()) : 0,
         ]), $status, ['Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
     }

@@ -54,6 +54,14 @@ function val(mixed $value, string $suffix = ''): string
     return $value === null || $value === '' ? tbc() : e($value . $suffix);
 }
 
+/** An amount in cents as the page language writes it: "€ 120,00" (with a no-break space, so the amount never splits over two lines) or "€120.00". */
+function money(int $cents, ?string $locale = null): string
+{
+    return ($locale ?? App::get()->locale()) === 'it'
+        ? "€\u{00A0}" . number_format($cents / 100, 2, ',', '.')
+        : '€' . number_format($cents / 100, 2, '.', ',');
+}
+
 /** Date in the page language, e.g. "7 dicembre 2026". */
 function human_date(\DateTimeInterface $date): string
 {

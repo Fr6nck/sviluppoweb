@@ -231,3 +231,5 @@ input[type="date"] { width: 100%; min-height: 46px; padding: 10px 14px; border: 
   .rows--plain li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 #blocchi { margin-top: 20px; }
+.status--test { background: var(--cal-channel-bg); color: var(--cal-channel-fg); border-color: var(--cal-channel-bg); }
+.card h3 { margin: 22px 0 4px; }

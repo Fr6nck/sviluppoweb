@@ -30,6 +30,9 @@ final class Kernel
         if (preg_match('#^/ical/([a-z0-9-]+)/([a-f0-9]{32})\.ics$#', $path, $m)) {
             return $this->icalExport($m[1], $m[2]);
         }
+        if ($path === '/pagamenti/sumup') {
+            return $this->paymentNotice($request);
+        }
         if (preg_match('#^/soggiorno/(ARA-\d{6}-[A-Z0-9]{4})/([a-f0-9]{32})\.ics$#', $path, $m)) {
             return $this->stayCalendar($m[1], $m[2]);
         }
@@ -60,7 +63,8 @@ final class Kernel
 
     /**
      * Calendar the channels import: confirmed direct bookings and manual blocks, dates only.
-     * Nights read from the channels are never published back.
+     * Nights read from the channels are never published back, and neither are nights only held by
+     * a payment page that is still open.
      */
     private function icalExport(string $unitId, string $token): Response
     {
@@ -70,7 +74,7 @@ final class Kernel
         }
         $events = [];
         foreach ($this->app->availability()->periods($unitId) as $period) {
-            if ($period['source'] !== 'channel') {
+            if ($period['source'] !== 'channel' && empty($period['hold'])) {
                 $events[] = ['id' => $period['source'] . '-' . $period['id'], 'from' => $period['from'], 'to' => $period['to']];
             }
         }
@@ -80,13 +84,36 @@ final class Kernel
         ]);
     }
 
+    /**
+     * The provider's notice that a payment changed. It is not signed, so it is believed only as a
+     * hint about which payment to look at: the state is then asked to the provider itself.
+     */
+    private function paymentNotice(Request $request): Response
+    {
+        $done = new Response('', 204, ['Cache-Control' => 'no-store']);
+        if ($request->method !== 'POST') {
+            return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+        $body = json_decode((string) file_get_contents('php://input', false, null, 0, 4096), true);
+        $id = is_array($body) && is_string($body['id'] ?? null) ? $body['id'] : (string) ($request->post['id'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9-]{8,80}$/', $id)) {
+            return $done;
+        }
+        $row = $this->app->payments()->findByPage($id);
+        if ($row !== null) {
+            $this->app->payments()->settle($row);
+        }
+        return $done; // the same answer whether the id exists or not
+    }
+
     /** "Add to calendar" for the guest: only while the booking is confirmed, only with the right code. */
     private function stayCalendar(string $ref, string $code): Response
     {
         $calendar = new \App\Booking\StayCalendar($this->app);
         $row = null;
         foreach ($this->app->inbox()->all() as $candidate) {
-            if (($candidate['ref'] ?? '') === $ref && $candidate['status'] === 'confirmed') {
+            if (($candidate['ref'] ?? '') === $ref && ($candidate['status'] === 'confirmed'
+                || (($candidate['payment']['status'] ?? '') === 'paid' && !in_array($candidate['status'], ['refused', 'archived'], true)))) {
                 $row = $candidate;
             }
         }

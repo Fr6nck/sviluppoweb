@@ -144,7 +144,7 @@ final class App
 
     public function availability(): \App\Booking\Availability
     {
-        return $this->services['availability'] ??= new \App\Booking\Availability(new \App\Storage\Inbox($this->store()), $this->channels(), $this->blocks());
+        return $this->services['availability'] ??= new \App\Booking\Availability($this->inbox(), $this->channels(), $this->blocks(), $this->payments());
     }
 
     /** Secret for the calendar export link, created on first use. */
@@ -163,6 +163,11 @@ final class App
     public function inbox(): \App\Storage\Inbox
     {
         return $this->services['inbox'] ??= new \App\Storage\Inbox($this->store());
+    }
+
+    public function payments(): \App\Payment\Payments
+    {
+        return $this->services['payments'] ??= new \App\Payment\Payments($this);
     }
 
     public function outbox(): \App\Mail\Outbox

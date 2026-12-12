@@ -387,3 +387,11 @@ button.btn--xl, .form .btn--xl { font: 600 .9375rem/1 var(--sans); letter-spacin
 @media print {
   .site-header, .sticky-pill, .menu, .marquee { display: none; }
 }
+
+/* Online payment */
+.alert--test { border: 2px dashed var(--ink); font-weight: 600; }
+.form__group { grid-column: 1 / -1; border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.form__group > legend { padding: 0; margin-bottom: 18px; }
+.company-fields { display: none; }
+.form:has(#bill_company:checked) .company-fields { display: grid; }
+.retry { display: grid; gap: 10px; justify-items: start; }

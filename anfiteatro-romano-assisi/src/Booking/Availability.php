@@ -7,7 +7,8 @@ use App\Storage\Inbox;
 
 /**
  * The site calendar: three sources merged on the server.
- *   direct  — requests the owner has confirmed
+ *   direct  — requests the owner has confirmed, bookings paid online, and payment pages opened in the
+ *             last 35 minutes (a hold, so two people cannot pay for the same nights)
  *   channel — nights read from the channel's iCal link
  *   manual  — blocks set by the owner
  * A period [from, to) occupies the nights from "from" to the day before "to".
@@ -21,6 +22,7 @@ final class Availability
         private readonly Inbox $inbox,
         private readonly ExternalCalendars $channels,
         private readonly ManualBlocks $blocks,
+        private readonly \App\Payment\Payments $payments,
     ) {
     }
 
@@ -30,9 +32,11 @@ final class Availability
         $today = date('Y-m-d');
         $periods = [];
         foreach ($this->inbox->all() as $row) {
-            if ($row['type'] === 'booking' && $row['status'] === 'confirmed' && ($row['unit'] ?? '') === $unit && $row['partenza'] > $today) {
+            if ($row['type'] === 'booking' && $this->payments->occupies($row) && ($row['unit'] ?? '') === $unit && $row['partenza'] > $today) {
                 $periods[] = ['source' => 'direct', 'from' => $row['arrivo'], 'to' => $row['partenza'], 'id' => $row['id'],
-                    'label' => trim($row['first_name'] . ' ' . $row['last_name']) . ' · ' . $row['ref']];
+                    'label' => trim($row['first_name'] . ' ' . $row['last_name']) . ' · ' . $row['ref'],
+                    // A payment page still open: the nights are kept on the site, but it is not a booking yet.
+                    'hold' => $row['status'] !== 'confirmed' && \App\Payment\Payments::state($row) === 'pending'];
             }
         }
         foreach ($this->channels->state($unit)['periods'] as [$from, $to]) {

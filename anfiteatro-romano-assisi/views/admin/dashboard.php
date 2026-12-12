@@ -9,6 +9,10 @@ $max = max(1, ...array_column($series, 'value'));
 $arrivals = $stats->arrivals();
 $when = static fn (string $iso): string => date('d/m/Y', strtotime($iso));
 ?>
+<?php foreach ($payments->problems() as $problem): ?><div class="alert alert--error"><?= e($problem) ?></div><?php endforeach; ?>
+<?php if ($payments->enabled()): ?><div class="alert"><?= $payments->mode() === 'test'
+    ? '<strong>Pagamento online in modalità di prova.</strong> Gli ospiti vedono l’avviso «prova» e non viene incassato nulla. Per incassare davvero: PAYMENT_MODE=live nel file .env.'
+    : '<strong>Pagamento online attivo</strong> con ' . e($payments->providerName()) . '. Gli ospiti pagano il totale quando prenotano, se c’è una tariffa per quel numero di ospiti.' ?></div><?php endif; ?>
 <div class="tiles">
   <a class="tile tile--strong" href="<?= e($base) ?>/richieste?stato=new"><span class="tile__num"><?= $stats->newCount() ?></span><span class="tile__label">richieste da leggere</span></a>
   <div class="tile"><span class="tile__num"><?= $bookings['now'] ?></span><span class="tile__label">richieste di soggiorno in 30 giorni</span><span class="tile__note"><?= e($trend($bookings)) ?></span></div>
