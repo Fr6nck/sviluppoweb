@@ -69,7 +69,7 @@ sessions end after 2 hours idle or 12 hours, a password change closes other sess
 
 ## Not built (from the brief)
 
-The `.env` editor in the admin (brief 9.13): configuration is edited in the `.env` file on the server. Everything else in the brief's milestones is built: see the sections below.
+Nothing from the brief's milestones is left out: see the sections below. (The brief's "owner" and "database" groups of `.env` keys have no keys in this project: there is no database.)
 
 ## To be confirmed by the client
 
@@ -235,3 +235,18 @@ It checks PHP and extensions (GD with WebP, OpenSSL with prime256v1, cURL, mbstr
 `docs/DEPLOY.md` (Italian, for agency and owner): upload layouts (domain on `public/`, or fixed `public_html`), `.env`, permissions, accounts, mail, SumUp test then live, iCal both ways, the app on the phone, preflight, opening the site, updating, backups, troubleshooting. The web root is wherever `index.php` lives (`App::$publicDir`), which is what makes the `public_html` layout work.
 
 Hosting and domains are **not confirmed by the client**, so the guide is generic for Apache/LiteSpeed shared hosting and the procedure **has not been run on a real host**. `tests/release.cjs` builds from a copy of the project, breaks it in five ways to see the build stop, assembles the `public_html` layout and serves it (pages, admin, an upload), and runs the preflight by environment.
+
+## Configuration (.env editor)
+
+Admin → **Configurazione** (agency only; the owner gets 404). Code: `src/Admin/Environment.php`, `views/admin/configuration.php`.
+
+- **Fields**: every key of `.env.example`, grouped (site, bookings, payment, mail, codes), with a plain name, help and the key beside it. Validation per type (address, e-mail, list of e-mails, whole number with limits, allowed values, host name, languages that really have texts); never a newline, never quotes at the ends (the reader would strip them).
+- **Secrets** (SMTP password, SumUp keys, activation codes, preflight code, access code) are never sent to the page: only "Impostato, N caratteri". An empty box keeps the value; a checkbox empties it. A secret typed in a refused save is not printed back.
+- **Every write asks the agency's password.** Five wrong passwords close the session. The password is checked before anything else.
+- **Writing**: only the changed lines are rewritten; comments, commented-out lines and unknown lines stay; new keys go at the end. The file is written beside itself and renamed.
+- **Copies**: the file is copied to `storage/config/` before each write; the last 10 are kept; restore (password again) puts back the file of before a change and copies the current one first.
+- **Log**: `storage/data/config-log.json`, who changed which keys and when, never a value. The confirmation message names keys only.
+- **"Da guardare"**: debug on outside development, production without https, test site visible to Google, payment without keys or live outside production, mail on `log`, SMTP without host or password, leftover activation codes, a preflight code that is too short.
+- **Hosting values**: a key set in the hosting environment wins and is shown read-only. If the file (or the copies folder) cannot be written the whole page is read-only and says so.
+- `APP_ENV_FILE` (hosting environment only) moves the file elsewhere; the tests use it so the real `.env` is never touched.
+- Tests: `node tests/config.cjs`.

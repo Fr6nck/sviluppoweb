@@ -24,7 +24,7 @@ final class App
     public function __construct(public readonly string $root, ?string $publicDir = null)
     {
         $this->publicDir = rtrim($publicDir ?? $root . '/public', '/');
-        Env::load($root . '/.env');
+        Env::load($this->envFile());
         $this->locale = $this->defaultLocale();
         self::$instance = $this;
     }
@@ -132,6 +132,18 @@ final class App
     public function baseStrings(string $locale): array
     {
         return require $this->root . '/content/lang/' . $locale . '.php';
+    }
+
+    /** The configuration file. APP_ENV_FILE (set by the hosting, or by the tests) moves it elsewhere. */
+    public function envFile(): string
+    {
+        return (string) (getenv('APP_ENV_FILE') ?: $this->root . '/.env');
+    }
+
+    public function environment(): \App\Admin\Environment
+    {
+        $languages = array_map(static fn (string $file): string => basename($file, '.php'), glob($this->root . '/content/lang/*.php') ?: []);
+        return new \App\Admin\Environment($this->envFile(), $this->storageDir() . '/config', $this->store(), $languages);
     }
 
     public function access(): \App\Support\Access

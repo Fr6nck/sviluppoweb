@@ -339,3 +339,12 @@ h3 { margin: 18px 0 10px; font: 600 .9375rem/1.4 var(--sans); }
 .checks p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .checks strong { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .checks li { grid-template-columns: minmax(0, 1fr); } }
+
+/* Configuration (.env editor) */
+.envkey { display: inline-block; margin-left: 4px; font: 400 .75rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.envstate { margin: 0 0 8px; font-size: .875rem; color: var(--muted); }
+.envclear { margin-top: 10px; }
+.envkeys { font: 400 .8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.section-title { margin: 28px 0 12px; }
+select:disabled, input:disabled { opacity: 1; background: var(--bg); color: var(--muted); cursor: not-allowed; }
+.fields + .actions { margin-top: 16px; }

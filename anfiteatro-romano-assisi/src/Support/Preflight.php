@@ -70,7 +70,7 @@ final class Preflight
         $this->group = 'Configurazione (.env)';
         $url = $this->app->baseUrl();
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $this->add('File .env', is_file($this->app->root . '/.env') || getenv('APP_URL') ? 'ok' : 'block', 'Manca il file .env nella cartella del sito: parti da uno dei modelli della release.');
+        $this->add('File .env', is_file($this->app->envFile()) || getenv('APP_URL') ? 'ok' : 'block', 'Manca il file .env nella cartella del sito: parti da uno dei modelli della release, oppure crealo dalla gestione, pagina Configurazione.');
         $this->add('Ambiente: ' . ['production' => 'produzione', 'staging' => 'prova', 'local' => 'sviluppo'][$this->environment()], strtolower(Env::get('APP_ENV')) === 'test' ? 'block' : 'info',
             strtolower(Env::get('APP_ENV')) === 'test' ? 'APP_ENV=test abbassa le difese (serve solo ai test automatici): usa staging o production.' : 'Deciso da APP_ENV.');
         $urlOk = $host !== '' && !str_contains($url, '[') && (!$live || str_starts_with($url, 'https://'));

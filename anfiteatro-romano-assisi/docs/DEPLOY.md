@@ -88,6 +88,11 @@ Le righe principali:
 
 Il file `.env` contiene password: non va spedito per e-mail o chat e non va mai messo nello zip o in git.
 
+Dopo aver creato l’account dell’agenzia (passo 5) le stesse righe si cambiano dalla gestione, pagina
+**Configurazione**, senza riaprire il file: ogni salvataggio chiede la password dell’agenzia, tiene una copia del
+file di prima (le ultime 10, in `storage/config/`) e non mostra mai password e chiavi già scritte. Se la pagina
+dice «Sola lettura», il sito non ha il permesso di scrivere il file: si continua a modificarlo sul server.
+
 ## 4. Permessi e impostazioni di PHP
 
 - Cartelle scrivibili dal sito (permessi `755`, oppure `775` se l’hosting lo richiede): `storage/` con tutte le sue
@@ -102,7 +107,7 @@ I modelli `.env` contengono due codici da usare una volta sola.
 
 1. Agenzia: apri `<indirizzo del sito>/admin/super?token=<SUPERADMIN_SETUP_TOKEN>` e scegli nome utente e password.
 2. Gestore: apri `<indirizzo del sito>/admin/setup?token=<ADMIN_SETUP_TOKEN>`.
-3. **Cancella le due righe dal file `.env`** (o svuotale). Finché restano, la Verifica blocca la pubblicazione.
+3. **Svuota i due codici**: dalla gestione, pagina Configurazione, gruppo Codici, «Svuota questo valore»; oppure cancella le due righe dal file `.env`. Finché restano, la Verifica blocca la pubblicazione.
 
 Password: almeno 10 caratteri. Se il gestore la dimentica, l’agenzia la reimposta da Account.
 

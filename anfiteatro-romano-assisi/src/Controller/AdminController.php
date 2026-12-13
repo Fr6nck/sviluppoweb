@@ -18,7 +18,7 @@ use App\Support\Env;
 /** Admin panel at /admin for two roles. Super-admin sections answer 404 (not 403) to the manager. */
 final class AdminController
 {
-    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi', '/accesso', '/canali', '/verifica'];
+    private const SUPER_ONLY = ['/faq', '/cronologia', '/email', '/immagini', '/testi', '/accesso', '/canali', '/verifica', '/configurazione'];
     public const STATUS = ['new' => 'Nuova', 'read' => 'Letta', 'confirmed' => 'Confermata', 'refused' => 'Rifiutata', 'archived' => 'Archiviata'];
 
     private Auth $auth;
@@ -101,6 +101,7 @@ final class AdminController
             '/testi' => $this->texts($request),
             '/accesso' => $this->access($request),
             '/verifica' => $this->preflight($request),
+            '/configurazione' => $this->configuration($request),
             '/canali' => $this->channelSwitch($request), // channel switch (test feature)
             '/cronologia' => $this->history($request),
             '/email' => $this->email($request),
@@ -532,6 +533,59 @@ final class AdminController
         return $this->page('preflight', 'Verifica prima della pubblicazione', [
             'rows' => $rows, 'totals' => \App\Support\Preflight::totals($rows), 'environment' => $preflight->environment(), 'full' => $request->method === 'POST',
         ]);
+    }
+
+    // ---------- configuration (.env editor) ----------
+
+    private function configuration(Request $request): Response
+    {
+        $environment = $this->app->environment();
+        $errors = [];
+        $draft = [];
+        if ($request->method === 'POST') {
+            if (!$environment->writable()) {
+                $this->flash('error', 'Il sito non può scrivere il file .env: nulla è stato cambiato.');
+                return $this->redirect('/configurazione');
+            }
+            $restore = $request->str('azione') === 'ripristina';
+            $values = is_array($request->post['v'] ?? null) ? $request->post['v'] : [];
+            $draft = array_filter($values, 'is_string');
+            // The password comes first: without it this page says nothing about what would be accepted.
+            if (!$this->auth->verify('super', (string) ($request->post['password'] ?? ''))) {
+                // The session is already signed in, so the login limit does not count these tries: after a few, sign out.
+                $_SESSION['config_bad'] = ($_SESSION['config_bad'] ?? 0) + 1;
+                if ($_SESSION['config_bad'] >= 5) {
+                    $this->auth->logout();
+                    $this->flash('error', 'Troppe password sbagliate: per sicurezza la sessione è stata chiusa.');
+                    return $this->redirect('/login');
+                }
+                $errors[$restore ? 'restore' : 'password'] = 'La tua password non è corretta: nulla è stato cambiato.';
+            } elseif ($restore) {
+                unset($_SESSION['config_bad']);
+                $problem = $environment->restore($request->str('copia', 40), $this->user['user']);
+                if ($problem === null) {
+                    $this->flash('ok', 'Configurazione ripristinata. Anche il file di prima è stato messo tra le copie.');
+                    return $this->redirect('/configurazione');
+                }
+                $errors['restore'] = $problem;
+            } else {
+                unset($_SESSION['config_bad']);
+                [$changes, $errors] = $environment->parse($values, is_array($request->post['svuota'] ?? null) ? $request->post['svuota'] : []);
+                if (!$errors) {
+                    $problem = $environment->save($changes, $this->user['user']);
+                    if ($problem === null) {
+                        // Key names only: a value never goes into the session or the log.
+                        $this->flash('ok', $changes ? 'Salvato: ' . implode(', ', array_keys($changes)) . '. Il file di prima è tra le copie qui sotto.' : 'Nessuna modifica da salvare.');
+                        return $this->redirect('/configurazione');
+                    }
+                    $errors['password'] = $problem;
+                }
+            }
+        }
+        return $this->page('configuration', 'Configurazione', [
+            'environment' => $environment, 'fields' => $environment->fields(), 'state' => $environment->state(), 'errors' => $errors, 'draft' => $draft,
+            'warnings' => $environment->warnings(['manager' => $this->auth->exists('manager'), 'super' => $this->auth->exists('super')]),
+        ], $errors ? 422 : 200);
     }
 
     // ---------- site access (preview gate) ----------

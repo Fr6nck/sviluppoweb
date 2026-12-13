@@ -9,7 +9,7 @@ $closed = $access->closed();
   <?php if ($env !== null): ?>
   <p><?= $env === 'off'
       ? 'Il file <code>.env</code> tiene il sito aperto (<code>SITE_ACCESS_CODE=off</code>): le scelte di questa pagina non hanno effetto finché quella riga resta.'
-      : 'Il codice è scritto nel file <code>.env</code> (<code>SITE_ACCESS_CODE</code>) e vale quello: per cambiarlo o per aprire il sito modifica quel file. Qui non viene mostrato.' ?></p>
+      : 'Il codice è scritto nel file <code>.env</code> (<code>SITE_ACCESS_CODE</code>) e vale quello: per cambiarlo o per aprire il sito vai in <a href="' . e($base) . '/configurazione">Configurazione</a>. Qui non viene mostrato.' ?></p>
   <?php elseif ($closed): ?>
   <p>Codice da dare a chi deve vedere il sito: <strong class="code-big"><?= e($access->code()) ?></strong></p>
   <p class="help">Vale finché non lo cambi. Chi è entrato nella gestione vede il sito senza codice.</p>
