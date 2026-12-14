@@ -143,15 +143,15 @@ $quando = static fn (array $a, string $k): string => !empty($a[$k]) ? dataOra((s
           </li>
         <?php endforeach; ?>
       </ul>
-      <?php if (!empty($ultimaNotifica)): $u = $ultimaNotifica; ?>
-        <p class="adm-nota adm-notifiche-ultima" data-ultima-notifica>Ultima notifica del sito: «<?= e((string) $u['titolo']) ?>», il <?= e(dataOra((string) $u['quando'])) ?> —
-          <?php if ((int) $u['dispositivi'] === 0): ?>nessun dispositivo aveva le notifiche attive.
-          <?php else: ?>arrivata al servizio di push per <?= (int) $u['spedite'] ?> <?= (int) $u['spedite'] === 1 ? 'dispositivo' : 'dispositivi' ?> su <?= (int) $u['dispositivi'] ?>.<?php endif; ?></p>
-      <?php endif; ?>
       <form method="post" action="<?= e(adminUrl('notifiche/prova')) ?>" class="adm-notifiche-prova">
         <?= Csrf::field() ?>
         <button type="submit" class="adm-bottone adm-bottone--piatto"><?= icona('campanella', 16) ?>Manda una notifica di prova</button>
       </form>
+    <?php endif; ?>
+    <?php if (!empty($ultimaNotifica)): $u = $ultimaNotifica; ?>
+      <p class="adm-nota adm-notifiche-ultima" data-ultima-notifica>Ultima notifica del sito: «<?= e((string) $u['titolo']) ?>», il <?= e(dataOra((string) $u['quando'])) ?> —
+        <?php if ((int) $u['dispositivi'] === 0): ?>nessun dispositivo aveva le notifiche attive.
+        <?php else: ?>arrivata al servizio di push per <?= (int) $u['spedite'] ?> <?= (int) $u['spedite'] === 1 ? 'dispositivo' : 'dispositivi' ?> su <?= (int) $u['dispositivi'] ?>.<?php endif; ?></p>
     <?php endif; ?>
 
     <details class="adm-notifiche-come">

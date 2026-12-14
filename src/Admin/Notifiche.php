@@ -37,8 +37,20 @@ final class Notifiche
     /** @var list<\Closure(): void> le notifiche da spedire dopo aver risposto */
     private static array $coda = [];
 
-    /** I servizi di push dei browser: l'host dell'iscrizione deve finire così. */
-    private const SERVIZI = ['fcm.googleapis.com', 'android.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];
+    /**
+     * I servizi di push dei browser: l'host dell'iscrizione deve essere uno di
+     * questi, o finire così. Google non usa un host solo: oltre a
+     * fcm.googleapis.com, Chrome dà indirizzi come jmt17.google.com/fcm/send/…,
+     * e con l'elenco stretto di prima un telefono così veniva rifiutato
+     * all'«Attiva», senza che poi arrivasse niente.
+     */
+    private const SERVIZI = [
+        'googleapis.com',            // Chrome, Samsung Internet, Opera, Edge su Android (fcm.googleapis.com)
+        'google.com',                // Chrome, con gli indirizzi come jmt17.google.com
+        'push.services.mozilla.com', // Firefox
+        'push.apple.com',            // Safari, l'app sull'iPhone (web.push.apple.com)
+        'notify.windows.com',        // Edge su Windows
+    ];
 
     public function __construct(
         private readonly App $app,
@@ -320,6 +332,12 @@ final class Notifiche
         }
         if (self::$coda === []) {
             register_shutdown_function(static function (): void {
+                // Chi ha prenotato può chiudere la pagina: le notifiche partono lo stesso,
+                // e hanno il loro tempo (8 secondi al massimo per dispositivo).
+                ignore_user_abort(true);
+                if (function_exists('set_time_limit')) {
+                    @set_time_limit(60);
+                }
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_write_close();
                 }
@@ -376,7 +394,11 @@ final class Notifiche
         $diProva = $this->consentiHttp && $schema === 'http' && in_array($host, ['127.0.0.1', 'localhost'], true);
         $servizio = $schema === 'https' && array_filter(self::SERVIZI, static fn (string $s): bool => $host === $s || str_ends_with($host, '.' . $s)) !== [];
         if (strlen($endpoint) > 1000 || (!$servizio && !$diProva)) {
-            return 'Questo browser usa un servizio di notifiche che il sito non conosce.';
+            // L'host si dice: da una schermata si capisce quale servizio aggiungere.
+            $quale = preg_match('/^[a-z0-9.-]{1,120}$/', $host) === 1 ? $host : 'indirizzo non valido';
+            error_log('Notifiche: iscrizione rifiutata, servizio di push sconosciuto (' . $schema . '://' . $quale . ')');
+
+            return 'Questo browser usa un servizio di notifiche che il sito non conosce (' . $quale . ').';
         }
         $chiave = WebPush::da64($p256dh);
         if (strlen($chiave) !== 65 || $chiave[0] !== "\x04" || strlen(WebPush::da64($auth)) !== 16) {
