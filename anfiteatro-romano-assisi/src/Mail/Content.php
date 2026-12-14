@@ -10,9 +10,9 @@ namespace App\Mail;
  */
 final class Content
 {
-    private const INK = '#0f0f0f', BONE = '#e8e4d9', PAPER = '#f7f4ec', CLAY = '#8f4326', MUTED = '#55524a', LINE = '#d3cdbd';
-    private const SERIF = "'Cormorant Garamond',Cormorant,Georgia,'Times New Roman',serif";
-    private const SANS = "Manrope,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
+    private const INK = '#0c0d09', BONE = '#cbccc2', PAPER = '#f1f2e6', CLAY = '#3d4028', MUTED = '#45473a', LINE = '#b4b6a8';
+    private const SERIF = "Marcellus,Georgia,'Times New Roman',serif";
+    private const SANS = "'IBM Plex Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 
     /** @var list<array{0: string, 1: mixed, 2?: mixed}> */
     private array $blocks = [];
@@ -109,9 +109,9 @@ final class Content
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . self::BONE . ';"><tr><td role="main" align="center" style="padding:28px 12px;">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">'
             . '<tr><td style="padding:0 6px 18px 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
-            . '<td style="padding-right:12px;"><img src="' . e($frame['logo']) . '" width="44" height="44" alt="" style="display:block;border:0;border-radius:10px;"></td>'
-            . '<td style="font:600 15px/1.3 ' . $sans . ';color:' . self::INK . ';letter-spacing:.02em;">' . e($frame['name']) . '</td></tr></table></td></tr>'
-            . '<tr><td class="pad" style="background:' . self::PAPER . ';border-radius:22px;padding:40px 40px 18px 40px;">'
+            . '<td style="padding-right:12px;"><img src="' . e($frame['logo']) . '" width="44" height="44" alt="" style="display:block;border:0;border-radius:0;"></td>'
+            . '<td style="font:400 20px/1.2 ' . self::SERIF . ';color:' . self::INK . ';">' . e($frame['name']) . '</td></tr></table></td></tr>'
+            . '<tr><td class="pad" style="background:' . self::PAPER . ';border-radius:0;padding:40px 40px 18px 40px;">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' . $rows
             . '<tr><td style="padding:0 0 22px 0;font:400 16px/1.6 ' . $sans . ';color:' . self::INK . ';">' . nl2br(e($frame['signature'])) . '</td></tr>'
             . '</table></td></tr>'
@@ -125,10 +125,10 @@ final class Content
         $text = 'font:400 16px/1.6 ' . $sans . ';color:' . self::INK . ';';
         switch ($block[0]) {
             case 'title':
-                return '<h1 style="margin:0;font:500 38px/1.05 ' . self::SERIF . ';color:' . self::INK . ';letter-spacing:-.01em;">' . e($block[1]) . '</h1>';
+                return '<h1 style="margin:0;font:400 32px/1.15 ' . $sans . ';color:' . self::INK . ';letter-spacing:-.01em;">' . e($block[1]) . '</h1>';
             case 'notice':
                 $warning = $block[2] === 'warning';
-                return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:14px 18px;border-radius:14px;'
+                return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:14px 18px;border-radius:0;'
                     . 'font:600 15px/1.5 ' . $sans . ';' . ($warning ? 'background:' . self::CLAY . ';color:#ffffff;' : 'background:' . self::INK . ';color:' . self::BONE . ';') . '">'
                     . nl2br(e($block[1])) . '</td></tr></table>';
             case 'data':
@@ -143,8 +143,8 @@ final class Content
                 foreach ($block[1] as $i => [$label, $url]) {
                     $main = $i === 0;
                     $cells .= '<td class="btncell" style="padding:0 10px 10px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn"><tr>'
-                        . '<td align="center" style="border-radius:999px;' . ($main ? 'background:' . self::INK . ';' : 'border:1px solid ' . self::INK . ';') . '">'
-                        . '<a href="' . e($url) . '" style="display:inline-block;padding:13px 24px;font:700 13px/1.2 ' . $sans . ';letter-spacing:.08em;text-transform:uppercase;text-decoration:none;'
+                        . '<td align="center" style="border-radius:0;' . ($main ? 'background:' . self::INK . ';' : 'border:1px solid ' . self::INK . ';') . '">'
+                        . '<a href="' . e($url) . '" style="display:inline-block;padding:13px 24px;font:600 15px/1.2 ' . $sans . ';text-decoration:none;'
                         . 'color:' . ($main ? self::BONE : self::INK) . ';">' . e($label) . '</a></td></tr></table></td>';
                 }
                 return '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' . $cells . '</tr></table>';

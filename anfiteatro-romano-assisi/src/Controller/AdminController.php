@@ -203,7 +203,7 @@ final class AdminController
         return new Response((string) json_encode([
             'id' => $base, 'name' => 'Gestione ' . $this->app->setting('name'), 'short_name' => 'Gestione', 'lang' => 'it',
             // No trailing slash: admin links have none, and the scope must contain them.
-            'start_url' => $base, 'scope' => $base, 'display' => 'standalone', 'background_color' => '#0f0f0f', 'theme_color' => '#0f0f0f',
+            'start_url' => $base, 'scope' => $base, 'display' => 'standalone', 'background_color' => '#5e6144', 'theme_color' => '#5e6144',
             'icons' => [
                 ['src' => $icon('icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
                 ['src' => $icon('icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],

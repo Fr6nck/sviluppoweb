@@ -17,12 +17,12 @@ function icon(int $size, bool $rounded, float $mark, bool $badge = false)
     imagesavealpha($big, true);
     $clear = imagecolorallocatealpha($big, 0, 0, 0, 127);
     imagefill($big, 0, 0, $clear);
-    $ink = imagecolorallocate($big, 0x0f, 0x0f, 0x0f);
-    $fg = $badge ? imagecolorallocate($big, 255, 255, 255) : imagecolorallocate($big, 0xe8, 0xe4, 0xd9);
+    $ink = imagecolorallocate($big, 0x5e, 0x61, 0x44);
+    $fg = $badge ? imagecolorallocate($big, 255, 255, 255) : imagecolorallocate($big, 0xf1, 0xf2, 0xe6);
     $bg = $badge ? $clear : $ink;
     if (!$badge) {
         if ($rounded) {
-            $r = (int) ($s * 14 / 64);
+            $r = 0; // square corners, as everywhere on the site
             imagefilledrectangle($big, $r, 0, $s - $r, $s, $ink);
             imagefilledrectangle($big, 0, $r, $s, $s - $r, $ink);
             foreach ([[$r, $r], [$s - $r, $r], [$r, $s - $r], [$s - $r, $s - $r]] as [$x, $y]) {

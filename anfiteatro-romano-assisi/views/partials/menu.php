@@ -1,6 +1,6 @@
 <dialog class="menu" id="menu" aria-label="<?= e(t('common.menu')) ?>" data-menu>
   <div class="menu__top">
-    <span class="wordmark__mono" aria-hidden="true">a<i>·</i>r</span>
+    <span class="wordmark" aria-hidden="true">Anfiteatro Romano</span>
     <button class="menu__close" type="button" data-menu-close><?= e(t('common.close')) ?> <span aria-hidden="true">×</span></button>
   </div>
   <div class="menu__body">
@@ -20,7 +20,7 @@
         <?= picture(slot('menu.2'), '', '160px') ?>
         <?= picture(slot('menu.3'), '', '160px') ?>
       </div>
-      <a class="btn btn--bone" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?></a>
+      <a class="btn" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?></a>
       <ul class="menu__small">
         <?php if ($wa = $app->setting('contacts.whatsapp')): ?><li><a class="link" href="https://wa.me/<?= e($wa) ?>" rel="noopener">WhatsApp</a></li><?php endif; ?>
         <?php if ($ig = $app->setting('contacts.instagram')): ?><li><a class="link" href="<?= e($ig) ?>" rel="noopener">Instagram</a></li><?php endif; ?>

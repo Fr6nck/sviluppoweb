@@ -2,12 +2,15 @@
 (function () {
   'use strict';
 
+  // Tells the style sheet that scripts run: only then may the header stay fixed (it needs the scroll to change colour).
+  document.documentElement.classList.add('js');
+
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
-  /* Header: compact monogram after the first scroll. */
+  /* Header: clear over the opening photograph, solid once the page has moved. */
   var header = $('[data-header]');
   var onScroll = function () { header.classList.toggle('is-scrolled', window.scrollY > 60); };
   window.addEventListener('scroll', onScroll, { passive: true });

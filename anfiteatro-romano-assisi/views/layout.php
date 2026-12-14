@@ -20,14 +20,14 @@ $canonical = $page ? $app->baseUrl() . route($page) : null;
 <meta property="og:type" content="website">
 <meta property="og:url" content="<?= e($canonical) ?>">
 <meta property="og:image" content="<?= e($app->baseUrl() . photo_url(slot('social'))) ?>">
-<?php endif; ?><meta name="theme-color" content="#0f0f0f">
+<?php endif; ?><meta name="theme-color" content="#5e6144">
 <?php if ($icon = $app->images()->iconUrl('32')): ?><link rel="icon" href="<?= e($icon) ?>" type="image/png" sizes="32x32">
 <link rel="icon" href="<?= e($app->images()->iconUrl('192')) ?>" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="<?= e($app->images()->iconUrl('180')) ?>">
 <?php else: ?><link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
 <?php endif; ?>
-<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/cormorant-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
 <?php if ($page === 'home' || $page === 'apartment'): ?><script type="application/ld+json"><?= $view->partial('jsonld', ['app' => $app, 'unit' => $unit]) ?></script>

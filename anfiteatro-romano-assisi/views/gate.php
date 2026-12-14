@@ -14,7 +14,7 @@ $name = $app->setting('name');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= e(t('gate.title')) ?> · <?= e($name) ?></title>
-<meta name="theme-color" content="#0f0f0f">
+<meta name="theme-color" content="#5e6144">
 <link rel="icon" href="<?= e($app->images()->iconUrl('32') ?? asset('img/favicon.svg')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 </head>

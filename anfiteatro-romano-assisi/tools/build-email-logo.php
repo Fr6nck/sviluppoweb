@@ -7,8 +7,8 @@ $big = imagecreatetruecolor($size * $scale, $size * $scale);
 imagealphablending($big, false);
 imagesavealpha($big, true);
 imagefill($big, 0, 0, imagecolorallocatealpha($big, 0, 0, 0, 127));
-$ink = imagecolorallocate($big, 0x0f, 0x0f, 0x0f);
-$bone = imagecolorallocate($big, 0xe8, 0xe4, 0xd9);
+$ink = imagecolorallocate($big, 0x5e, 0x61, 0x44);
+$bone = imagecolorallocate($big, 0xf1, 0xf2, 0xe6);
 $u = $size * $scale / 64; // favicon units
 $s = (int) ($size * $scale);
 $r = (int) (14 * $u);
