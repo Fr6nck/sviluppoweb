@@ -62,9 +62,24 @@ final class App
         return Env::get('APP_NOINDEX', '1') !== '0' || $this->access()->closed();
     }
 
-    public function baseUrl(): string
+    /** The address of the site as written in APP_URL, sub-folder included: https://example.it/casa */
+    public function siteUrl(): string
     {
         return rtrim(Env::get('APP_URL', ''), '/');
+    }
+
+    /**
+     * What goes in front of a path of this site to make a full address. Paths built here (route(), asset(),
+     * basePath) already begin with the sub-folder, so when APP_URL ends with that same sub-folder it is taken
+     * off: otherwise every full address would carry it twice (https://example.it/casa/casa/it).
+     */
+    public function baseUrl(): string
+    {
+        $url = $this->siteUrl();
+        if ($this->basePath !== '' && str_ends_with($url, $this->basePath)) {
+            return substr($url, 0, -strlen($this->basePath));
+        }
+        return $url;
     }
 
     /** @return array<string, mixed> */

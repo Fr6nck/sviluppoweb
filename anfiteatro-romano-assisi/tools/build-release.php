@@ -166,7 +166,7 @@ foreach (['' => 8201, '/cartella-di-prova' => 8202] as $prefix => $port) {
     $where = $prefix === '' ? 'alla radice del dominio' : "nella sotto-cartella $prefix";
     $log = "$scratch/server$port.log";
     // A clean environment: no .env (the release has none), empty storage, nothing inherited from this machine.
-    $env = ['PATH' => getenv('PATH'), 'APP_STORAGE' => "$scratch/storage", 'APP_MEDIA' => "$scratch/media", 'APP_URL' => $staging, 'APP_ENV' => 'staging',
+    $env = ['PATH' => getenv('PATH'), 'APP_STORAGE' => "$scratch/storage", 'APP_MEDIA' => "$scratch/media", 'APP_URL' => $staging . $prefix, 'APP_ENV' => 'staging',
         'APP_NOINDEX' => '1', 'BUILD_PUBLIC' => "$site/public", 'BUILD_PREFIX' => $prefix];
     // A server left over from an interrupted build would answer with old files: refuse to share the port.
     if ($fetch("http://127.0.0.1:$port/robots.txt")[0] !== 0) {
@@ -204,6 +204,10 @@ foreach (['' => 8201, '/cartella-di-prova' => 8202] as $prefix => $port) {
         }
         if (preg_match('#<b>(Warning|Notice|Deprecated|Fatal error|Parse error)</b>|Uncaught #', $body)) {
             $fail("$path mostra un errore di PHP");
+        }
+        // A site installed in a sub-folder has that folder in APP_URL and in every path: never twice in one address.
+        if ($prefix !== '' && str_contains($body, $prefix . $prefix)) {
+            $fail("$path contiene un indirizzo con la sotto-cartella ripetuta ($prefix$prefix)");
         }
         $rendered++;
         $local = [];

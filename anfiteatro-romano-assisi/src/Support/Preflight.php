@@ -68,7 +68,7 @@ final class Preflight
         $this->add('Versione del sito', $version ? 'info' : ($live ? 'warn' : 'info'), $version ? $version['date'] . ' · ' . $version['commit'] : 'Nessuna release costruita: questi file non vengono da tools/build-release.php.');
 
         $this->group = 'Configurazione (.env)';
-        $url = $this->app->baseUrl();
+        $url = $this->app->siteUrl();
         $host = (string) parse_url($url, PHP_URL_HOST);
         $this->add('File .env', is_file($this->app->envFile()) || getenv('APP_URL') ? 'ok' : 'block', 'Manca il file .env nella cartella del sito: parti da uno dei modelli della release, oppure crealo dalla gestione, pagina Configurazione.');
         $this->add('Ambiente: ' . ['production' => 'produzione', 'staging' => 'prova', 'local' => 'sviluppo'][$this->environment()], strtolower(Env::get('APP_ENV')) === 'test' ? 'block' : 'info',

@@ -207,7 +207,7 @@ final class Messages
             $name . ' · ' . $place,
             $this->app->setting('contacts.phone'),
             ($cin = $this->app->setting('legal.cin')) ? 'CIN ' . $cin : null,
-            preg_replace('#^https?://#', '', $this->app->baseUrl()),
+            preg_replace('#^https?://#', '', $this->app->siteUrl()),
         ]));
         $frame = ['name' => $name, 'logo' => $this->app->baseUrl() . $this->app->basePath . '/assets/img/email-logo.png',
             'signature' => $t->get('mail.signature', [':name' => $name]), 'footer' => $footer];

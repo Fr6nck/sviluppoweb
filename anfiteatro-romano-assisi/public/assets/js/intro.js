@@ -9,6 +9,14 @@
 (function () {
   'use strict';
   var root = document.documentElement;
+  // The browser drops a page transition when the window changes size half-way (a phone turned, a window resized)
+  // and reports it as an error nobody handled. Nothing is wrong: the new page is simply shown at once.
+  var quiet = function (event) {
+    var t = event.viewTransition;
+    if (t) { [t.ready, t.finished, t.updateCallbackDone].forEach(function (p) { if (p && p.catch) { p.catch(function () {}); } }); }
+  };
+  window.addEventListener('pagereveal', quiet);
+  window.addEventListener('pageswap', quiet);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
   var store;
   try { store = window.sessionStorage; store.getItem('seen'); } catch (e) { return; }

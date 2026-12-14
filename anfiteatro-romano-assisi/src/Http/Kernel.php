@@ -157,7 +157,7 @@ final class Kernel
     {
         $body = $this->app->noindex()
             ? "User-agent: *\nDisallow: /\n"
-            : "User-agent: *\nAllow: /\nSitemap: " . $this->app->baseUrl() . "/sitemap.xml\n";
+            : "User-agent: *\nAllow: /\nSitemap: " . $this->app->siteUrl() . "/sitemap.xml\n";
         return new Response($body, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
