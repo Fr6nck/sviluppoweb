@@ -27,7 +27,7 @@ $canonical = $page ? $app->baseUrl() . route($page) : null;
 <?php else: ?><link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
 <?php endif; ?>
 <link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/eb-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <script src="<?= e(asset('js/intro.js')) ?>"></script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
@@ -38,6 +38,7 @@ $canonical = $page ? $app->baseUrl() . route($page) : null;
 <a class="skip" href="#main"><?= e(t('common.skip')) ?></a>
 <?php /* Opening sheet and page-transition sheet. Decoration only: hidden unless intro.js or site.js asks for it. */ ?>
 <div class="preloader" aria-hidden="true">
+  <span class="preloader__mark"><?= brand_mark() ?></span>
   <p class="preloader__name split"><?= split_text('Anfiteatro Romano') ?></p>
   <span class="preloader__line"></span>
   <p class="preloader__sub split"><?= split_text('Assisi') ?></p>

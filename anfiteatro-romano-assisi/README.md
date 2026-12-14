@@ -7,6 +7,19 @@ everything and a roman display face for the name only, square edges, underlined 
 that are a label and a line, photographs of unequal size with a lot of air. Only the visual language is taken:
 logo, texts, photos and code are this project's own.
 
+### Logo
+
+The client's logo is an emblem (plan of the amphitheatre) with the name "Assisi Anfiteatro Romano" on two lines.
+It reached us as a small image (409 × 95 px), so the emblem was redrawn as geometry and the name is set in
+EB Garamond, the closest open-licence typeface to the original. If the client has the original vector file or
+knows the exact typeface, replace `mark.svg` (and the font) and run the tool again.
+
+- `public/assets/img/brand/mark.svg`: the emblem, the one source. `brand_mark()` in `helpers.php` prints it inline
+  (header, menu, opening sheet, preview gate, admin top bar), so it takes the colour of the text around it.
+- `node tools/build-brand.cjs` writes every other version: `favicon.svg`, the owner-app icons in `img/app/`
+  (192, 512, maskable, Apple touch, one-colour badge), `email-logo.png`, and in `img/brand/` the full logo and
+  the emblem alone as transparent PNGs in brick, dark and cream.
+
 ### Motion
 
 Motion is one more layer on top of a page that is already complete: with no script, or with "reduce motion" set on
@@ -122,7 +135,7 @@ tools/      router.php (local server), build-images.php
 tests/      smoke.cjs (public site), admin.cjs (admin panel), server.cjs (temporary test server)
 ```
 
-Fonts: IBM Plex Sans (text and titles) and Marcellus (the name only), both SIL Open Font License, self-hosted in `public/assets/fonts`.
+Fonts: IBM Plex Sans (text and titles) and EB Garamond (the name, as in the client's logo), both SIL Open Font License, self-hosted in `public/assets/fonts`.
 
 Design tokens (`public/assets/css/site.css`, repeated for the admin in `admin.css` and for e-mails in `src/Mail/Content.php`):
 stone `#cbccc2`, cream `#f1f2e6`, brick red `#9c3f2a` for the wide surfaces (bands, footer, hero foot, admin sidebar, icons), deep brick `#6e2a1b` (accent text), olive green `#5e6144` for solid actions (hover `#3d4028`), darkest tone `#3a1b13` (text; there is no black). Small text on brick uses
@@ -193,7 +206,7 @@ The admin installs on the phone as an app and notifies the owner. Nothing is add
 - **When**: new stay request, booking paid, payment to check, new contact message — to every device of both accounts, after the page has been sent to the guest. With online payment on, the notification leaves when the payment is confirmed, not when the guest opens the payment page.
 - **What travels**: title, dates, number of guests, amount, the page to open and the number to read. No names, contacts or message text.
 - **Server** (`src/Push`): VAPID keys created on first use in `storage/data/notifiche.json` with the devices; payload encrypted per RFC 8291 and signed per RFC 8292 with OpenSSL and cURL only (`tests/push-check.php` reproduces the RFC 8291 example byte for byte). Endpoints must be https on Google, Apple, Mozilla or Microsoft push hosts; 10 devices per account, 30 in total; subscriptions answering 404/410 are removed.
-- **Icons**: `public/assets/img/app/`, rebuilt with `php tools/build-icons.php`.
+- **Icons**: `public/assets/img/app/`, rebuilt with `node tools/build-brand.cjs` (see "Logo").
 
 Needs https in production (service workers and push do not work on plain http, except on localhost). iPhone: iOS 16.4+, notifications only in the installed app, which has its own login.
 

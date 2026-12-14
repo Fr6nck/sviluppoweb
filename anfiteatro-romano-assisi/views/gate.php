@@ -20,7 +20,7 @@ $name = $app->setting('name');
 </head>
 <body class="gate">
 <main class="gate__card">
-  <p class="gate__brand"><?= e($name) ?></p>
+  <p class="gate__brand"><?= brand_mark() ?><span><?= e($name) ?></span></p>
   <h1><?= e(t('gate.title')) ?></h1>
   <p><?= e(t('gate.text')) ?></p>
   <form method="post" action="<?= e($action) ?>">

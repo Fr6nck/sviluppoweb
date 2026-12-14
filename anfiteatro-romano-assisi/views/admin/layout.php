@@ -34,7 +34,7 @@ $token = App\Support\Csrf::token();
 <a class="skip" href="#main">Vai al contenuto</a>
 <?php if ($chrome): ?>
 <header class="top">
-  <a class="brand" href="<?= e($base) ?>"><span aria-hidden="true">a·r</span> <span class="brand__text" aria-hidden="true">Gestione</span><span class="sr-only">Bacheca</span></a>
+  <a class="brand" href="<?= e($base) ?>"><?= brand_mark() ?> <span class="brand__text" aria-hidden="true">Gestione</span><span class="sr-only">Bacheca</span></a>
   <form class="search" action="<?= e($base) ?>/richieste" method="get" role="search">
     <label class="sr-only" for="top-q">Cerca tra le richieste</label>
     <input id="top-q" type="search" name="q" placeholder="Cerca nome, e-mail, riferimento">

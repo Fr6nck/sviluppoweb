@@ -159,6 +159,19 @@ function icon(string $name): string
  * Done here, not in a script: the text is already split when the page arrives, so nothing jumps.
  * Words stay separated by real spaces, so screen readers and copy-paste read the sentence as written.
  */
+/**
+ * The client's emblem (plan of the amphitheatre), inline so it takes the colour of the text around it.
+ * One source for every use: public/assets/img/brand/mark.svg, also read by tools/build-brand.cjs for the icons.
+ */
+function brand_mark(string $class = 'mark'): string
+{
+    static $svg = null;
+    if ($svg === null) {
+        $svg = (string) @file_get_contents(dirname(__DIR__, 2) . '/public/assets/img/brand/mark.svg');
+    }
+    return str_replace('<svg ', '<svg class="' . e($class) . '" aria-hidden="true" focusable="false" ', trim($svg));
+}
+
 function split_text(string $text, bool $letters = false): string
 {
     $parts = $letters ? mb_str_split($text) : preg_split('/\s+/u', trim($text));

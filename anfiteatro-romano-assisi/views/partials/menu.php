@@ -1,6 +1,6 @@
 <dialog class="menu" id="menu" aria-label="<?= e(t('common.menu')) ?>" data-menu>
   <div class="menu__top">
-    <span class="wordmark" aria-hidden="true">Anfiteatro Romano</span>
+    <span class="wordmark" aria-hidden="true"><?= brand_mark() ?><span class="wordmark__text">Assisi Anfiteatro<br>Romano</span></span>
     <button class="menu__close" type="button" data-menu-close><?= e(t('common.close')) ?> <span aria-hidden="true">×</span></button>
   </div>
   <div class="menu__body">

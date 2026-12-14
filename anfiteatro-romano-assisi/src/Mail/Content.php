@@ -11,7 +11,7 @@ namespace App\Mail;
 final class Content
 {
     private const INK = '#3a1b13', ACTION = '#5e6144', BONE = '#cbccc2', PAPER = '#f1f2e6', CLAY = '#6e2a1b', MUTED = '#4a3a34', LINE = '#b4b6a8';
-    private const SERIF = "Marcellus,Georgia,'Times New Roman',serif";
+    private const SERIF = "'EB Garamond',Garamond,Georgia,'Times New Roman',serif";
     private const SANS = "'IBM Plex Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 
     /** @var list<array{0: string, 1: mixed, 2?: mixed}> */

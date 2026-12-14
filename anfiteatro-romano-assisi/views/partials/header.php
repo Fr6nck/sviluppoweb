@@ -1,7 +1,7 @@
 <header class="site-header" data-header>
   <a class="wordmark" href="<?= e(route('home')) ?>">
     <span class="sr-only"><?= e($app->setting('name')) ?>: <?= e(t('nav.home')) ?></span>
-    <span class="wordmark__full" aria-hidden="true">Anfiteatro Romano<span class="wordmark__sub">Assisi</span></span>
+    <?= brand_mark() ?><span class="wordmark__text" aria-hidden="true">Assisi Anfiteatro<br>Romano</span>
   </a>
   <nav class="site-header__tools" aria-label="<?= e(t('common.quick_nav')) ?>">
     <?php // The three pages asked for most, in the bar on wide screens; the full list is in the menu. ?>
