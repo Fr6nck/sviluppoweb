@@ -10,7 +10,7 @@ namespace App\Mail;
  */
 final class Content
 {
-    private const INK = '#2a2c1b', BRICK = '#9c3f2a', BONE = '#cbccc2', PAPER = '#f1f2e6', CLAY = '#3d4028', MUTED = '#45473a', LINE = '#b4b6a8';
+    private const INK = '#3a1b13', ACTION = '#5e6144', BONE = '#cbccc2', PAPER = '#f1f2e6', CLAY = '#6e2a1b', MUTED = '#4a3a34', LINE = '#b4b6a8';
     private const SERIF = "Marcellus,Georgia,'Times New Roman',serif";
     private const SANS = "'IBM Plex Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 
@@ -143,7 +143,7 @@ final class Content
                 foreach ($block[1] as $i => [$label, $url]) {
                     $main = $i === 0;
                     $cells .= '<td class="btncell" style="padding:0 10px 10px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn"><tr>'
-                        . '<td align="center" style="border-radius:0;' . ($main ? 'background:' . self::BRICK . ';' : 'border:1px solid ' . self::INK . ';') . '">'
+                        . '<td align="center" style="border-radius:0;' . ($main ? 'background:' . self::ACTION . ';' : 'border:1px solid ' . self::INK . ';') . '">'
                         . '<a href="' . e($url) . '" style="display:inline-block;padding:13px 24px;font:600 15px/1.2 ' . $sans . ';text-decoration:none;'
                         . 'color:' . ($main ? self::PAPER : self::INK) . ';">' . e($label) . '</a></td></tr></table></td>';
                 }

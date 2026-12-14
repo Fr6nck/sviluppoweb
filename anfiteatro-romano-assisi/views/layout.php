@@ -20,7 +20,7 @@ $canonical = $page ? $app->baseUrl() . route($page) : null;
 <meta property="og:type" content="website">
 <meta property="og:url" content="<?= e($canonical) ?>">
 <meta property="og:image" content="<?= e($app->baseUrl() . photo_url(slot('social'))) ?>">
-<?php endif; ?><meta name="theme-color" content="#5e6144">
+<?php endif; ?><meta name="theme-color" content="#9c3f2a">
 <?php if ($icon = $app->images()->iconUrl('32')): ?><link rel="icon" href="<?= e($icon) ?>" type="image/png" sizes="32x32">
 <link rel="icon" href="<?= e($app->images()->iconUrl('192')) ?>" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="<?= e($app->images()->iconUrl('180')) ?>">

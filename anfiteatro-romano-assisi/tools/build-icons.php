@@ -17,7 +17,7 @@ function icon(int $size, bool $rounded, float $mark, bool $badge = false)
     imagesavealpha($big, true);
     $clear = imagecolorallocatealpha($big, 0, 0, 0, 127);
     imagefill($big, 0, 0, $clear);
-    $ink = imagecolorallocate($big, 0x5e, 0x61, 0x44);
+    $ink = imagecolorallocate($big, 0x9c, 0x3f, 0x2a);
     $fg = $badge ? imagecolorallocate($big, 255, 255, 255) : imagecolorallocate($big, 0xf1, 0xf2, 0xe6);
     $bg = $badge ? $clear : $ink;
     if (!$badge) {

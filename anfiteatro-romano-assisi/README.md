@@ -2,7 +2,7 @@
 
 Website for the apartment **Anfiteatro Romano Assisi** (Assisi, Piazza Nova, CIN `IT054001C26E019160`), built from
 the platform brief. This is the **design base and structure** (milestones 1–2 of the brief, plus the booking flow
-in request mode). Visual language modelled on aurello.framer.website: sage-stone pages, olive bands and cream panels, one sans for
+in request mode). Visual language modelled on aurello.framer.website: sage-stone pages, brick-red bands and cream panels (the reference's olive is used here for the actions), one sans for
 everything and a roman display face for the name only, square edges, underlined words instead of buttons, fields
 that are a label and a line, photographs of unequal size with a lot of air. Only the visual language is taken:
 logo, texts, photos and code are this project's own.
@@ -105,8 +105,8 @@ tests/      smoke.cjs (public site), admin.cjs (admin panel), server.cjs (tempor
 Fonts: IBM Plex Sans (text and titles) and Marcellus (the name only), both SIL Open Font License, self-hosted in `public/assets/fonts`.
 
 Design tokens (`public/assets/css/site.css`, repeated for the admin in `admin.css` and for e-mails in `src/Mail/Content.php`):
-stone `#cbccc2`, cream `#f1f2e6`, olive `#5e6144`, deep olive `#3d4028` (accent text), darkest olive `#2a2c1b` (text; there is no black), brick red `#9c3f2a` (solid actions only: cream on brick passes AA, brick text on stone would not). Small text on olive uses
-`#dfe0d1` and on stone `#45473a`: the reference's dimmer labels do not reach WCAG AA, these do. No rounded corners anywhere.
+stone `#cbccc2`, cream `#f1f2e6`, brick red `#9c3f2a` for the wide surfaces (bands, footer, hero foot, admin sidebar, icons), deep brick `#6e2a1b` (accent text), olive green `#5e6144` for solid actions (hover `#3d4028`), darkest tone `#3a1b13` (text; there is no black). Small text on brick uses
+`#dfe0d1` and on stone `#4a3a34`, both AA. In CSS the two roles are `--band` and `--action`, so swapping them again is two lines. No rounded corners anywhere.
 Sections take their colours from `.section--bone` (stone), `.section--paper` (cream) and `.section--ink` (olive): the class
 names are older than the palette. Titles are stored in lower case and raised by CSS (`::first-letter`).
 

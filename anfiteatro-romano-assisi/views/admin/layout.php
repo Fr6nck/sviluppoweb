@@ -24,7 +24,7 @@ $token = App\Support\Csrf::token();
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 <link rel="manifest" href="<?= e($base) ?>/manifest.webmanifest">
 <link rel="apple-touch-icon" href="<?= e($app->images()->iconUrl('180') ?? asset('img/app/apple-touch-180.png')) ?>">
-<meta name="theme-color" content="#5e6144">
+<meta name="theme-color" content="#9c3f2a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gestione">
