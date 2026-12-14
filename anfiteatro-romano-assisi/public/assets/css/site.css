@@ -445,3 +445,4 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 .site-footer__contacts dd .link { font-size: 1rem; }
 /* The bar fixed at the foot of a phone must not hide the last lines of the page. */
 @media (max-width: 767px) { .site-footer { padding-bottom: 52px; } }
+.gate__card label { margin-bottom: 10px; }

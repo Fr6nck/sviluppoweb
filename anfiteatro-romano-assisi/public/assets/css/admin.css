@@ -55,7 +55,7 @@ h2 { font: 400 1.6rem/1.15 var(--display); letter-spacing: -.01em; margin-bottom
 .has-chrome { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
 .top { grid-column: 2; display: flex; align-items: center; gap: 16px; padding: 14px clamp(16px, 3vw, 40px); border-bottom: 1px solid var(--line); }
 .brand { display: none; text-decoration: none; font: 400 1.6rem/1 var(--brand); white-space: nowrap; }
-.brand__text { font: 600 .75rem var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.brand__text { font: 600 .75rem var(--sans); }
 .search { display: flex; gap: 8px; flex: 1; max-width: 460px; }
 .search input { flex: 1; min-width: 0; }
 .top__tools { display: flex; gap: 8px; margin-left: auto; }
@@ -83,7 +83,7 @@ main { grid-column: 2; padding: clamp(20px, 3vw, 40px); max-width: 1240px; width
 .grid-2 .card, .stack .card { margin: 0; }
 .grid-2--wide { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 24px; border: 1px solid var(--btn-bg); border-radius: 0; background: var(--btn-bg); color: var(--btn-fg); font: 600 .8125rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 24px; border: 1px solid var(--btn-bg); border-radius: 0; background: var(--btn-bg); color: var(--btn-fg); font: 500 .9375rem/1.2 var(--sans); text-decoration: none; cursor: pointer; }
 .btn:hover { background: var(--btn-hover); border-color: var(--btn-hover); color: var(--btn-fg); }
 .btn--small { min-height: 44px; padding: 8px 16px; font-size: .75rem; }
 .btn--ghost { background: transparent; color: var(--fg); border-color: var(--field-line); }
@@ -150,7 +150,7 @@ textarea { resize: vertical; }
 
 .table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 .table th, .table td { text-align: left; vertical-align: top; padding: 14px 18px; border-top: 1px solid var(--line); font-weight: 400; }
-.table thead th { border-top: 0; font: 600 .75rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.table thead th { border-top: 0; font: 600 .75rem var(--sans); color: var(--muted); white-space: nowrap; }
 .table tbody th a { font-weight: 600; }
 .table .is-new th a::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
 .data > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -215,7 +215,7 @@ input[type="date"] { width: 100%; min-height: 46px; padding: 10px 14px; border: 
 .cal-mark--manual, .cal__day--manual { background: var(--cal-manual-bg); color: var(--cal-manual-fg); }
 .cal-mark--manual, td.cal__day--manual { border-style: dashed; border-color: var(--fg); }
 .cal { width: 100%; max-width: 760px; border-collapse: separate; border-spacing: 5px; table-layout: fixed; }
-.cal th { font: 600 .75rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 0; }
+.cal th { font: 600 .75rem var(--sans); color: var(--muted); padding: 6px 0; }
 .cal th abbr { text-decoration: none; }
 .cal td { height: 64px; padding: 6px 8px; border-radius: 0; vertical-align: top; }
 .cal__day { border: 1px solid var(--line); }
