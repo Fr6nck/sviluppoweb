@@ -105,7 +105,7 @@ tests/      smoke.cjs (public site), admin.cjs (admin panel), server.cjs (tempor
 Fonts: IBM Plex Sans (text and titles) and Marcellus (the name only), both SIL Open Font License, self-hosted in `public/assets/fonts`.
 
 Design tokens (`public/assets/css/site.css`, repeated for the admin in `admin.css` and for e-mails in `src/Mail/Content.php`):
-stone `#cbccc2`, cream `#f1f2e6`, olive `#5e6144`, deep olive `#3d4028` (accent text), ink `#0c0d09`. Small text on olive uses
+stone `#cbccc2`, cream `#f1f2e6`, olive `#5e6144`, deep olive `#3d4028` (accent text), darkest olive `#2a2c1b` (text; there is no black), brick red `#9c3f2a` (solid actions only: cream on brick passes AA, brick text on stone would not). Small text on olive uses
 `#dfe0d1` and on stone `#45473a`: the reference's dimmer labels do not reach WCAG AA, these do. No rounded corners anywhere.
 Sections take their colours from `.section--bone` (stone), `.section--paper` (cream) and `.section--ink` (olive): the class
 names are older than the palette. Titles are stored in lower case and raised by CSS (`::first-letter`).

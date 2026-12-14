@@ -10,26 +10,26 @@
   --brand: "Marcellus", Georgia, serif;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: var(--sans);
-  --bg: #cbccc2; --surface: #f1f2e6; --fg: #0c0d09; --muted: #45473a; --line: #a9ab9d; --field: #f9faf1; --field-line: #5a5c4c;
+  --bg: #cbccc2; --surface: #f1f2e6; --fg: #2a2c1b; --muted: #45473a; --line: #a9ab9d; --field: #f9faf1; --field-line: #5a5c4c;
   --accent: #3d4028; --danger: #8a1c10; --ok-bg: #5e6144; --ok-fg: #f1f2e6;
-  --btn-bg: #0c0d09; --btn-fg: #f1f2e6; --btn-hover: #3d4028; --bar: #0c0d09;
+  --btn-bg: #9c3f2a; --btn-fg: #f1f2e6; --btn-hover: #7d2f1e; --bar: #5e6144;
   --side-bg: #5e6144; --side-fg: #f1f2e6; --side-muted: #dfe0d1; --side-line: rgba(241, 242, 230, .3);
   color-scheme: light;
 }
 /* Dark values, written twice on purpose: once for "system is dark and nothing chosen", once for the explicit choice. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12130d; --surface: #1d1f15; --fg: #f1f2e6; --muted: #bdbfab; --line: #3c3e2f; --field: #14150f; --field-line: #8d8f7a;
-    --accent: #cfd2a6; --danger: #f0a092; --ok-bg: #f1f2e6; --ok-fg: #0c0d09;
-    --btn-bg: #f1f2e6; --btn-fg: #0c0d09; --btn-hover: #cbccc2; --bar: #f1f2e6;
-    --side-bg: #1d1f15; color-scheme: dark;
+    --bg: #1b1d12; --surface: #25281a; --fg: #f1f2e6; --muted: #bdbfab; --line: #474a37; --field: #1b1d12; --field-line: #8d8f7a;
+    --accent: #e6b3a3; --danger: #f0a092; --ok-bg: #f1f2e6; --ok-fg: #2a2c1b;
+    --btn-bg: #f1f2e6; --btn-fg: #2a2c1b; --btn-hover: #cbccc2; --bar: #f1f2e6;
+    --side-bg: #25281a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #12130d; --surface: #1d1f15; --fg: #f1f2e6; --muted: #bdbfab; --line: #3c3e2f; --field: #14150f; --field-line: #8d8f7a;
-  --accent: #cfd2a6; --danger: #f0a092; --ok-bg: #f1f2e6; --ok-fg: #0c0d09;
-  --btn-bg: #f1f2e6; --btn-fg: #0c0d09; --btn-hover: #cbccc2; --bar: #f1f2e6;
-  --side-bg: #1d1f15; color-scheme: dark;
+  --bg: #1b1d12; --surface: #25281a; --fg: #f1f2e6; --muted: #bdbfab; --line: #474a37; --field: #1b1d12; --field-line: #8d8f7a;
+  --accent: #e6b3a3; --danger: #f0a092; --ok-bg: #f1f2e6; --ok-fg: #2a2c1b;
+  --btn-bg: #f1f2e6; --btn-fg: #2a2c1b; --btn-hover: #cbccc2; --bar: #f1f2e6;
+  --side-bg: #25281a; color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -63,9 +63,9 @@ h2 { font: 400 1.6rem/1.15 var(--display); letter-spacing: -.01em; margin-bottom
 .side::before { content: "Anfiteatro Romano"; font: 400 1.375rem/1.1 var(--brand); letter-spacing: -.02em; padding: 0 12px 10px; }
 .side li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 8px 12px; border-radius: 0; text-decoration: none; font-weight: 500; }
 .side li a:hover { background: rgba(232, 228, 217, .1); color: var(--side-fg); }
-.side li a[aria-current] { background: #f1f2e6; color: #0c0d09; }
+.side li a[aria-current] { background: #f1f2e6; color: #2a2c1b; }
 .side__card { border: 1px solid var(--side-line); border-radius: 0; padding: 16px; display: grid; gap: 10px; font-size: .9375rem; }
-.side__card .btn { background: #f1f2e6; color: #0c0d09; justify-self: start; }
+.side__card .btn { background: #f1f2e6; color: #2a2c1b; justify-self: start; }
 .side__who { margin-top: auto; padding: 0 12px; font-size: .8125rem; color: var(--side-muted); }
 .side__who a:hover { color: var(--side-fg); }
 main { grid-column: 2; padding: clamp(20px, 3vw, 40px); max-width: 1240px; width: 100%; }
@@ -140,7 +140,7 @@ textarea { resize: vertical; }
 .todo li { border-top: 1px solid var(--line); }
 .todo a { display: flex; align-items: center; min-height: 44px; }
 
-.badge { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 0; background: #cfd2a6; color: #0c0d09; font: 700 .8125rem/1 var(--sans); }
+.badge { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 0; background: #cfd2a6; color: #2a2c1b; font: 700 .8125rem/1 var(--sans); }
 .badge--quiet { background: transparent; border: 1px solid var(--line); color: var(--fg); }
 /* Status is always a word, never only a colour. */
 .status { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 0; border: 1px solid var(--field-line); font: 600 .75rem/1.4 var(--sans); white-space: nowrap; }
@@ -196,10 +196,10 @@ textarea { resize: vertical; }
 }
 
 /* ---------- calendar ---------- */
-:root { --cal-direct-bg: #0c0d09; --cal-direct-fg: #f1f2e6; --cal-channel-bg: #5e6144; --cal-channel-fg: #f1f2e6; --cal-manual-bg: #b4b6a8; --cal-manual-fg: #0c0d09; }
-:root[data-theme="dark"] { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #0c0d09; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #0c0d09; --cal-manual-bg: #45473a; --cal-manual-fg: #f1f2e6; }
+:root { --cal-direct-bg: #2a2c1b; --cal-direct-fg: #f1f2e6; --cal-channel-bg: #5e6144; --cal-channel-fg: #f1f2e6; --cal-manual-bg: #b4b6a8; --cal-manual-fg: #2a2c1b; }
+:root[data-theme="dark"] { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #2a2c1b; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #2a2c1b; --cal-manual-bg: #45473a; --cal-manual-fg: #f1f2e6; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #0c0d09; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #0c0d09; --cal-manual-bg: #45473a; --cal-manual-fg: #f1f2e6; }
+  :root:not([data-theme="light"]) { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #2a2c1b; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #2a2c1b; --cal-manual-bg: #45473a; --cal-manual-fg: #f1f2e6; }
 }
 h3 { font: 600 1rem/1.4 var(--sans); margin: 24px 0 10px; }
 h3:focus { outline: none; }
