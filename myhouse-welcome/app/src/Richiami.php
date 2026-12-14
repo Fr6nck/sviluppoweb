@@ -284,6 +284,7 @@ final class Richiami
         try { Listino::ripristinaInSospeso(); } catch (\Throwable $e) { Log::exception($e, 'listino: prezzi di prima'); }   // 9W · migrazione 074
         // Benvenuto: le prime guide degli ultimi giorni rimaste senza email (il primo tentativo non è partito).
         try { $fatte['online'] = Pagamenti::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email «La tua guida è online»'); }   // 9O: quelle non partite
+        try { $fatte['avvisi_noi'] = AvvisiNoi::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'avvisi a noi'); }   // 9Z: registrazioni e abbonamenti nuovi senza avviso
         try { $fatte['benvenuto'] = Benvenuto::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email di benvenuto'); }
         return $fatte;
     }

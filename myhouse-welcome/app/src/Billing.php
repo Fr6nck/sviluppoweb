@@ -160,7 +160,7 @@ final class Billing
     {
         $a = self::$attivati; $f = self::$sepaFalliti; self::$attivati = []; self::$sepaFalliti = [];
         ProgrammaPartner::dopoEvento();   // le email al partner (commissione nuova o stornata)
-        foreach (array_unique($a) as $oid) Pagamenti::emailOnline((int) $oid);
+        foreach (array_unique($a) as $oid) { Pagamenti::emailOnline((int) $oid); AvvisiNoi::abbonamento((int) $oid); }   // 9Z: e l'avviso «Nuovo abbonamento» a noi
         foreach (array_unique($f) as $oid) Pagamenti::emailSepaFallito((int) $oid);
     }
 

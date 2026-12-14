@@ -232,13 +232,16 @@ if (preg_match('#^/v1/subscriptions/([A-Za-z0-9_]+)$#', $percorso, $m)) {
     $rispondi($abbonamento($m[1]));
 }
 // 9D: la fattura imminente di un abbonamento (importo del prossimo addebito): la prova la scrive in stato['upcoming'][sub].
+// 9Z: come lo Stripe vero di oggi, la vecchia GET non c'è più; la fattura imminente si chiede con create_preview e «subscription».
 if ($metodo === 'GET' && $percorso === '/v1/invoices/upcoming') {
-    $sid = (string) ($_GET['subscription'] ?? '');
-    if (!isset($stato['upcoming'][$sid])) $rispondi(['error' => ['message' => 'No upcoming invoices for subscription: ' . $sid]], 404);
-    $rispondi(['object' => 'invoice', 'subscription' => $sid] + $stato['upcoming'][$sid]);
+    $rispondi(['error' => ['message' => 'This API method has been deprecated. Please use the Create Preview Invoice API instead: https://docs.stripe.com/api/invoices/create_preview']], 404);
 }
 // 9N: l'anteprima di una fattura (tools/verifica-stripe.php, rinnovo): prezzi del listino finto, coupon in cascata come Stripe.
 if ($metodo === 'POST' && $percorso === '/v1/invoices/create_preview') {
+    if (($sid = (string) ($corpo['subscription'] ?? '')) !== '') {
+        if (!isset($stato['upcoming'][$sid])) $rispondi(['error' => ['message' => 'No upcoming invoices for subscription: ' . $sid]], 404);
+        $rispondi(['object' => 'invoice', 'id' => 'upcoming_in_finta'] + $stato['upcoming'][$sid]);
+    }
     $sub = 0;
     foreach ((array) ($corpo['subscription_details']['items'] ?? []) as $voce) {
         $pr = $stato['listino'][(string) ($voce['price'] ?? '')] ?? null; $q = (int) ($voce['quantity'] ?? 1);

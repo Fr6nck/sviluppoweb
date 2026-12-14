@@ -253,6 +253,8 @@ $config = [
         'commerciale'     => $env('MHW_COMMERCIAL_EMAIL', 'commerciale@welcomemyhouse.it'),
         'newsletter'      => $env('MHW_NEWSLETTER_EMAIL', 'news@welcomemyhouse.it'),
         'amministrazione' => $env('MHW_BILLING_EMAIL', 'amministrazione@welcomemyhouse.it'),
+        // 9Z · Avvisi a noi: nuova registrazione e nuovo abbonamento. Vuoto = l'email assistenza.
+        'avvisi'          => $env('MHW_NOTIFY_EMAIL', ''),
     ],
 
     // 8B: gli indirizzi di partenza dei portali per le recensioni. Google cerca nome e città su Maps;
@@ -275,6 +277,9 @@ if (is_file(__DIR__ . '/config.local.php')) {
     $locale = require __DIR__ . '/config.local.php';
     if (is_array($locale)) $config = array_replace_recursive($config, $locale);
 }
+// 9Z · Il nome del mittente salvato prima del cambio di nome (9W) resta nel config.local.php del server, che gli aggiornamenti
+// non toccano: si legge con il nome nuovo. Un nome scelto dal titolare resta com'è.
+if (strcasecmp(trim((string) ($config['mail']['from_name'] ?? '')), 'MyHouse Welcome') === 0) $config['mail']['from_name'] = 'Welcome MyHouse';
 // Un indirizzo solo: il contatto dei documenti legali è quello dell'assistenza, se non è scritto a parte.
 if (($config['legal']['contact_email'] ?? '') === '') $config['legal']['contact_email'] = $config['contatti']['email'];
 return $config;

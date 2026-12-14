@@ -24,6 +24,9 @@ final class Support
     /** 9H · Fatture, ricevute, pagamenti, rinnovi e rimborsi. */
     public static function amministrazione(): string { return self::indirizzo('amministrazione'); }
 
+    /** 9Z · Dove arrivano gli avvisi a noi di nuova registrazione e nuovo abbonamento (AvvisiNoi): vuoto = l'email assistenza. */
+    public static function avvisi(): string { return self::indirizzo('avvisi'); }
+
     /** 9H · La frase delle email di pagamento: dove scrivere per fatture e pagamenti. */
     public static function fraseFatture(bool $en = false): string
     {

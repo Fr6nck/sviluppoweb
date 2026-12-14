@@ -621,11 +621,13 @@ final class Stripe
     /**
      * 9D · Quanto Stripe addebiterà al prossimo rinnovo (fattura imminente): [imponibile IVA esclusa, sconti, totale con IVA],
      * oppure null se Stripe non risponde (si usa il listino con gli sconti noti).
+     * 9Z · Si chiede con «create_preview»: la vecchia GET invoices/upcoming Stripe l'ha tolta (dalle versioni dell'API del
+     * 2025-03-31 risponde 404 «This API method has been deprecated») e in produzione l'importo veniva sempre dal listino.
      */
     public static function prossimaFattura(string $subscriptionId): ?array
     {
         try {
-            $inv = self::call('GET', 'invoices/upcoming', ['subscription' => $subscriptionId]);
+            $inv = self::call('POST', 'invoices/create_preview', ['subscription' => $subscriptionId]);
         } catch (\Throwable $e) { Log::exception($e, 'Stripe: fattura imminente'); return null; }
         $sconto = 0;
         foreach ((array) ($inv['total_discount_amounts'] ?? []) as $d) $sconto += (int) ($d['amount'] ?? 0);

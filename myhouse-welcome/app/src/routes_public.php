@@ -393,6 +393,7 @@ $registrati = function () use ($guard, $doveComincia, $salvaPiano, $codiceDalLin
             }
             Auth::sendVerification((int) $u['user_id']);
             MHW\RateLimit::hit('verifica-attesa:' . (int) $u['user_id'], 1, 60);
+            MHW\AvvisiNoi::dopoRegistrazione((int) $u['user_id']);   // 9Z: «Nuovo cliente registrato» a noi, a risposta chiusa
             if ($pvScelto) $salvaPiano(Auth::account(), (int) $u['user_id'], $pvScelto, $qScelta);
             // 7A: la guida si comincia dopo la conferma dell'email.
             if ($scelta && !$pvScelto) $_SESSION['dopo_conferma'] = $scelta;

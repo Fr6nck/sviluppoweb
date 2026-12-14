@@ -40,12 +40,13 @@ final class Impostazioni
             'novita.casa_fino'    => ['MHW_NOVITA_CASA_FINO', 'Segno «Novità» della galleria «La casa»: fino al', 'data', 'L\'ultimo giorno in cui il sito mostra «Novità» accanto a «La casa in foto» (schede dei piani, confronto, home, pannello). Vuoto = 60 giorni dall\'aggiornamento che ha portato la galleria. Per toglierlo subito scrivi una data passata.'],
             'partner.sconto'      => ['MHW_PARTNER_SCONTO', 'Sconto per i clienti del partner (%)', 'percento', 'Lo sconto per i proprietari che attivano con il codice del partner. Vuoto: la pagina dice «uno sconto» senza numero. I codici partner veri arrivano in una fase successiva.'],
         ],
-        // 9H · Gli indirizzi email del sito, uno per ogni cosa. Gli ultimi tre, vuoti, valgono l'email assistenza.
+        // 9H · Gli indirizzi email del sito, uno per ogni cosa. Tutti tranne il primo, vuoti, valgono l'email assistenza.
         'indirizzi' => [
             'contatti.email'           => ['MHW_CONTACT_EMAIL', 'Email assistenza', 'email', 'Assistenza clienti, domande, privacy e diritti GDPR, avvisi interni. Unico indirizzo nel piè di pagina pubblico; Reply-To di tutte le email, salvo quelle di pagamento e dei preventivi.'],
             'contatti.commerciale'     => ['MHW_COMMERCIAL_EMAIL', 'Email commerciale', 'email', 'Informazioni su MyHouse siti, preventivi, convenzioni. Riceve i preventivi e le risposte di «Anche il tuo sito»; Reply-To delle conferme dei preventivi e degli inviti. Vuota = l\'email assistenza.'],
             'contatti.newsletter'      => ['MHW_NEWSLETTER_EMAIL', 'Email newsletter', 'email', 'Mittente di newsletter e campagne (Brevo). Il sito non la usa per inviare. Vuota = l\'email assistenza.'],
             'contatti.amministrazione' => ['MHW_BILLING_EMAIL', 'Email amministrazione', 'email', 'Fatture, ricevute, pagamenti e rimborsi: Reply-To delle email di rinnovo, scadenza, cambio piano e rimborso, e avvisi a noi su pagamenti falliti e rimborsi. Vuota = l\'email assistenza.'],
+            'contatti.avvisi'          => ['MHW_NOTIFY_EMAIL', 'Email avvisi', 'email', 'Avvisi a noi: un\'email a ogni nuova registrazione e a ogni nuovo abbonamento (pagato, o attivato con un codice omaggio), con nome, struttura, piano e importo. Vuota = l\'email assistenza.'],
         ],
         'stripe' => [
             'stripe.secret_key'     => ['STRIPE_SECRET_KEY', 'Chiave segreta', 'secret', 'Stripe → Sviluppatori → Chiavi API. Comincia con sk_live_ (chiave segreta), rk_live_ (chiave con restrizioni, con i permessi elencati in DA-CONFIGURARE) o mk_live_; con _test_ per le prove. Dopo il salvataggio premi «Prova la connessione».'],
@@ -302,7 +303,7 @@ final class Impostazioni
                 if ($grezzo === '') { $effettivi[$percorso] = (string) self::valore($percorso); continue; }   // vuoto = resta com'è
             }
             // 9H · Commerciale, newsletter e amministrazione vuote sono una scelta (vale l'assistenza): si salvano vuote, non tornano al valore di serie.
-            if (in_array($percorso, ['contatti.commerciale', 'contatti.newsletter', 'contatti.amministrazione'], true) && $grezzo === '') { self::metti($nuovo, $percorso, ''); $effettivi[$percorso] = ''; continue; }
+            if (in_array($percorso, ['contatti.commerciale', 'contatti.newsletter', 'contatti.amministrazione', 'contatti.avvisi'], true) && $grezzo === '') { self::metti($nuovo, $percorso, ''); $effettivi[$percorso] = ''; continue; }
             $errore = match (true) {
                 $grezzo === '' => '',
                 $percorso === 'stripe.secret_key' && !preg_match('/^(sk|rk|mk)_(live|test)_[A-Za-z0-9_]{10,}$/', $grezzo) => 'La chiave segreta comincia con sk_live_, rk_live_ o mk_live_ (_test_ per le prove). Non usare la chiave pubblicabile pk_.',
@@ -521,7 +522,7 @@ final class Impostazioni
                     return self::provaIndirizzi(rtrim((string) Config::get('base_url'), '/'));
                 case 'indirizzi':
                     return [true, 'Assistenza: ' . Support::contatto() . ' · Commerciale: ' . Support::commerciale() . ' · Newsletter: ' . Support::newsletter()
-                                . ' · Amministrazione: ' . Support::amministrazione() . '. Mittente delle email: ' . (string) (Config::get('mail')['from'] ?? '') . '.'];
+                                . ' · Amministrazione: ' . Support::amministrazione() . ' · Avvisi: ' . Support::avvisi() . '. Mittente delle email: ' . (string) (Config::get('mail')['from'] ?? '') . '.'];
                 case 'giudizi':
                     $inHome = Vetrina::accese();   // 9L: le schede accese in «Le guide dei nostri host»
                     $aderiti = Giudizi::disponibili() ? (int) Db::val('SELECT COUNT(*) FROM accounts WHERE giudizio_adesione IS NOT NULL', [], 0) : 0;

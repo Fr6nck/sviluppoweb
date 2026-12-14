@@ -376,6 +376,13 @@ prova('Senza Termini nessun utente creato', !val("SELECT id FROM users WHERE ema
 $r = $anna->post('/registrati', ['piano' => pv('essential'), 'name' => 'Anna Prova', 'email' => 'anna@prova.test',
                                   'password' => 'AnnaProva123', 'termini' => '1', 'privacy' => '1']);
 prova('Fase 2 · registrazione con il piano → dritti al nome della struttura', $r['code'] === 302 && str_contains($r['loc'], '/pannello/nuova'), $r['loc']);
+// 9Z · L'avviso a noi «Nuovo cliente registrato»: di serie all'email assistenza, una volta sola, con il piano scelto e la scheda cliente.
+$nz9 = array_values(array_filter(array_map(fn($l) => json_decode($l, true), righePosta() ?: []), fn($m) => str_starts_with((string) ($m['subject'] ?? ''), 'Nuovo cliente registrato: Anna Prova')));
+prova('9Z · a ogni nuova registrazione un\'email a noi (di serie all\'assistenza): chi è, «deve ancora confermare», lingua, piano scelto, «Apri la scheda cliente»; una sola',
+      count($nz9) === 1 && ($nz9[0]['to'] ?? '') === 'assistenza@welcomemyhouse.it' && str_contains((string) $nz9[0]['text'], 'Anna Prova (anna@prova.test) ha appena creato un account su Welcome MyHouse.')
+      && str_contains((string) $nz9[0]['text'], 'Deve ancora confermare l\'email.') && str_contains((string) $nz9[0]['text'], 'Lingua: italiano') && str_contains((string) $nz9[0]['text'], 'Piano scelto: Essential')
+      && str_contains((string) $nz9[0]['text'], '/admin/cliente/' . (int) val("SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'anna@prova.test'"))
+      && (string) val("SELECT avviso_noi_at FROM users WHERE email = 'anna@prova.test'") !== '', json_encode($nz9, JSON_UNESCAPED_UNICODE));
 prova('…con il piano già salvato', (int) val("SELECT a.intended_package_version_id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'anna@prova.test'") === pv('essential'));
 $r = $anna->get('/pannello/nuova');
 prova('Fase 2 · «Piano Essential scelto · non paghi adesso · Cambia»', str_contains($r['body'], 'Piano <b>Essential</b>') && str_contains($r['body'], 'scelto · non paghi adesso')
@@ -406,7 +413,7 @@ $r = $vera->post("$PULITO/registrati", $dati7);
 prova('7A · registrata: «Controlla la tua email»', $r['code'] === 302 && str_ends_with($r['loc'], '/conferma-email'), $r['loc']);
 $lv = linkPosta('vera@prova.test', 'verifica');
 prova('7A · indirizzi puliti: il link di conferma è senza index.php', $lv !== '' && str_starts_with($lv, "$PULITO/verifica/") && !str_contains($lv, 'index.php'), $lv);
-$html7 = glob("$DOVE/app/storage/logs/email/*.html") ?: [];
+$html7 = glob("$DOVE/app/storage/logs/email/*-conferma-la-tua-email.html") ?: [];   // 9Z: l'ultima in assoluto è ora l'avviso a noi «Nuovo cliente registrato»
 $ultima = $html7 ? (string) file_get_contents(end($html7)) : '';
 prova('8A · l\'email in HTML: marchio come immagine (senza index.php), titolo e testo centrati, un bottone, link in chiaro, piede con P.IVA e link',
       preg_match('#<img src="cid:marchio" width="282" height="42" alt="Welcome MyHouse"#', $ultima) === 1   // 9C: il marchio viaggia dentro l'email
@@ -967,6 +974,14 @@ prova('Webhook firmato accettato (senza CSRF né sessione)', $r['code'] === 200 
 $sub = riga("SELECT * FROM subscriptions WHERE provider_subscription_id = 'sub_prova_anna'");
 prova('Abbonamento attivo con periodo e price', $sub && $sub['status'] === 'active' && $sub['current_period_end'] > gmdate('Y-m-d', strtotime('+360 days')) && $sub['provider_price_id'] === 'price_finto_annuale');
 prova('Ordine pagato', val('SELECT status FROM orders WHERE id = ?', [$ordine['id']]) === 'paid');
+// 9Z · L'avviso a noi «Nuovo abbonamento»: parte dopo la risposta a Stripe, una volta sola per ordine.
+$nzA9 = array_values(array_filter(array_map(fn($l) => json_decode($l, true), righePosta() ?: []), fn($m) => str_starts_with((string) ($m['subject'] ?? ''), 'Nuovo abbonamento: Essential')));
+prova('9Z · a ogni nuovo abbonamento pagato un\'email a noi: chi, piano e struttura, «Pagato: … + IVA», il rinnovo, codice cliente e pagamento, «Apri la scheda cliente»; una sola',
+      count($nzA9) === 1 && ($nzA9[0]['to'] ?? '') === 'assistenza@welcomemyhouse.it' && str_contains((string) $nzA9[0]['subject'], ' + IVA — Anna Prova')
+      && str_contains((string) $nzA9[0]['text'], 'Anna Prova (anna@prova.test) ha attivato il piano Essential per «')
+      && preg_match('/Pagato: [\d.,]+\x{00A0}€ \+ IVA/u', (string) $nzA9[0]['text']) === 1 && str_contains((string) $nzA9[0]['text'], 'Si rinnova il ')
+      && str_contains((string) $nzA9[0]['text'], 'Codice cliente: ') && str_contains((string) $nzA9[0]['text'], '/admin/cliente/' . $acc['id'])
+      && (string) val('SELECT avviso_noi_at FROM orders WHERE id = ?', [$ordine['id']]) !== '', json_encode($nzA9, JSON_UNESCAPED_UNICODE));
 prova('8J · l\'abbonamento ricorda chi acquista (dall\'ordine)', ($sub['acquirente'] ?? '') === 'impresa');
 $r = $admin->get('/admin/cliente/' . $acc['id']);
 prova('8J · Amministrazione → cliente: «Impresa o professionista» e l\'Accordo sul trattamento dei dati accettato', str_contains($r['body'], 'Impresa o professionista')
@@ -5460,6 +5475,19 @@ $fra30 = gmdate('Y-m-d\TH:i:s\Z', time() + 30 * 86400 + 1800);
 db()->prepare('UPDATE subscriptions SET current_period_end = ?, omaggio_fino = ? WHERE id = ?')->execute([$fra30, $fra30, $subI['id']]);
 $primaPosta = count(righePosta() ?: []); $cron();
 prova('9D · a 30 giorni, con gli avvisi disattivati, l\'email non parte (solo quella a 7 è dovuta)', count(array_filter(array_map(fn($l) => json_decode($l, true), array_slice(righePosta() ?: [], $primaPosta)), fn($m) => ($m['to'] ?? '') === 'ida9d@prova.test')) === 0);
+// 9Z · La fattura imminente si chiede a Stripe con create_preview (la GET invoices/upcoming non esiste più): l'importo che
+// l'host legge è quello di Stripe anche quando è diverso dal listino, e la vecchia chiamata non parte mai.
+$statoZ = json_decode((string) file_get_contents("$STRIPE_DIR/stato.json"), true);
+$statoZ['upcoming']['sub_ida9d'] = ['subtotal' => 12700, 'total_excluding_tax' => 10541, 'total' => 12860, 'total_discount_amounts' => [['amount' => 2159]]];
+file_put_contents("$STRIPE_DIR/stato.json", json_encode($statoZ));
+$accZ = $ida->get('/account')['body'];
+$richZ = richiesteStripe();
+prova('9Z · il prossimo addebito viene da Stripe con create_preview: in Account «poi 105,41 € + IVA l\'anno» (listino 127), mai la GET invoices/upcoming',
+      str_contains($accZ, "105,41\u{00A0}€ + IVA")
+      && count(array_filter($richZ, fn($x) => $x['percorso'] === '/v1/invoices/create_preview' && $x['metodo'] === 'POST' && (string) ($x['corpo']['subscription'] ?? '') === 'sub_ida9d')) >= 1
+      && count(array_filter($richZ, fn($x) => $x['percorso'] === '/v1/invoices/upcoming')) === 0, substr(strip_tags($accZ), 0, 300));
+$statoZ['upcoming']['sub_ida9d'] = ['subtotal' => 12700, 'total_excluding_tax' => 12700, 'total' => 15494, 'total_discount_amounts' => []];
+file_put_contents("$STRIPE_DIR/stato.json", json_encode($statoZ));
 db()->prepare("DELETE FROM email_optout WHERE account_id = ? AND kind = 'rinnovo'")->execute([$iacc]);
 $primaPosta = count(righePosta() ?: []); $cron();
 $m30 = array_values(array_filter(array_map(fn($l) => json_decode($l, true), array_slice(righePosta() ?: [], $primaPosta)), fn($m) => ($m['to'] ?? '') === 'ida9d@prova.test'))[0] ?? [];
@@ -9535,6 +9563,48 @@ $admin->post('/admin/blog/impostazioni', ['attivo' => '1', 'titolo' => 'Blog', '
 prova('…le impostazioni rifiutano autore vuoto e ora sbagliata (e non salvano niente)', $imp9y('attivo') === '0');
 $admin->post('/admin/blog/impostazioni', ['attivo' => '1', 'titolo' => 'Blog', 'titolo_en' => 'Blog', 'intro' => 'Idee per chi ospita.', 'intro_en' => 'Ideas for hosts.', 'autore' => 'Redazione Welcome MyHouse', 'per_pagina' => '9', 'giorno' => '2', 'ora' => '09:00', 'cta' => '1', 'indexnow' => '1']);
 prova('…riacceso, il blog torna', $imp9y('attivo') === '1' && $ospite->get('/blog/accogliere-ospiti-stranieri')['code'] === 200);
+
+// ================================================================= 9Z · AVVISI A NOI
+capitolo('9Z · Avvisi a noi: nuova registrazione e nuovo abbonamento');
+$tutta9z = fn(string $inizio) => array_values(array_filter(array_map(fn($l) => json_decode($l, true), righePosta() ?: []), fn($m) => str_starts_with((string) ($m['subject'] ?? ''), $inizio)));
+$fileLocale = "$DOVE/app/config.local.php";
+$prima9z = is_file($fileLocale) ? (string) file_get_contents($fileLocale) : null;
+$locale9z = is_file($fileLocale) ? (array) (static fn() => require $fileLocale)() : [];
+$imp9z = $admin->get('/admin/impostazioni')['body'];
+prova('9Z · 1 · Impostazioni → Indirizzi email: il campo «Email avvisi», che vuoto vale l\'email assistenza', str_contains($imp9z, 'name="contatti__avvisi"') && str_contains($imp9z, 'Email avvisi')
+      && str_contains($imp9z, 'a ogni nuova registrazione e a ogni nuovo abbonamento') && $php9('echo MHW\Support::avvisi();') === $php9('echo MHW\Support::contatto();') && $php9('echo MHW\Support::avvisi();') !== '');
+// L'indirizzo scelto nel pannello (config.local.php): la registrazione successiva avvisa lì, con il Reply-To al cliente.
+$locale9z['contatti'] = ['avvisi' => 'avvisi9z@prova.test'] + (array) ($locale9z['contatti'] ?? []);
+file_put_contents($fileLocale, '<?php return ' . var_export($locale9z, true) . ';');
+sleep(3);   // opcache del server di prova rilegge i file ogni 2 secondi
+db()->exec("DELETE FROM rate_limits WHERE bucket LIKE 'register:%'");
+$zeno = new Browser('zeno9z');
+$zeno->get('/registrati');
+$rz = $zeno->post('/registrati', ['name' => 'Zeno Avvisi', 'email' => 'zeno9z@prova.test', 'password' => 'ZenoProva123', 'termini' => '1']);
+$z9 = $tutta9z('Nuovo cliente registrato: Zeno Avvisi');
+prova('9Z · 2 · con «Email avvisi» impostata l\'avviso di registrazione arriva lì (non all\'assistenza), e «Rispondi» scrive al cliente',
+      $rz['code'] === 302 && count($z9) === 1 && ($z9[0]['to'] ?? '') === 'avvisi9z@prova.test' && str_contains((string) $z9[0]['text'], 'Zeno Avvisi (zeno9z@prova.test) ha appena creato un account')
+      && str_contains((string) $z9[0]['text'], 'Rispondi a questa email per scrivere a zeno9z@prova.test.') && str_contains($emlPer('avvisi9z@prova.test'), 'Reply-To: <zeno9z@prova.test>'), json_encode($z9, JSON_UNESCAPED_UNICODE));
+// La posta era giù: l'avviso non partito lo riprende il giro dei richiami, una volta sola.
+db()->prepare("UPDATE users SET avviso_noi_at = NULL WHERE email = 'zeno9z@prova.test'")->execute();
+$c9z = $cron(); $dopo1 = count($tutta9z('Nuovo cliente registrato: Zeno Avvisi'));
+$cron(); $dopo2 = count($tutta9z('Nuovo cliente registrato: Zeno Avvisi'));
+prova('9Z · 3 · un avviso non partito lo riprende il giro dei richiami (registrazioni e abbonamenti degli ultimi 2 giorni), e non lo ripete',
+      ($c9z['email']['avvisi_noi'] ?? 0) >= 1 && $dopo1 === 2 && $dopo2 === 2 && (string) val("SELECT avviso_noi_at FROM users WHERE email = 'zeno9z@prova.test'") !== '', json_encode($c9z['email'] ?? null));
+// Una volta sola per ordine; mai per gli account della dimostrazione; i rinnovi e i cambi di piano non avvisano.
+$ord9z = (int) val("SELECT id FROM orders WHERE status = 'paid' AND kind = 'new' AND provider = 'stripe' AND avviso_noi_at IS NOT NULL ORDER BY id");
+$cambio9z = (int) val("SELECT id FROM orders WHERE status = 'paid' AND kind <> 'new' ORDER BY id");
+prova('9Z · 4 · un ordine già avvisato non avvisa due volte; un cambio di piano non avvisa; nessun avviso per gli account della dimostrazione (@esempio.it)',
+      $ord9z > 0 && $php9('echo (int) MHW\AvvisiNoi::abbonamento(' . $ord9z . ');') === '0'
+      && ($cambio9z === 0 || ($php9('echo (int) MHW\AvvisiNoi::abbonamento(' . $cambio9z . ');') === '0' && (string) val('SELECT avviso_noi_at FROM orders WHERE id = ?', [$cambio9z]) === ''))
+      && count(array_filter(array_merge($tutta9z('Nuovo cliente registrato'), $tutta9z('Nuovo abbonamento')), fn($m) => str_contains((string) $m['text'], '@esempio.it)'))) === 0);
+// Il nome del mittente salvato prima del cambio di nome resta nel config.local.php del server: si legge con il nome nuovo.
+file_put_contents($fileLocale, '<?php return ' . var_export(['mail' => ['from_name' => 'MyHouse Welcome']] + $locale9z, true) . ';');
+$nome9z = $php9('echo MHW\\Config::get("mail")["from_name"];');
+file_put_contents($fileLocale, '<?php return ' . var_export(['mail' => ['from_name' => 'Casa Mia Guide']] + $locale9z, true) . ';');
+prova('9Z · 5 · il nome del mittente «MyHouse Welcome» rimasto nelle impostazioni del server si legge «Welcome MyHouse»; un nome scelto dal titolare resta com\'è',
+      $nome9z === 'Welcome MyHouse' && $php9('echo MHW\\Config::get("mail")["from_name"];') === 'Casa Mia Guide', $nome9z);
+if ($prima9z === null) @unlink($fileLocale); else file_put_contents($fileLocale, $prima9z);
 
 // ================================================================= RIEPILOGO
 $finito = true; echo implode("\n", $esiti), "\n\n";

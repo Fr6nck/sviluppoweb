@@ -394,6 +394,15 @@ Sul sito, **Amministrazione → Impostazioni → Indirizzi email**: i quattro ca
 9. **Codici sconto**: «Valido fino al» è ora già compilato con il 31 dicembre; cambialo se serve.
 10. Restano in italiano (per ora): l'email d'invito all'amico e le email scritte dall'amministrazione al cliente (rinnovo fermato, cambio piano, rimborso, password provvisoria).
 
+## 4af. 9Z (14 dicembre): avvisi a noi e controllo della piattaforma
+
+1. **Installa questa versione con l'aggiornatore in due file** (`aggiorna-welcomemyhouse.php` e `aggiorna-welcomemyhouse.zip`, da caricare così come sono in `domains/welcomemyhouse.it/public_html`, accanto a `index.php`; poi si apre l'indirizzo con la chiave e si preme «Aggiorna adesso»). Oltre al programma nuovo, mette da parte gli avanzi di ottobre ancora raggiungibili dal web (`LEGGIMI.md`, `src/`, `views/`, `lang/`, `migrations/`, `tools/`, `config.php`, `config.local.esempio.php`). La migrazione 076 passa da sola alla prima apertura del sito.
+2. **Email avvisi**: Amministrazione → Impostazioni → Indirizzi email → «Email avvisi». Vuota (di serie) = l'email assistenza: lì arrivano «Nuovo cliente registrato» e «Nuovo abbonamento». Per riceverli altrove scrivi un altro indirizzo (una casella o un alias che esiste davvero) e salva.
+3. **Controlla che esistano le caselle** `amministrazione@welcomemyhouse.it` e `commerciale@welcomemyhouse.it` (o gli alias verso l'assistenza): sono i valori di serie di «Email amministrazione» (avvisi di pagamento non riuscito e di rimborso, Reply-To delle email di pagamento) e di «Email commerciale» (richieste di preventivo, risposte di «Anche il tuo sito»). Se non esistono, quegli avvisi tornano indietro: creale su Hostinger, oppure svuota i due campi in Impostazioni (vuoti = l'email assistenza).
+4. **Nome del mittente**: in Impostazioni → Posta in uscita era rimasto «MyHouse Welcome»; da questa versione le email partono comunque come «Welcome MyHouse». Se apri la pagina e salvi, resta scritto il nome nuovo.
+5. **Prova**: registra un account di prova con un tuo indirizzo → entro pochi secondi arriva «Nuovo cliente registrato». Poi eliminalo da Amministrazione → Clienti (account di prova).
+6. **Da sapere (registri del server, nessuna azione)**: gli errori «Stripe: fattura imminente» spariscono con questa versione; «fatture del cliente: No such customer» compare quando apri la scheda di un cliente il cui cliente Stripe era stato creato con le chiavi di prova (ottobre): non blocca niente.
+
 ## 4ae. 9Y (30 novembre): il Blog
 
 Niente di obbligatorio: la migrazione 075 crea le tabelle al primo accesso. Il blog parte **vuoto** e non compare nel menu finché non pubblichi il primo articolo.
