@@ -29,12 +29,19 @@ $canonical = $page ? $app->baseUrl() . route($page) : null;
 <link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= e($app->basePath) ?>/assets/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
+<script src="<?= e(asset('js/intro.js')) ?>"></script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
 <?php if ($page === 'home' || $page === 'apartment'): ?><script type="application/ld+json"><?= $view->partial('jsonld', ['app' => $app, 'unit' => $unit]) ?></script>
 <?php endif; ?>
 </head>
 <body class="page-<?= e($page ?? 'error') ?>">
 <a class="skip" href="#main"><?= e(t('common.skip')) ?></a>
+<?php /* Opening sheet and page-transition sheet. Decoration only: hidden unless intro.js or site.js asks for it. */ ?>
+<div class="preloader" aria-hidden="true">
+  <p class="preloader__name split"><?= split_text('Anfiteatro Romano') ?></p>
+  <span class="preloader__line"></span>
+  <p class="preloader__sub split"><?= split_text('Assisi') ?></p>
+</div>
 <?= $view->partial('header', ['app' => $app, 'page' => $page]) ?>
 <main id="main" tabindex="-1">
 <?= $content ?>

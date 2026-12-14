@@ -461,10 +461,37 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 
 /* Page to page: the old page lets go upwards, the new one settles in. Browsers without it just load the page. */
 @view-transition { navigation: auto; }
-::view-transition-old(root) { animation: vt-out .32s var(--ease) both; }
-::view-transition-new(root) { animation: vt-in .6s var(--ease) both; }
-@keyframes vt-out { to { opacity: 0; transform: translateY(-14px); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(22px); } }
+/* One gesture for the whole site: a brick sheet travels upwards. The page you leave is taken away from the bottom,
+   the brick shows for a moment, the new page is uncovered the same way. */
+::view-transition { background: var(--band, #9c3f2a); }
+::view-transition-old(root) { animation: vt-out .5s cubic-bezier(.7, 0, .3, 1) both; }
+::view-transition-new(root) { animation: vt-in .8s var(--ease) .38s both; }
+@keyframes vt-out { to { clip-path: inset(0 0 100% 0); transform: translateY(-6vh); } }
+@keyframes vt-in { from { clip-path: inset(100% 0 0 0); transform: translateY(8vh); } to { clip-path: inset(0); transform: none; } }
+
+/* The sheet itself, for the two moments the browser cannot do alone: the first page of a visit (with the name),
+   and page changes in browsers without view transitions (plain sheet, driven by site.js). Never in the way:
+   it takes no clicks and is not there at all unless a script has asked for it. */
+.preloader { display: none; position: fixed; inset: 0; z-index: 200; pointer-events: none; background: var(--band); color: var(--cream); place-content: center; justify-items: center; gap: clamp(14px, 2vw, 26px); padding: var(--pad); text-align: center; }
+.intro .preloader, .arrive .preloader, .leaving .preloader { display: grid; }
+.preloader p { margin: 0; }
+.preloader__name { font: 400 clamp(2.2rem, 8.4vw, 8rem)/1 var(--display); letter-spacing: -.05em; }
+.preloader__name .split__mask:first-child .split__part::first-letter { text-transform: none; }
+.preloader__sub { font: 500 var(--fs-small)/1 var(--sans); letter-spacing: .32em; text-transform: uppercase; }
+.preloader__sub .split__part { animation-delay: .5s; }
+.preloader__line { display: block; width: min(320px, 56vw); height: 1px; background: currentColor; transform-origin: left; animation: line-draw 1.25s var(--ease) .15s both; }
+@keyframes line-draw { from { transform: scaleX(0); } }
+.intro .preloader { animation: sheet-lift .95s cubic-bezier(.7, 0, .2, 1) 1.5s both; }
+.intro .preloader > * { animation: name-leave .6s cubic-bezier(.7, 0, .3, 1) 1.35s both; }
+.intro .preloader > .preloader__line { animation: line-draw 1.25s var(--ease) .15s both, name-leave .6s cubic-bezier(.7, 0, .3, 1) 1.35s forwards; }
+@keyframes name-leave { to { transform: translateY(-40px); } }
+@keyframes sheet-lift { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+.arrive .preloader > *, .leaving .preloader > * { display: none; }
+.arrive .preloader { animation: sheet-lift .8s var(--ease) .06s both; }
+.leaving .preloader { animation: sheet-cover .45s cubic-bezier(.7, 0, .3, 1) both; }
+@keyframes sheet-cover { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+/* While the sheet is down, the page's own opening waits behind it. */
+.intro-wait main *, .intro-wait main *::before, .intro-wait main *::after { animation-play-state: paused !important; }
 
 /* Words that rise from behind a mask (hero sentence, the name). The mask is taller than the line so tails are not cut. */
 .split__mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0 .04em .14em; margin: 0 -.04em -.14em; }

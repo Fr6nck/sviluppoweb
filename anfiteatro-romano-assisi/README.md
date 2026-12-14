@@ -18,7 +18,11 @@ All rules are at the end of `public/assets/css/site.css` ("Motion" block); the s
 - **Scrolling**: texts rise in sequence, photographs are uncovered from the top ("curtain"), list rules draw
   themselves; the opening photograph moves slower than the page.
 - **Header**: leaves while reading down, returns at the first move up; a hairline shows how far the page has gone.
-- **Page to page**: a soft hand-over (View Transitions) where the browser offers it, a normal load elsewhere.
+- **First page of a visit**: a brick sheet with the name ("preloader", `.preloader` in `views/layout.php`), then the
+  sheet lifts and the page's own opening starts. Once per tab, decided before the first paint by
+  `public/assets/js/intro.js` (two flags in `sessionStorage`, no cookie). It never takes clicks.
+- **Page to page**: the same brick sheet travels upwards between two pages. Browsers with View Transitions do it
+  alone (CSS only); the others get the same gesture from `site.js` (`leaving` → `arrive`). Back/forward is instant.
 - **Menu, gallery, questions**: animated opening and closing; in the gallery a photo arrives from the side asked for.
 - **Details**: underlines that redraw, buttons that answer a press, the field line filling on focus, list rows
   stepping back around the one under the pointer.

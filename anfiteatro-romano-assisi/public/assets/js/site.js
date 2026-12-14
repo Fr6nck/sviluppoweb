@@ -203,6 +203,30 @@
     }
   }
 
+  /* Page changes where the browser has no view transitions of its own: the brick sheet rises, then the next page
+     (see intro.js) starts covered and is uncovered. Only plain clicks on our own pages; anything else is left alone. */
+  if (!reduced && !('CSSViewTransitionRule' in window)) {
+    var root = document.documentElement;
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+      var link = event.target.closest ? event.target.closest('a[href]') : null;
+      if (!link || link.target || link.hasAttribute('download') || link.origin !== window.location.origin) { return; }
+      if (link.pathname === window.location.pathname && link.search === window.location.search) { return; } // same page: anchors
+      if (/^\/admin|\.[a-z0-9]{2,5}$/i.test(link.pathname)) { return; } // owner area and files have no sheet waiting
+      try { window.sessionStorage.setItem('veil', '1'); } catch (e) { return; }
+      event.preventDefault();
+      root.classList.add('leaving');
+      window.setTimeout(function () { window.location.href = link.href; }, 440);
+    });
+    // Coming back with the browser's Back button restores the page as it was left: take the sheet off again.
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) {
+        root.classList.remove('leaving');
+        try { window.sessionStorage.removeItem('veil'); } catch (e) { /* nothing to clean */ }
+      }
+    });
+  }
+
   /* Pointer-only extras: any-side fill, magnetic button, cursor label. Never on touch, never with reduced motion. */
   if (finePointer && !reduced) {
     $$('[data-fill]').forEach(function (button) {
