@@ -153,3 +153,18 @@ function icon(string $name): string
     ];
     return '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ($shapes[$name] ?? '') . '</svg>';
 }
+
+/**
+ * Wraps each word (or letter) in two spans so the style sheet can raise them one after the other from behind a mask.
+ * Done here, not in a script: the text is already split when the page arrives, so nothing jumps.
+ * Words stay separated by real spaces, so screen readers and copy-paste read the sentence as written.
+ */
+function split_text(string $text, bool $letters = false): string
+{
+    $parts = $letters ? mb_str_split($text) : preg_split('/\s+/u', trim($text));
+    $out = [];
+    foreach ($parts as $part) {
+        $out[] = $part === ' ' ? ' ' : '<span class="split__mask"><span class="split__part">' . e($part) . '</span></span>';
+    }
+    return implode($letters ? '' : ' ', $out);
+}

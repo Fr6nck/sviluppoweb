@@ -34,7 +34,7 @@
         <div><dt class="micro"><?= e(t('footer.address')) ?></dt><dd><?= val($app->setting('address.street')) ?></dd></div>
         <div><dt class="micro"><?= e(t('contact.email')) ?></dt><dd><?= $c['email'] ? '<a href="mailto:' . e($c['email']) . '">' . e($c['email']) . '</a>' : tbc() ?> · <a class="link" href="<?= e(route('contact')) ?>"><?= e(t('common.write_us')) ?></a></dd></div>
       </dl>
-      <p class="site-footer__word" aria-hidden="true">Anfiteatro Romano</p>
+      <p class="site-footer__word split reveal" aria-hidden="true"><?= split_text('Anfiteatro Romano') ?></p>
       <div class="site-footer__legal">
         <p>© <?= date('Y') ?> <?= e($app->setting('name')) ?> · <?= e(t('footer.cin')) ?> <?= e($app->setting('legal.cin')) ?></p>
         <p><?= e(t('footer.legal_name')) ?>: <?= val($app->setting('legal_name')) ?> · <?= e(t('footer.tax_id')) ?>: <?= val($app->setting('tax_id')) ?></p>

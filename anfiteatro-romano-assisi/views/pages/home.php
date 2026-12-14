@@ -5,7 +5,7 @@
   <div class="wrap hero__top">
     <div>
       <p class="micro hero__kicker"><?= e(t('home.kicker')) ?></p>
-      <h1 class="display-xl hero__title"><?= e(t('home.hero_l1')) ?> <?= e(t('home.hero_l2')) ?></h1>
+      <h1 class="display-xl hero__title split"><?= split_text(t('home.hero_l1') . ' ' . t('home.hero_l2')) ?></h1>
     </div>
     <div class="hero__side">
       <p class="brace"><?= e(t('home.hero_tag')) ?></p>
@@ -14,7 +14,7 @@
     </div>
   </div>
   <?php // The name, carved large at the foot of the photograph. Decorative: the heading above says what the page is. ?>
-  <p class="hero__word" aria-hidden="true">Anfiteatro Romano</p>
+  <p class="hero__word split" aria-hidden="true" data-drift><?= split_text('Anfiteatro Romano') ?></p>
 </section>
 
 <section class="cover section--bone">
@@ -40,11 +40,11 @@
 <section class="band section--ink" aria-labelledby="band-title">
   <div class="band__text">
     <h2 class="micro" id="band-title"><?= e(t('home.marquee_sr')) ?></h2>
-    <ul class="band__list">
+    <ul class="band__list" data-dim>
       <?php foreach ($app->translator()->raw('home.marquee') as $word): ?><li class="reveal"><?= e($word) ?></li><?php endforeach; ?>
     </ul>
   </div>
-  <div class="band__photo"><?= picture(slot('apartment.detail1'), alt(slot('apartment.detail1')), '(min-width: 992px) 58vw, 100vw') ?></div>
+  <div class="band__photo reveal"><?= picture(slot('apartment.detail1'), alt(slot('apartment.detail1')), '(min-width: 992px) 58vw, 100vw') ?></div>
 </section>
 
 <section class="section section--bone feature">

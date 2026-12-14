@@ -7,6 +7,22 @@ everything and a roman display face for the name only, square edges, underlined 
 that are a label and a line, photographs of unequal size with a lot of air. Only the visual language is taken:
 logo, texts, photos and code are this project's own.
 
+### Motion
+
+Motion is one more layer on top of a page that is already complete: with no script, or with "reduce motion" set on
+the device, the site is the same and still. Only `transform`, `opacity` and `clip-path` move (no layout jumps).
+All rules are at the end of `public/assets/css/site.css` ("Motion" block); the script part is in `site.js`.
+
+- **Opening**: the photograph settles, the sentence rises word by word from behind a mask (`split_text()` in
+  `helpers.php`), then the side text and the name.
+- **Scrolling**: texts rise in sequence, photographs are uncovered from the top ("curtain"), list rules draw
+  themselves; the opening photograph moves slower than the page.
+- **Header**: leaves while reading down, returns at the first move up; a hairline shows how far the page has gone.
+- **Page to page**: a soft hand-over (View Transitions) where the browser offers it, a normal load elsewhere.
+- **Menu, gallery, questions**: animated opening and closing; in the gallery a photo arrives from the side asked for.
+- **Details**: underlines that redraw, buttons that answer a press, the field line filling on focus, list rows
+  stepping back around the one under the pointer.
+
 ## Run it locally
 
 ```bash
