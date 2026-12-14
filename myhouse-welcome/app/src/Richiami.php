@@ -37,13 +37,14 @@ final class Richiami
                          'conferma' => 'il promemoria sulla conferma dell\'email', 'pagamento' => 'il promemoria sul pagamento',
                          'parere' => 'la domanda su cosa ti ha fermato',
                          'giudizio' => 'la richiesta di un giudizio su Welcome MyHouse', 'benvenuto' => 'l\'email di benvenuto',
+                         'iscrizione' => 'l\'email di benvenuto',   // 9Z: il benvenuto alla conferma dell'email (Benvenuto::iscrizione)
                          'sconti' => 'l\'email sugli sconti del rinnovo',
                          'bozza7' => 'le email sulla guida in bozza', 'bozza21' => 'le email sulla guida in bozza', 'bozza' => 'le email sulla guida in bozza',
                          'assistente' => 'le email sul Concierge AI'];   // con l'articolo: «Non vuoi più ricevere …?»
     /** Le risposte a un clic di «Cosa ti ha fermato?» (7A). */
     public const MOTIVI = ['prezzo' => 'Il prezzo', 'tempo' => 'Non ho avuto tempo', 'funzione' => 'Mi mancava una funzione', 'altro' => 'Altro'];
     /** I richiami del percorso: uno per volta, mai due a meno di due giorni l'uno dall'altro (7A). */
-    private const PERCORSO = ['arrivo', 'sezioni', 'pubblica', 'bozza7', 'bozza21', 'conferma', 'pagamento', 'parere'];
+    private const PERCORSO = ['arrivo', 'sezioni', 'pubblica', 'bozza7', 'bozza21', 'conferma', 'pagamento', 'parere', 'iscrizione'];   // 9Z: anche dopo il benvenuto alla conferma si aspettano 2 giorni
     /** 9Q · I rifiuti che fermano un tipo: le due email sulla bozza si fermano insieme («bozza»), anche con il vecchio «pubblica». */
     private const RIFIUTI = ['bozza7' => ['bozza', 'bozza7', 'bozza21', 'pubblica'], 'bozza21' => ['bozza', 'bozza7', 'bozza21', 'pubblica']];
     private const OGNI = 900;   // secondi tra un controllo e l'altro
@@ -131,7 +132,7 @@ final class Richiami
                          [$iso($t - $giorno), $iso($t - (Bozze::GIORNI['bozza21'] + Bozze::FINESTRA) * $giorno), '%@' . Demo::DOMINIO]);
         foreach ($bozze as $p) {
             if (in_array((int) $p['id'], Entitlements::lockedIds((int) $p['acc_id']), true)) continue;
-            if (empty($p['email_verified_at']) || self::recente((int) $p['acc_id'], $t, ['conferma', 'pagamento', 'parere'])) continue;   // c'è già il richiamo giusto
+            if (empty($p['email_verified_at']) || self::recente((int) $p['acc_id'], $t, ['conferma', 'pagamento', 'parere', 'iscrizione'])) continue;   // c'è già il richiamo giusto (9Z: o il benvenuto di meno di 2 giorni fa)
             $eta = ($t - (int) strtotime((string) $p['created_at'])) / $giorno;
             $tipo = null;
             if ($eta < 3) { if (self::arrivoVuoto($p)) $tipo = 'arrivo'; }
@@ -286,6 +287,7 @@ final class Richiami
         try { $fatte['online'] = Pagamenti::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email «La tua guida è online»'); }   // 9O: quelle non partite
         try { $fatte['avvisi_noi'] = AvvisiNoi::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'avvisi a noi'); }   // 9Z: registrazioni e abbonamenti nuovi senza avviso
         try { $fatte['benvenuto'] = Benvenuto::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email di benvenuto'); }
+        try { $fatte['iscrizione'] = Benvenuto::iscrizioniRecenti($t); } catch (\Throwable $e) { Log::exception($e, 'benvenuto alla conferma'); }   // 9Z: quelli non partiti alla conferma
         return $fatte;
     }
 
@@ -643,7 +645,7 @@ final class Richiami
     }
 
     /** Le email di servizio: partono una volta sola e non si disattivano (niente «non mandarmene più»). */
-    private const SERVIZIO = ['benvenuto'];
+    private const SERVIZIO = ['benvenuto', 'iscrizione'];
 
     /**
      * Manda una volta sola: prima si scrive il registro (indice unico), poi l'email.

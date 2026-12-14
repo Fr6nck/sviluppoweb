@@ -96,6 +96,11 @@ final class Browser
         if ($metodo === 'POST' && $p === '/registrati' && self::$confermaAutomatica && $r['code'] === 302 && str_ends_with($r['loc'], '/conferma-email')
             && ($l = linkPosta(mb_strtolower(trim((string) $data['email'])), 'verifica')) !== '') {
             $r = $this->get(substr($l, strpos($l, '/verifica/')));
+            // 9Z · La conferma fa partire il benvenuto al cliente («iscrizione»), che conta nella regola «mai due email a meno
+            // di due giorni». Le prove dei richiami simulano i giorni spostando le date: qui il benvenuto si considera di 4
+            // giorni prima, come se l'account fosse stato confermato allora. La regola ha la sua prova nel capitolo 9Z.
+            db()->prepare("UPDATE email_log SET sent_at = ? WHERE kind = 'iscrizione' AND account_id IN (SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = ?)")
+                ->execute([gmdate('Y-m-d\TH:i:s\Z', time() - 4 * 86400), mb_strtolower(trim((string) $data['email']))]);
         }
         return $r;
     }
@@ -6817,7 +6822,9 @@ capitolo('9N · verifiche 1, 2, 5, 7, 10: sconto unico sul rinnovo, solo chi ade
 $c9n = fn(string $codice) => trim((string) shell_exec('php -r ' . escapeshellarg($php . 'MHW\Config::sovrascrivi("inviti", ["attivi" => true] + (array) (MHW\Config::get("inviti") ?? [])); ' . $codice) . ' 2>&1'));
 $cliente9n = function (string $nome, string $email): int {
     $ora = gmdate('Y-m-d\TH:i:s\Z');
-    db()->prepare("INSERT INTO users (email, password_hash, name, role, created_at, email_verified_at) VALUES (?, ?, ?, 'host', ?, ?)")->execute([$email, password_hash('Prova9N-2026', PASSWORD_DEFAULT), $nome, $ora, $ora]);
+    // 9Z · Clienti che ci sono già: l'email risulta confermata da 5 giorni, così il giro dei richiami non manda loro il
+    // benvenuto alla conferma (vale per chi ha confermato negli ultimi 2 giorni).
+    db()->prepare("INSERT INTO users (email, password_hash, name, role, created_at, email_verified_at) VALUES (?, ?, ?, 'host', ?, ?)")->execute([$email, password_hash('Prova9N-2026', PASSWORD_DEFAULT), $nome, $ora, gmdate('Y-m-d\TH:i:s\Z', time() - 5 * 86400)]);
     db()->prepare('INSERT INTO accounts (user_id, name, created_at) VALUES (?, ?, ?)')->execute([(int) db()->lastInsertId(), $nome, $ora]);
     return (int) db()->lastInsertId();
 };
@@ -9598,6 +9605,40 @@ prova('9Z · 4 · un ordine già avvisato non avvisa due volte; un cambio di pia
       $ord9z > 0 && $php9('echo (int) MHW\AvvisiNoi::abbonamento(' . $ord9z . ');') === '0'
       && ($cambio9z === 0 || ($php9('echo (int) MHW\AvvisiNoi::abbonamento(' . $cambio9z . ');') === '0' && (string) val('SELECT avviso_noi_at FROM orders WHERE id = ?', [$cambio9z]) === ''))
       && count(array_filter(array_merge($tutta9z('Nuovo cliente registrato'), $tutta9z('Nuovo abbonamento')), fn($m) => str_contains((string) $m['text'], '@esempio.it)'))) === 0);
+// 6 · Il benvenuto al cliente alla conferma dell'email («La tua guida comincia da qui»): prima chi confermava e non creava
+// subito la struttura non riceveva più niente.
+Browser::$confermaAutomatica = false;
+db()->exec("DELETE FROM rate_limits WHERE bucket LIKE 'register:%'");
+$tina = new Browser('tina9z');
+$tina->get('/registrati?piano=' . pv('plus'));
+$tina->post('/registrati', ['piano' => pv('plus'), 'name' => 'Tina Benvenuta', 'email' => 'tina9z@prova.test', 'password' => 'TinaProva1234', 'termini' => '1']);
+Browser::$confermaAutomatica = true;
+$primaT = count($posta('tina9z@prova.test'));   // solo «Conferma la tua email»
+$lt = linkPosta('tina9z@prova.test', 'verifica');
+$rt = $tina->get(substr($lt, (int) strpos($lt, '/verifica/')));
+$mt = $posta('tina9z@prova.test'); $bt = end($mt) ?: [];
+$tina->get(substr($lt, (int) strpos($lt, '/verifica/')));   // il link riaperto non manda niente
+$accT = (int) val("SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'tina9z@prova.test'");
+prova('9Z · 6 · alla conferma dell\'email il cliente riceve «La tua guida comincia da qui»: il benvenuto, «la crei e la provi gratis, paghi solo quando la pubblichi», i tre passi, il bottone per il pannello; una volta sola, senza «Non mandarmene più»',
+      $primaT === 1 && $lt !== '' && $rt['code'] === 302 && count($mt) === 2 && count($posta('tina9z@prova.test')) === 2
+      && ($bt['subject'] ?? '') === 'La tua guida comincia da qui — Welcome MyHouse' && str_contains((string) $bt['text'], 'Ciao Tina, ti diamo il benvenuto in Welcome MyHouse.')
+      && str_contains((string) $bt['text'], 'la guida la crei e la provi gratis, paghi solo quando la pubblichi.') && str_contains((string) $bt['text'], "Come cominciare:\n1. Inserisci la struttura")
+      && str_contains((string) $bt['text'], '3. Quando è pronta, pubblicala') && str_contains((string) $bt['text'], 'Prepara la tua guida: ') && str_contains((string) $bt['text'], '/pannello')
+      && !str_contains((string) $bt['text'], '/email/stop/') && (int) val("SELECT COUNT(*) FROM email_log WHERE account_id = ? AND kind = 'iscrizione'", [$accT]) === 1, json_encode($bt, JSON_UNESCAPED_UNICODE));
+// 7 · Conta nella regola dei due giorni: il promemoria sul check-in (struttura di 2 giorni, arrivo vuoto) aspetta, poi parte.
+$tina->modulo('/pannello/nuova', '/pannello/nuova', ['name' => 'Casa Tina', 'city' => 'Gubbio']);
+$tpid = (int) val("SELECT id FROM properties WHERE name = 'Casa Tina'");
+db()->prepare('UPDATE properties SET created_at = ? WHERE id = ?')->execute([gmdate('Y-m-d\TH:i:s\Z', time() - 2 * 86400 - 600), $tpid]);
+$cron(); $nT1 = count($posta('tina9z@prova.test'));
+db()->prepare("UPDATE email_log SET sent_at = ? WHERE account_id = ? AND kind = 'iscrizione'")->execute([gmdate('Y-m-d\TH:i:s\Z', time() - 3 * 86400), $accT]);
+$cT = $cron(); $mT2 = $posta('tina9z@prova.test'); $uT = end($mT2) ?: [];
+prova('9Z · 7 · il benvenuto conta nella regola «mai due email a meno di due giorni»: il promemoria sul check-in aspetta, e parte quando i due giorni sono passati',
+      $tpid > 0 && $nT1 === 2 && count($mT2) === 3 && ($cT['email']['arrivo'] ?? 0) >= 1 && str_contains((string) ($uT['subject'] ?? ''), 'Come si entra a Casa Tina?'), $nT1 . ' · ' . count($mT2) . ' · ' . json_encode($cT['email'] ?? null));
+// 8 · In inglese, con il codice omaggio, e a chi non spetta.
+$en9z = $php9('$t = MHW\\Benvenuto::testoIscrizione("en"); $o = MHW\\Benvenuto::testoIscrizione("it", true); echo $t[0], "|", (int) str_contains($t[1], "you pay only when you publish it"), "|", (int) str_contains($o[1], "paghi"), "|", (int) str_contains($o[1], "la crei e la provi gratis.");');
+$accOnline = (int) val("SELECT p.account_id FROM properties p JOIN accounts a ON a.id = p.account_id JOIN users u ON u.id = a.user_id WHERE p.status = 'published' AND p.is_demo = 0 AND u.email LIKE '%@prova.test' ORDER BY p.id");
+prova('9Z · 8 · in inglese per chi ha il pannello in inglese («Your guide starts here»); con un codice omaggio non si parla di pagare; chi ha già una guida online, o ha già avuto il benvenuto, non lo riceve',
+      $en9z === 'Your guide starts here|1|0|1' && $accOnline > 0 && $php9('echo (int) MHW\\Benvenuto::iscrizione(' . $accOnline . '), (int) MHW\\Benvenuto::iscrizione(' . $accT . ');') === '00', $en9z);
 // Il nome del mittente salvato prima del cambio di nome resta nel config.local.php del server: si legge con il nome nuovo.
 file_put_contents($fileLocale, '<?php return ' . var_export(['mail' => ['from_name' => 'MyHouse Welcome']] + $locale9z, true) . ';');
 $nome9z = $php9('echo MHW\\Config::get("mail")["from_name"];');

@@ -6,7 +6,7 @@ use MHW\{Support, Richiami, Csrf};
 $title = 'Richiami';
 $nomi = ['arrivo' => 'Check-in da compilare', 'sezioni' => 'Sezioni da aggiungere', 'pubblica' => 'Guida da pubblicare', 'rinnovo' => 'Rinnovo in arrivo',
          'scadenza' => 'Scadenza', 'eventi' => 'Eventi passati', 'inviti' => 'Inviti', 'conferma' => 'Email da confermare', 'pagamento' => 'Pagamento da riprendere',
-         'parere' => 'Cosa ti ha fermato?', 'giudizio' => 'Richiesta di giudizio', 'benvenuto' => 'Benvenuto',
+         'parere' => 'Cosa ti ha fermato?', 'giudizio' => 'Richiesta di giudizio', 'benvenuto' => 'Benvenuto', 'iscrizione' => 'Benvenuto alla conferma dell\'email',
          'bozza7' => 'Bozza · giorno 7 (checklist)', 'bozza21' => 'Bozza · giorno 21 (la finiamo noi)', 'sconti' => 'Fino al ' . MHW\Sconti::massimoRinnovo()['totale'] . '% (7 giorni dopo l\'attivazione)'];
 $noGrazie['bozza7'] = $noGrazie['bozza21'] = (int) ($noGrazie['bozza'] ?? 0) + (int) ($noGrazie['bozza7'] ?? 0) + (int) ($noGrazie['bozza21'] ?? 0);   // 9Q · un rifiuto ferma tutte e due
 $badge = ['inviata' => 'pine', 'programmata' => 'ochre', 'fermata' => 'paper', 'da_mandare' => 'ochre', 'attesa' => 'alert', 'saltata' => 'paper'];

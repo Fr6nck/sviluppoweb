@@ -13,6 +13,13 @@ namespace MHW;
  * Parte subito dopo la pubblicazione (rotta di pubblicazione, webhook di Stripe, pagina che aspetta il pagamento);
  * se lì non parte (posta giù), la riprende il giro dei richiami (Richiami::esegui → recenti()) entro FINESTRA giorni.
  * Mai alle guide di esempio, alla vetrina, ai clienti di prova (Richiami::manda), a chi aveva già una guida online.
+ *
+ * 9Z · Prima di questo c'è il benvenuto alla conferma dell'email («La tua guida comincia da qui», tipo «iscrizione»):
+ * chi confermava l'indirizzo e non creava subito la struttura non riceveva più niente (i promemoria partono solo con una
+ * struttura in bozza). Breve: l'account è attivo, i tre passi per cominciare, il bottone per il pannello. Parte a risposta
+ * chiusa dalla rotta della conferma, una volta sola per account, di servizio; conta nella regola «mai due email a meno di
+ * due giorni» (il primo promemoria slitta); quello non partito lo riprende il giro dei richiami entro FINESTRA_ISCRIZIONE
+ * giorni. Mai a chi ha già una guida online o ha già avuto un benvenuto, alla dimostrazione, alla vetrina, ai clienti di prova.
  */
 final class Benvenuto
 {
@@ -124,5 +131,86 @@ final class Benvenuto
         $t = TestiSito::get($k, $lingua === 'en' ? 'en' : 'it');
         $t = preg_replace(['/\*\*(.+?)\*\*/s', '/\[([^\]]+)\]\(([^)\s]+)\)/'], ['$1', '$1 ($2)'], $t);
         return trim(strtr((string) $t, ['{giudizio}' => Giudizi::percentuale() . '%', '{link}' => Support::baseUrl() . '/giudizio']));
+    }
+
+    // ------------------------------------------------------------------ 9Z · il benvenuto alla conferma dell'email
+
+    /** Giorni dalla conferma dell'email entro cui il benvenuto parte ancora (posta giù alla conferma; conferma dal cambio password). */
+    public const FINESTRA_ISCRIZIONE = 2;
+    /** Solo gli account nuovi: chi è iscritto da più giorni di così e conferma un indirizzo cambiato non è «appena arrivato». */
+    private const ISCRITTO_DA = 30;
+
+    /** Dalla rotta della conferma: il benvenuto parte quando la pagina è già stata data a chi ha confermato. */
+    public static function dopoConferma(int $userId): void
+    {
+        if (!Richiami::disponibili()) return;
+        Support::dopoLaRisposta(static function () use ($userId): void {
+            $aid = (int) Db::val('SELECT id FROM accounts WHERE user_id = ?', [$userId], 0);
+            if ($aid > 0) self::iscrizione($aid);
+        }, 'benvenuto alla conferma');
+    }
+
+    /** Il benvenuto alla conferma è dovuto adesso? L'utente (con acc_id e codice_omaggio_id), o null. */
+    private static function iscrizioneDovuta(int $accountId, ?int $t = null): ?array
+    {
+        if (!Richiami::disponibili() || $accountId <= 0) return null;
+        if (Db::one("SELECT id FROM email_log WHERE account_id = ? AND kind IN ('iscrizione', 'benvenuto')", [$accountId])) return null;
+        $u = Db::one("SELECT u.*, a.id AS acc_id, a.codice_omaggio_id FROM accounts a JOIN users u ON u.id = a.user_id WHERE a.id = ? AND u.role = 'host'", [$accountId]);
+        if (!$u || empty($u['email_verified_at']) || str_ends_with(mb_strtolower((string) $u['email']), '@' . Demo::DOMINIO)) return null;
+        $t ??= time();
+        if ($t - (int) strtotime((string) $u['email_verified_at']) > self::FINESTRA_ISCRIZIONE * 86400) return null;
+        if ($t - (int) strtotime((string) $u['created_at']) > self::ISCRITTO_DA * 86400) return null;
+        // Chi ha già una guida online ha l'altro benvenuto; la vetrina (e chi ha guide di esempio) nessuno dei due.
+        if (Db::val("SELECT id FROM properties WHERE account_id = ? AND (is_demo > 0 OR status = 'published')", [$accountId])) return null;
+        return $u;
+    }
+
+    /** Manda il benvenuto alla conferma se è dovuto e non è già partito. Non solleva mai. */
+    public static function iscrizione(int $accountId, ?int $t = null): bool
+    {
+        try {
+            $u = self::iscrizioneDovuta($accountId, $t);
+            if (!$u) return false;
+            $lingua = Pannello::linguaDi($u, $accountId);
+            return Richiami::manda($accountId, (string) $u['email'], (string) $u['name'], 'iscrizione', 'primo', self::testoIscrizione($lingua, !empty($u['codice_omaggio_id'])), $lingua);
+        } catch (\Throwable $e) {
+            Log::exception($e, 'benvenuto alla conferma');
+            return false;
+        }
+    }
+
+    /** Le conferme degli ultimi FINESTRA_ISCRIZIONE giorni ancora senza benvenuto (il giro dei richiami). @return int quanti partiti */
+    public static function iscrizioniRecenti(?int $t = null): int
+    {
+        if (!Richiami::disponibili()) return 0;
+        $da = gmdate('Y-m-d\TH:i:s\Z', ($t ?? time()) - self::FINESTRA_ISCRIZIONE * 86400);
+        $n = 0;
+        foreach (Db::all("SELECT a.id FROM users u JOIN accounts a ON a.user_id = u.id
+                          WHERE u.role = 'host' AND u.email_verified_at > ?
+                            AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.account_id = a.id AND e.kind IN ('iscrizione', 'benvenuto'))", [$da]) as $r) {
+            if (self::iscrizione((int) $r['id'], $t)) $n++;
+        }
+        return $n;
+    }
+
+    /**
+     * [oggetto, testo, bottone, indirizzo, nota] per Richiami::manda. Con un codice omaggio prenotato non si parla di pagare.
+     * Le frasi sono quelle del sito: «La crei e la provi gratis», «Paghi solo quando pubblichi», «senza app».
+     */
+    public static function testoIscrizione(string $lingua, bool $omaggio = false): array
+    {
+        $en = $lingua === 'en';
+        $corpo = $en
+            ? 'welcome to Welcome MyHouse. Your account is active: you create and try your guide for free' . ($omaggio ? '.' : ', and you pay only when you publish it.')
+              . "\n\nHow to start:\n1. Add your property: name, check-in and check-out, Wi-Fi, house rules and your local tips. The setup guides you one step at a time.\n"
+              . "2. Look at the preview: it is the guide as your guests will open it on their phone, with no app and no sign-up.\n"
+              . '3. When it is ready, publish it: you get the link and the QR code to print.'
+            : 'ti diamo il benvenuto in Welcome MyHouse. Il tuo account è attivo: la guida la crei e la provi gratis' . ($omaggio ? '.' : ', paghi solo quando la pubblichi.')
+              . "\n\nCome cominciare:\n1. Inserisci la struttura: nome, arrivo e partenza, Wi-Fi, regole e i tuoi consigli sulla zona. La procedura ti guida un passo alla volta.\n"
+              . "2. Guarda l'anteprima: è la guida come la apriranno i tuoi ospiti dal telefono, senza app e senza registrarsi.\n"
+              . '3. Quando è pronta, pubblicala: ricevi il link e il QR da stampare.';
+        return [$en ? 'Your guide starts here' : 'La tua guida comincia da qui', $corpo,
+                $en ? 'Prepare your guide' : 'Prepara la tua guida', Support::baseUrl() . '/pannello',
+                $en ? 'Any questions? Just reply to this email: our support team will answer.' : 'Una domanda? Rispondi a questa email: ti risponde l\'assistenza.'];
     }
 }

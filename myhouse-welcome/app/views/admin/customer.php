@@ -467,7 +467,7 @@ include __DIR__ . '/_stati.php'; ?>
         $nomiEmail = ['arrivo' => 'Check-in da compilare', 'sezioni' => 'Sezioni da aggiungere', 'pubblica' => 'Guida da pubblicare', 'rinnovo' => 'Rinnovo in arrivo',
                       'scadenza' => 'Scadenza', 'eventi' => 'Eventi passati', 'inviti' => 'Inviti',
                       'conferma' => 'Email da confermare', 'pagamento' => 'Pagamento da riprendere', 'parere' => 'Cosa ti ha fermato?',
-                      'giudizio' => 'Richiesta di giudizio', 'benvenuto' => 'Benvenuto', 'bozza7' => 'Bozza · giorno 7', 'bozza21' => 'Bozza · giorno 21', 'bozza' => 'Email sulla bozza',
+                      'giudizio' => 'Richiesta di giudizio', 'benvenuto' => 'Benvenuto', 'iscrizione' => 'Benvenuto alla conferma', 'bozza7' => 'Bozza · giorno 7', 'bozza21' => 'Bozza · giorno 21', 'bozza' => 'Email sulla bozza',
                       'sconti' => 'Fino al ' . MHW\Sconti::massimoRinnovo()['totale'] . '%']; ?>
   <section class="stack" style="gap:10px" id="promemoria" aria-labelledby="prom-titolo">
     <h2 id="prom-titolo" style="font-size:22px">Avvisi e promemoria</h2>

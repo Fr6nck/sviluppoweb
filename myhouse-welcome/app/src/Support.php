@@ -24,6 +24,23 @@ final class Support
     /** 9H · Fatture, ricevute, pagamenti, rinnovi e rimborsi. */
     public static function amministrazione(): string { return self::indirizzo('amministrazione'); }
 
+    /**
+     * 9Z · Un lavoro da fare quando la pagina è già stata data a chi l'ha chiesta (un'email in più dopo una registrazione o
+     * una conferma): la sessione si chiude, così la pagina seguente non l'aspetta, e dove il server lo permette la risposta
+     * parte prima del lavoro. Non solleva mai: un errore va nel registro con $cosa.
+     */
+    public static function dopoLaRisposta(callable $lavoro, string $cosa): void
+    {
+        register_shutdown_function(static function () use ($lavoro, $cosa): void {
+            try {
+                if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+                if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+                elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+                $lavoro();
+            } catch (\Throwable $e) { Log::exception($e, $cosa); }
+        });
+    }
+
     /** 9Z · Dove arrivano gli avvisi a noi di nuova registrazione e nuovo abbonamento (AvvisiNoi): vuoto = l'email assistenza. */
     public static function avvisi(): string { return self::indirizzo('avvisi'); }
 

@@ -35,14 +35,7 @@ final class AvvisiNoi
     public static function dopoRegistrazione(int $userId): void
     {
         if (!self::disponibili()) return;
-        register_shutdown_function(static function () use ($userId): void {
-            try {
-                if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // la pagina seguente non aspetta questa sessione
-                if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
-                elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
-                self::registrazione($userId);
-            } catch (\Throwable $e) { Log::exception($e, 'avviso a noi: registrazione'); }
-        });
+        Support::dopoLaRisposta(static fn() => self::registrazione($userId), 'avviso a noi: registrazione');
     }
 
     /** L'avviso «Nuovo cliente registrato». @return bool partito adesso */

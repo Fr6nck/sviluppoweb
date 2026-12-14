@@ -1,5 +1,17 @@
 # Changelog — Welcome MyHouse
 
+## v2 · 9Z (aggiunta): il benvenuto al cliente alla conferma dell'email (14 dicembre 2026)
+
+Nessuna migrazione. Decisione del titolare (tra «un benvenuto dopo la conferma» e «lasciare com'è»): il benvenuto dopo la conferma. Prima chi confermava l'indirizzo e non creava subito la struttura non riceveva più niente: i promemoria (check-in dal giorno 1, sezioni dal giorno 3, bozza ai giorni 7 e 21) partono solo con una struttura in bozza, e il benvenuto che c'era parte quando la prima guida va online.
+
+- **«La tua guida comincia da qui»** (`Benvenuto::iscrizione`, tipo `iscrizione` nel registro delle email): parte appena il cliente conferma l'email, in italiano o in inglese secondo la lingua del pannello. Dentro: l'account è attivo, «la guida la crei e la provi gratis, paghi solo quando la pubblichi» (con un codice omaggio prenotato non si parla di pagare), i tre passi per cominciare (inserisci la struttura, guarda l'anteprima, pubblica e ricevi link e QR), il bottone «Prepara la tua guida» verso il pannello, «Rispondi a questa email» per l'assistenza.
+- **Una volta sola** per account, di servizio (senza «non mandarmene più», come il benvenuto della guida online); parte **a risposta chiusa** (`Support::dopoLaRisposta`, usato anche dagli avvisi a noi): chi conferma non aspetta la posta. Quello non partito, e chi conferma dal link del cambio password, lo riprende il giro dei richiami entro 2 giorni.
+- **Conta nella regola «mai due email a meno di due giorni»**: il primo promemoria del percorso (per esempio «Come si entra a …?») slitta invece di sommarsi.
+- **Non lo riceve** chi ha già una guida online o ha già avuto un benvenuto, chi è iscritto da più di 30 giorni (un indirizzo cambiato non è un arrivo), la dimostrazione, la vetrina, i clienti di prova. Niente email sul passato: vale per chi conferma da adesso in poi.
+- **Il benvenuto di prima resta com'è**: quando la prima guida va online arriva «La guida di … è online» con le tre cose da fare (QR, link prima dell'arrivo, pubblicare le modifiche).
+- **Amministrazione**: in Richiami e nella scheda cliente il tipo nuovo si chiama «Benvenuto alla conferma».
+- **Prove**: capitolo «9Z» 6-8 (il benvenuto alla conferma, una volta sola; la regola dei due giorni con il promemoria sul check-in; inglese, codice omaggio, chi non lo riceve). La conferma automatica delle prove considera il benvenuto di 4 giorni prima, perché i richiami si provano spostando le date.
+
 ## v2 · 9Z: avvisi a noi, anteprima della fattura di Stripe, controllo della piattaforma (14 dicembre 2026)
 
 Migrazione **076** (solo aggiunte: `users.avviso_noi_at`, `orders.avviso_noi_at`; SQLite e MySQL). Nato dal controllo completo del 14 dicembre (sito in linea, registri del server, prove) e dalla domanda del titolare: «a quale email arriva l'avviso di nuovo cliente e abbonamento?». Risposta: fino a qui a nessuna, non esisteva. Decisione del titolare: un'email per evento, all'assistenza.

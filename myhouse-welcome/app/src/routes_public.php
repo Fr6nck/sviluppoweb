@@ -520,7 +520,8 @@ $r->post('/legale/accetta', function () {
 $r->get('/verifica/{token}', function (array $a) use ($doveComincia) {
     $uid = Tokens::consume($a['token'], Tokens::VERIFY);
     if ($uid) {
-        Db::update('users', ['email_verified_at' => Support::now()], 'id = :uid AND email_verified_at IS NULL', ['uid' => $uid]);
+        $appena = Db::update('users', ['email_verified_at' => Support::now()], 'id = :uid AND email_verified_at IS NULL', ['uid' => $uid]);
+        if ($appena) MHW\Benvenuto::dopoConferma($uid);   // 9Z: «La tua guida comincia da qui», a risposta chiusa e una volta sola
         $chi = Auth::user();
         if (!$chi || (int) $chi['id'] !== $uid) { if (!Auth::isImpersonating()) Auth::login($uid); }
         $u = Db::one('SELECT * FROM users WHERE id = ?', [$uid]);
