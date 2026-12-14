@@ -145,7 +145,7 @@ final class Content
                     $cells .= '<td class="btncell" style="padding:0 10px 10px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn"><tr>'
                         . '<td align="center" style="border-radius:0;' . ($main ? 'background:' . self::BRICK . ';' : 'border:1px solid ' . self::INK . ';') . '">'
                         . '<a href="' . e($url) . '" style="display:inline-block;padding:13px 24px;font:600 15px/1.2 ' . $sans . ';text-decoration:none;'
-                        . 'color:' . ($main ? self::BONE : self::INK) . ';">' . e($label) . '</a></td></tr></table></td>';
+                        . 'color:' . ($main ? self::PAPER : self::INK) . ';">' . e($label) . '</a></td></tr></table></td>';
                 }
                 return '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' . $cells . '</tr></table>';
             case 'note':
