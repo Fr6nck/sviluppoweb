@@ -1,19 +1,32 @@
-<section class="hero hero--photo" aria-label="<?= e(t('home.cover_label')) ?>">
-  <div class="hero__media" data-parallax>
-    <?= picture(slot('home.hero'), alt(slot('home.hero')), '100vw', true) ?>
-  </div>
+<?php $words = $app->translator()->raw('home.marquee'); ?>
+<section class="hero hero--photo hero--arch" aria-label="<?= e(t('home.cover_label')) ?>">
+  <span class="hero__emblem" aria-hidden="true"><?= brand_mark('hero__emblem-mark') ?></span>
   <div class="wrap hero__top">
-    <div>
+    <div class="hero__copy">
       <p class="micro hero__kicker"><?= e(t('home.kicker')) ?></p>
       <h1 class="display-xl hero__title split"><?= split_text(t('home.hero_l1') . ' ' . t('home.hero_l2')) ?></h1>
+      <div class="hero__side">
+        <p class="brace"><?= e(t('home.hero_tag')) ?></p>
+        <p class="lead"><?= e(t('home.hero_lead')) ?></p>
+        <a class="btn btn--solid hero__cta" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?> <?= icon('arrow') ?></a>
+      </div>
     </div>
-    <div class="hero__side">
-      <p class="brace"><?= e(t('home.hero_tag')) ?></p>
-      <p class="lead"><?= e(t('home.hero_lead')) ?></p>
-      <a class="btn" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?></a>
+    <?php // The front door, framed by its own shape. ?>
+    <div class="hero__door">
+      <div class="hero__media cover__media" data-parallax>
+        <?= picture(slot('home.hero'), alt(slot('home.hero')), '(min-width: 992px) 40vw, 86vw', true) ?>
+      </div>
+      <?php // A seal that turns slowly: the same words as the line above the title, so nothing is lost when it is hidden. ?>
+      <div class="seal" aria-hidden="true">
+        <svg class="seal__ring" viewBox="0 0 200 200" focusable="false">
+          <defs><path id="seal-path" d="M100 100m-76 0a76 76 0 1 1 152 0a76 76 0 1 1-152 0"/></defs>
+          <text><textPath href="#seal-path" textLength="466" lengthAdjust="spacing"><?= e(mb_strtoupper(t('home.kicker'))) ?> ·</textPath></text>
+        </svg>
+        <?= brand_mark('seal__mark') ?>
+      </div>
     </div>
   </div>
-  <?php // The name, carved large at the foot of the photograph. Decorative: the heading above says what the page is. ?>
+  <?php // The name, carved large at the foot. Decorative: the heading above says what the page is. ?>
   <p class="hero__word split" aria-hidden="true" data-drift><?= split_text('Anfiteatro Romano') ?></p>
 </section>
 
@@ -29,6 +42,9 @@
       <p class="brace reveal"><?= e(t('home.intro_tag')) ?></p>
       <h2 class="display-l reveal"><?= e(t('home.intro_title')) ?></h2>
     </div>
+    <div class="intro__photo">
+      <div class="intro__arch reveal"><?= picture(slot('apartment.detail2'), alt(slot('apartment.detail2')), '(min-width: 992px) 30vw, 70vw') ?></div>
+    </div>
     <div class="intro__text">
       <p class="lead reveal"><?= rich('home.intro_p1', ['apartment' => route('apartment'), 'area' => route('area')]) ?></p>
       <p class="reveal"><?= e(t('home.intro_p2')) ?></p>
@@ -41,7 +57,7 @@
   <div class="band__text">
     <h2 class="micro" id="band-title"><?= e(t('home.marquee_sr')) ?></h2>
     <ul class="band__list" data-dim>
-      <?php foreach ($app->translator()->raw('home.marquee') as $word): ?><li class="reveal"><?= e($word) ?></li><?php endforeach; ?>
+      <?php foreach ($words as $word): ?><li class="reveal"><?= e($word) ?></li><?php endforeach; ?>
     </ul>
   </div>
   <div class="band__photo reveal"><?= picture(slot('apartment.detail1'), alt(slot('apartment.detail1')), '(min-width: 992px) 58vw, 100vw') ?></div>
@@ -49,9 +65,11 @@
 
 <section class="section section--bone feature">
   <div class="wrap feature__grid">
+    <div class="feature__frame">
     <a class="feature__photo reveal" href="<?= e(route('apartment')) ?>" data-cursor="<?= e(t('common.discover')) ?>" tabindex="-1" aria-hidden="true">
       <?= picture(slot('home.story'), '', '(min-width: 992px) 58vw, 92vw') ?>
     </a>
+    </div>
     <div class="feature__text">
       <p class="micro reveal"><?= e(t('home.feature_kicker')) ?></p>
       <h2 class="display-l reveal"><?= e(t('home.feature_title')) ?></h2>
@@ -73,7 +91,16 @@
   </div>
 </section>
 
-<section class="section section--paper">
+<?php // The same five words as the band above, passing by. Decoration only: readers and no-motion visitors already have the list. ?>
+<div class="ribbon" aria-hidden="true">
+  <div class="ribbon__track">
+    <?php for ($n = 0; $n < 2; $n++): foreach ($words as $i => $word): ?>
+    <span class="ribbon__word<?= $i % 2 ? ' ribbon__word--line' : '' ?>"><?= e($word) ?></span><?= brand_mark('ribbon__mark') ?>
+    <?php endforeach; endfor; ?>
+  </div>
+</div>
+
+<section class="section section--olive">
   <div class="wrap">
     <header class="section-head">
       <h2 class="display-l reveal"><?= e(t('home.comfort_title')) ?></h2>
