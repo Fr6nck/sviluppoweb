@@ -100,6 +100,51 @@
   bindGoals(doc);
 
   /* ------------------------------------------------------------------
+   * Pannello cliente in azione: le schermate si alternano da sole mentre
+   * la sezione è visibile; un tocco su una voce ferma l'alternanza.
+   * ------------------------------------------------------------------ */
+  (function () {
+    var pn = doc.querySelector('[data-panel]');
+    if (!pn) return;
+    var tabs = pn.querySelectorAll('.pn-tab');
+    var views = pn.querySelectorAll('.pn__view');
+    var navs = pn.querySelectorAll('.pn__nav');
+    var cur = 0;
+    function show(n, focus) {
+      cur = (n + tabs.length) % tabs.length;
+      for (var i = 0; i < tabs.length; i++) {
+        var on = i === cur;
+        tabs[i].classList.toggle('is-on', on);
+        tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+        tabs[i].tabIndex = on ? 0 : -1;
+        if (views[i]) views[i].classList.toggle('is-active', on);
+        if (navs[i]) navs[i].classList.toggle('is-on', on);
+      }
+      if (focus) tabs[cur].focus();
+    }
+    function hold() { pn.classList.add('is-held'); pn.classList.remove('is-playing'); }
+    for (var i = 0; i < tabs.length; i++) {
+      (function (i) {
+        tabs[i].addEventListener('click', function () { hold(); show(i); });
+        if (navs[i]) navs[i].addEventListener('click', function () { hold(); show(i); });
+      })(i);
+    }
+    pn.querySelector('.pn__tabs').addEventListener('keydown', function (ev) {
+      var d = ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      ev.preventDefault(); hold(); show(cur + d, true);
+    });
+    pn.addEventListener('animationend', function (ev) {
+      if (ev.animationName === 'pn-prog' && pn.classList.contains('is-playing')) show(cur + 1);
+    });
+    if (reduceMotion || !('IntersectionObserver' in window)) { pn.classList.add('is-held'); return; }
+    new IntersectionObserver(function (entries) {
+      if (pn.classList.contains('is-held')) return;
+      pn.classList.toggle('is-playing', entries[0].isIntersecting);
+    }, { threshold: 0.35 }).observe(pn);
+  })();
+
+  /* ------------------------------------------------------------------
    * 4. Feed "Attività in corso" + contatori: un tick ogni 2,6 s.
    *    Stessa logica del design:
    *    righe = FEED[(tick + 10 - k) % n] con opacità 1 / 0,7 / 0,45

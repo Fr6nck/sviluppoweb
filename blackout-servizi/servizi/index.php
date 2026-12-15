@@ -117,15 +117,17 @@ require __DIR__ . '/includes/header.php';
       </div>
       <p class="sec-head__lead"><?= tx($SI['lead']) ?></p>
     </div>
-    <div class="stations">
+    <div class="stations stations--<?= count($SI['stations']) ?>">
 <?php foreach ($SI['stations'] as $i => $st): ?>
 <?php if ($i > 0): ?>
       <div class="link-track" aria-hidden="true">
         <span class="link-track__line"></span>
 <?php if ($i === 1): ?>
         <span class="sh shuttle"><?= bot(30, 24, 7, '#F4E6F1', 5, 7, 8) ?><span class="cr" style="background:var(--accent)"></span></span>
-<?php else: ?>
+<?php elseif ($i === 2): ?>
         <span class="sh shuttle" style="animation-delay:-3.5s"><?= bot(30, 24, 7, '#A548BF', 5, 7, 8) ?><span class="cr" style="animation-delay:-3.5s;background:#EBC6F2"></span></span>
+<?php else: ?>
+        <span class="sh shuttle" style="animation-delay:-1.75s"><?= bot(30, 24, 7, '#EBC6F2', 5, 7, 8) ?><span class="cr" style="animation-delay:-1.75s;background:#A548BF"></span></span>
 <?php endif; ?>
       </div>
 <?php endif; ?>
@@ -138,6 +140,8 @@ require __DIR__ . '/includes/header.php';
         <span class="dp drop" aria-hidden="true" style="background:var(--accent)"></span>
 <?php elseif ($i === 2): ?>
         <span class="dp drop" aria-hidden="true" style="animation-delay:-3.5s;background:#EBC6F2"></span>
+<?php elseif ($i >= 3): ?>
+        <span class="dp drop" aria-hidden="true" style="animation-delay:-1.75s;background:#A548BF"></span>
 <?php endif; ?>
       </div>
 <?php endforeach; ?>
@@ -145,6 +149,8 @@ require __DIR__ . '/includes/header.php';
     <p class="system__note"><?= tx($SI['note']) ?></p>
   </div>
 </section>
+
+<?php require __DIR__ . '/includes/panel.php'; ?>
 
 <!-- SERVIZI -->
 <section id="servizi" class="light services">

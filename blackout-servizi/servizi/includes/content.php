@@ -31,6 +31,7 @@ const PILLAR_ICONS = [
     'lente'   => ['............', '...XXXX.....', '..XOOOOX....', '.XOOooOOX...', '.XOOooOOX...', '.XOOOOOOX...', '..XOOOOX....', '...XXXXHH...', '.......HHH..', '........HH..'],
     'busta'   => ['............', '.XXXXXXXXXX.', '.XOX....XOX.', '.X.OX..XO.X.', '.X..OXXO..X.', '.X...oo...X.', '.X........X.', '.XXXXXXXXXX.', '............', '....HH.HH...'],
     'grafico' => ['............', '.........XX.', '.........XX.', '......OO.XX.', '......OO.XX.', '...oo.OO.XX.', '...oo.OO.XX.', 'HH.oo.OO.XX.', 'HH.oo.OO.XX.', '............'],
+    'agent'   => ['.....HH.....', '.....XX.....', '..XXXXXXXX..', '..XOOOOOOX..', '..XOoOOoOX..', '..XOoOOoOX..', '..XOOOOOOX..', '..XXXXXXXX..', '............', '...HH..HH...'],
     'report'  => ['..XXXXXXX...', '..X.....XX..', '..X.HHHH.X..', '..X......X..', '..X....O.X..', '..X..o.O.X..', '..X.oo.O.X..', '..X.oo.O.X..', '..XXXXXXXX..', '............'],
 ];
 

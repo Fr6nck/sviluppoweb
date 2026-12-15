@@ -30,7 +30,7 @@ function content_schema(): array
             $u('calendly_url', 'Link per prenotare una chiamata', 'Es. il vostro link Calendly.'),
             $u('privacy_url', 'Link informativa privacy'),
             $t('tempo_risposta', 'Tempo di risposta', 'Es. «2 giorni lavorativi». Compare nel modulo e nella conferma.'),
-            $t('tempo_avvio', 'Tempo di avvio', 'Es. «3 settimane». Compare nelle FAQ.'),
+            $t('tempo_avvio', 'Tempo di avvio', 'Facoltativo: compare solo se scrivete {tempo_avvio} in un testo.'),
             $t('ragione_sociale', 'Ragione sociale'),
             $t('piva', 'Partita IVA', 'Es. «P. IVA 01234567890».'),
             $t('email_assistenza', 'Email di assistenza', 'Compare nel footer.'),
@@ -70,20 +70,30 @@ function content_schema(): array
             $t('owns_intro', 'Frase sopra i punti'),
             $st('owns', 'Punti', 'Punto'),
         ]],
-        ['key' => 'sistema', 'title' => 'Il sistema al lavoro', 'desc' => 'Le tre stazioni con i contatori', 'anchor' => 'sistema', 'fields' => [
+        ['key' => 'sistema', 'title' => 'Il sistema al lavoro', 'desc' => 'I quattro agenti con i contatori', 'anchor' => 'sistema', 'fields' => [
             $t('label', 'Etichetta'),
             $r('title', 'Titolo'),
             $ta('lead', 'Testo'),
             $im('bg', 'Immagine di sfondo', 'Viene scurita da una sfumatura.'),
-            $ls('stations', 'Stazioni', 'Stazione', 'title', [
-                $t('label', 'Etichetta'),
+            $ls('stations', 'Agenti', 'Agente', 'title', [
+                $t('label', 'Nome dell’agente'),
                 $t('title', 'Titolo'),
                 $ta('desc', 'Descrizione'),
                 ['k' => 'start', 'type' => 'number', 'label' => 'Numero di partenza', 'min' => 0, 'max' => 999999, 'step' => 1],
                 ['k' => 'step', 'type' => 'number', 'label' => 'Aumento ogni 2,6 secondi', 'min' => 0, 'max' => 1000, 'step' => 0.5, 'help' => '0,5 = sale di 1 ogni due scatti.'],
                 $t('unit', 'Testo accanto al numero'),
             ], ['fixed' => true]),
-            $ta('note', 'Nota sotto le stazioni'),
+            $ta('note', 'Nota sotto gli agenti'),
+        ]],
+        ['key' => 'pannello', 'title' => 'Pannello cliente', 'desc' => 'La dimostrazione animata del pannello', 'anchor' => 'pannello', 'fields' => [
+            $t('label', 'Etichetta'),
+            $r('title', 'Titolo'),
+            $ta('lead', 'Testo'),
+            $ls('points', 'Voci accanto al pannello', 'Voce', 'title', [
+                $t('title', 'Titolo'),
+                $ta('text', 'Testo'),
+            ], ['fixed' => true]),
+            $ta('note', 'Nota sotto il pannello', 'Le schermate sono un esempio fisso: da qui si cambiano solo i testi accanto.'),
         ]],
         ['key' => 'servizi', 'title' => 'Servizi', 'desc' => 'Le righe apribili', 'anchor' => 'servizi', 'fields' => [
             $t('label', 'Etichetta'),
@@ -94,10 +104,10 @@ function content_schema(): array
                 $t('subtitle', 'Sottotitolo'),
                 $ta('desc', 'Descrizione'),
                 $st('tags', 'Etichette', 'Etichetta'),
-                $sel('icon', 'Icona a pixel', ['lente' => 'Lente', 'busta' => 'Busta', 'grafico' => 'Grafico', 'report' => 'Report']),
+                $sel('icon', 'Icona a pixel', ['lente' => 'Lente', 'busta' => 'Busta', 'grafico' => 'Grafico', 'report' => 'Report', 'agent' => 'Agente']),
             ], ['min' => 1]),
         ]],
-        ['key' => 'soluzioni', 'title' => 'Soluzioni', 'desc' => 'Schede dei progetti', 'anchor' => 'soluzioni', 'fields' => [
+        ['key' => 'soluzioni', 'title' => 'Soluzioni', 'desc' => 'Schede degli esempi', 'anchor' => 'soluzioni', 'fields' => [
             $t('label', 'Etichetta'),
             $r('title', 'Titolo'),
             $ta('lead', 'Testo'),

@@ -17,7 +17,7 @@ Aprite config.php con un editor di testo e sostituite i valori tra parentesi qua
   calendly_url      Link Calendly per "prenotate subito una chiamata".
   privacy_url       Link alla pagina dell'informativa privacy.
   tempo_risposta    es. '2 giorni lavorativi' (form e messaggio di conferma).
-  tempo_avvio       es. '3 settimane' (FAQ "Quanto tempo serve per partire?").
+  tempo_avvio       Facoltativo: non compare più nei testi predefiniti.
   ragione_sociale   es. 'Blackout S.r.l.'
   piva              es. 'P. IVA 01234567890'
   email_assistenza  es. 'assistenza@blackout.in' (diventa un link nel footer).
@@ -139,6 +139,7 @@ pubblicazione valgono quelli del pannello.
 ----------------------------------------------------------------------
   index.php, includes/header.php, includes/footer.php   struttura pagina
   includes/defaults.php    testi originali
+  includes/panel.php       dimostrazione animata del pannello cliente
   includes/schema.php      elenco dei campi modificabili dal pannello
   assets/css/style.css     stile        assets/js/main.js   interazioni
   send.php, includes/mailer.php         invio del modulo
