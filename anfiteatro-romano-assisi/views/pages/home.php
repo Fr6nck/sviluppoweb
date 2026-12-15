@@ -1,32 +1,63 @@
-<?php $words = $app->translator()->raw('home.marquee'); ?>
-<section class="hero hero--photo hero--arch" aria-label="<?= e(t('home.cover_label')) ?>">
-  <span class="hero__emblem" aria-hidden="true"><?= brand_mark('hero__emblem-mark') ?></span>
-  <div class="wrap hero__top">
-    <div class="hero__copy">
-      <p class="micro hero__kicker"><?= e(t('home.kicker')) ?></p>
-      <h1 class="display-xl hero__title split"><?= split_text(t('home.hero_l1') . ' ' . t('home.hero_l2')) ?></h1>
-      <div class="hero__side">
-        <p class="brace"><?= e(t('home.hero_tag')) ?></p>
-        <p class="lead"><?= e(t('home.hero_lead')) ?></p>
-        <a class="btn btn--solid hero__cta" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?> <?= icon('arrow') ?></a>
+<?php
+$words = $app->translator()->raw('home.marquee');
+// The opening photos: the house first (home.hero), then Assisi. Each place can be changed in the admin (Immagini).
+$captions = $app->translator()->raw('home.slides');
+$slides = [];
+foreach (['home.hero', 'home.slide2', 'home.slide3', 'home.slide4', 'home.slide5', 'home.slide6'] as $i => $place) {
+    $id = slot($place);
+    if ($id !== '' && $app->images()->photo($id) !== null) {
+        $slides[] = ['id' => $id, 'caption' => (string) ($captions[$i] ?? '')];
+    }
+}
+$total = count($slides);
+$two = static fn (int $n): string => str_pad((string) $n, 2, '0', STR_PAD_LEFT);
+?>
+<section class="hero hero--photo" aria-label="<?= e(t('home.cover_label')) ?>">
+  <?php // The photos change behind the words. Without scripts they form a strip that can be swiped; the words stay put. ?>
+  <div class="hero__media cover__media slider" data-parallax data-slider role="region" aria-roledescription="carousel" aria-label="<?= e(t('home.slides_label')) ?>">
+    <div class="slider__track">
+      <?php foreach ($slides as $i => $slide): ?>
+      <div class="slide<?= $i === 0 ? ' is-active' : '' ?>" role="group" aria-roledescription="slide" aria-label="<?= e(t('home.slide_of', [':n' => $i + 1, ':total' => $total])) ?>" data-caption="<?= e($slide['caption']) ?>">
+        <?= picture($slide['id'], alt($slide['id']), '100vw', $i === 0) ?>
+        <?php if ($slide['caption'] !== ''): ?><span class="sr-only"><?= e($slide['caption']) ?></span><?php endif; ?>
       </div>
-    </div>
-    <?php // The front door, framed by its own shape. ?>
-    <div class="hero__door">
-      <div class="hero__media cover__media" data-parallax>
-        <?= picture(slot('home.hero'), alt(slot('home.hero')), '(min-width: 992px) 40vw, 86vw', true) ?>
-      </div>
-      <?php // A seal that turns slowly: the same words as the line above the title, so nothing is lost when it is hidden. ?>
-      <div class="seal" aria-hidden="true">
-        <svg class="seal__ring" viewBox="0 0 200 200" focusable="false">
-          <defs><path id="seal-path" d="M100 100m-76 0a76 76 0 1 1 152 0a76 76 0 1 1-152 0"/></defs>
-          <text><textPath href="#seal-path" textLength="466" lengthAdjust="spacing"><?= e(mb_strtoupper(t('home.kicker'))) ?> ·</textPath></text>
-        </svg>
-        <?= brand_mark('seal__mark') ?>
-      </div>
+      <?php endforeach; ?>
     </div>
   </div>
-  <?php // The name, carved large at the foot. Decorative: the heading above says what the page is. ?>
+  <div class="wrap hero__top">
+    <div>
+      <p class="micro hero__kicker"><?= e(t('home.kicker')) ?></p>
+      <h1 class="display-xl hero__title split"><?= split_text(t('home.hero_l1') . ' ' . t('home.hero_l2')) ?></h1>
+    </div>
+    <div class="hero__side">
+      <p class="brace"><?= e(t('home.hero_tag')) ?></p>
+      <p class="lead"><?= e(t('home.hero_lead')) ?></p>
+      <a class="btn" href="<?= e(route('book')) ?>"><?= e(t('common.book_now')) ?></a>
+    </div>
+    <?php if ($total > 1): // Controls exist only where the script can run them. ?>
+    <div class="hero__nav slider__nav" data-slider-nav hidden>
+      <div class="slider__now">
+        <p class="slider__count" aria-hidden="true"><span data-slider-n>01</span><span class="slider__total"> / <?= $two($total) ?></span></p>
+        <p class="slider__caption" data-slider-caption aria-live="off"><?= e($slides[0]['caption']) ?></p>
+      </div>
+      <div class="slider__buttons">
+        <button class="slider__btn slider__btn--prev" type="button" data-slider-prev><?= icon('arrow') ?><span class="sr-only"><?= e(t('common.prev')) ?></span></button>
+        <button class="slider__btn" type="button" data-slider-toggle>
+          <svg class="icon slider__pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/></svg>
+          <svg class="icon slider__play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 5l11 7-11 7z"/></svg>
+          <span class="sr-only" data-label-pause="<?= e(t('common.pause')) ?>" data-label-play="<?= e(t('common.play')) ?>"><?= e(t('common.pause')) ?></span>
+        </button>
+        <button class="slider__btn" type="button" data-slider-next><?= icon('arrow') ?><span class="sr-only"><?= e(t('common.next')) ?></span></button>
+      </div>
+      <div class="slider__dots">
+        <?php foreach ($slides as $i => $slide): ?>
+        <button class="slider__dot" type="button" data-slide-to="<?= $i ?>"<?= $i === 0 ? ' aria-current="true"' : '' ?>><span class="sr-only"><?= e(t('home.slide_of', [':n' => $i + 1, ':total' => $total]) . ($slide['caption'] !== '' ? ': ' . $slide['caption'] : '')) ?></span></button>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
+  </div>
+  <?php // The name, carved large at the foot of the photographs. Decorative: the heading above says what the page is. ?>
   <p class="hero__word split" aria-hidden="true" data-drift><?= split_text('Anfiteatro Romano') ?></p>
 </section>
 
@@ -121,6 +152,8 @@
     <p><a class="btn" href="<?= e(route('area')) ?>"><?= e(t('home.area_cta')) ?> <?= icon('arrow') ?></a></p>
   </div>
 </section>
+
+<?= $view->partial('map', ['app' => $app]) ?>
 
 <section class="section section--paper arrive">
   <div class="wrap arrive__grid">

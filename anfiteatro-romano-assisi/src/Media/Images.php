@@ -22,7 +22,12 @@ final class Images
     /** Places outside the gallery: label for the admin, and whether the owner (not only the agency) may change it. */
     public const SLOTS = [
         'unit.hero' => ['Pagina Appartamento · foto grande in apertura', true],
-        'home.hero' => ['Home · foto grande in apertura', false],
+        'home.hero' => ['Home · apertura, prima foto (la casa)', false],
+        'home.slide2' => ['Home · apertura, seconda foto che scorre', false],
+        'home.slide3' => ['Home · apertura, terza foto che scorre', false],
+        'home.slide4' => ['Home · apertura, quarta foto che scorre', false],
+        'home.slide5' => ['Home · apertura, quinta foto che scorre', false],
+        'home.slide6' => ['Home · apertura, sesta foto che scorre', false],
         'home.story' => ['Home · foto accanto alla presentazione dell’appartamento', false],
         'apartment.detail1' => ['Pagina Appartamento · prima foto accanto alla storia', false],
         'apartment.detail2' => ['Pagina Appartamento · seconda foto accanto alla storia', false],
@@ -33,7 +38,8 @@ final class Images
         'social' => ['Anteprima del sito nei social e nelle chat', false],
     ];
     private const DEFAULTS = [
-        'home.hero' => 'ingresso', 'home.story' => 'camera', 'apartment.detail1' => 'specchio-roccia', 'apartment.detail2' => 'camera-como',
+        'home.hero' => 'ingresso', 'home.slide2' => 'assisi-anfiteatro', 'home.slide3' => 'assisi-vicolo',
+        'home.slide4' => 'assisi-basilica', 'home.slide5' => 'assisi-rocca', 'home.slide6' => 'assisi-valle', 'home.story' => 'camera', 'apartment.detail1' => 'specchio-roccia', 'apartment.detail2' => 'camera-como',
         'book.summary' => 'camera', 'menu.1' => 'bagno', 'menu.2' => 'finestra-cucina', 'menu.3' => 'credenza', 'social' => 'ingresso',
     ];
 

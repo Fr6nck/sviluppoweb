@@ -183,6 +183,169 @@
     });
   }
 
+  /* Opening slider. The photos change by themselves every few seconds (never under "reduce motion"), stop while
+     the keyboard is on the controls, while the opening is off screen or the tab is hidden, and can be paused
+     for good with the round button (WCAG 2.2.2). Next rises from below, back comes from above; swipe works too. */
+  var slider = $('[data-slider]');
+  var sliderNav = $('[data-slider-nav]');
+  if (slider && sliderNav) {
+    var hero = slider.closest('section');
+    var slides = $$('.slide', slider);
+    var caption = $('[data-slider-caption]', sliderNav);
+    var number = $('[data-slider-n]', sliderNav);
+    var dots = $$('[data-slide-to]', sliderNav);
+    var playButton = $('[data-slider-toggle]', sliderNav);
+    var playLabel = $('[data-label-pause]', playButton);
+    var SHOW = 7000;
+    var MOVE = reduced ? 0 : 1300;
+    var current = 0;
+    var playing = !reduced;
+    var holds = {};
+    var timer = null;
+    var cleanup = null;
+    var startedAt = 0;
+    var left = SHOW;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+    sliderNav.hidden = false;
+    hero.classList.add('has-slider');
+    hero.style.setProperty('--slide-time', SHOW + 'ms');
+    slides.forEach(function (slide, i) { if (i) { slide.setAttribute('aria-hidden', 'true'); } });
+    // The other photos are lazy in the page; once it has loaded, fetch them so each change is instant.
+    window.addEventListener('load', function () {
+      slides.forEach(function (slide) { var img = $('img', slide); if (img) { img.loading = 'eager'; } });
+    });
+
+    var held = function () { return Object.keys(holds).some(function (k) { return holds[k]; }); };
+    var restartDot = function () {
+      hero.classList.remove('is-playing');
+      void hero.offsetWidth; // restart the fill of the current line from zero
+      hero.classList.toggle('is-playing', playing);
+    };
+    var tick = function () {
+      clearTimeout(timer);
+      if (!playing || held()) { return; }
+      startedAt = Date.now();
+      timer = setTimeout(function () { go(current + 1, 1); }, left);
+    };
+    var update = function () {
+      caption.textContent = slides[current].getAttribute('data-caption') || '';
+      number.textContent = pad(current + 1);
+      dots.forEach(function (dot, i) {
+        if (i === current) { dot.setAttribute('aria-current', 'true'); } else { dot.removeAttribute('aria-current'); }
+        dot.classList.toggle('is-done', i < current);
+      });
+    };
+    var go = function (next, dir) {
+      next = (next + slides.length) % slides.length;
+      if (next === current) { return; }
+      var from = slides[current];
+      var to = slides[next];
+      if (cleanup) { cleanup(); }
+      from.classList.remove('is-active');
+      from.classList.add('is-leaving');
+      from.setAttribute('aria-hidden', 'true');
+      to.removeAttribute('aria-hidden');
+      to.classList.add('is-active');
+      if (MOVE) {
+        to.classList.add('is-entering');
+        if (dir < 0) { to.classList.add('from-top'); }
+      }
+      cleanup = function () {
+        clearTimeout(cleanTimer);
+        from.classList.remove('is-leaving');
+        to.classList.remove('is-entering', 'from-top');
+        cleanup = null;
+      };
+      var cleanTimer = setTimeout(cleanup, MOVE + 300);
+      current = next;
+      update();
+      left = SHOW;
+      restartDot();
+      tick();
+    };
+    var setPlaying = function (on) {
+      playing = on;
+      hero.classList.toggle('is-paused', !on);
+      playLabel.textContent = playLabel.getAttribute(on ? 'data-label-pause' : 'data-label-play');
+      // Announce the photo name only when it changes because someone asked.
+      caption.setAttribute('aria-live', on ? 'off' : 'polite');
+      left = SHOW;
+      restartDot();
+      tick();
+    };
+    var hold = function (why, on) {
+      if (!!holds[why] === on) { return; }
+      var wasHeld = held();
+      holds[why] = on;
+      if (!wasHeld && held()) {
+        clearTimeout(timer);
+        left = Math.max(400, left - (Date.now() - startedAt));
+        hero.classList.add('is-held');
+      } else if (wasHeld && !held()) {
+        hero.classList.remove('is-held');
+        tick();
+      }
+    };
+
+    $('[data-slider-prev]', sliderNav).addEventListener('click', function () { go(current - 1, -1); });
+    $('[data-slider-next]', sliderNav).addEventListener('click', function () { go(current + 1, 1); });
+    playButton.addEventListener('click', function () { setPlaying(!playing); });
+    dots.forEach(function (dot, i) {
+      dot.addEventListener('click', function () { go(i, i < current ? -1 : 1); });
+    });
+    // Arrow keys while the focus is on the controls.
+    sliderNav.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowRight') { go(current + 1, 1); } else if (event.key === 'ArrowLeft') { go(current - 1, -1); }
+    });
+    hero.addEventListener('focusin', function (event) { hold('focus', !!event.target.closest('[data-slider-nav]')); });
+    hero.addEventListener('focusout', function (event) { if (!hero.contains(event.relatedTarget)) { hold('focus', false); } });
+    document.addEventListener('visibilitychange', function () { hold('tab', document.hidden); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) { hold('away', !entries[0].isIntersecting); }, { threshold: 0.15 }).observe(slider);
+    }
+    // Swipe: a clear sideways move on the opening changes the photo; vertical moves keep scrolling the page.
+    var downX = null;
+    var downY = 0;
+    hero.addEventListener('pointerdown', function (event) {
+      downX = event.target.closest('a, button, input') ? null : event.clientX;
+      downY = event.clientY;
+    });
+    hero.addEventListener('pointerup', function (event) {
+      if (downX === null) { return; }
+      var dx = event.clientX - downX;
+      var dy = event.clientY - downY;
+      downX = null;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { go(current + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
+    });
+    hero.addEventListener('pointercancel', function () { downX = null; });
+
+    setPlaying(playing);
+  }
+
+  /* Map: on narrow screens it keeps its size and scrolls sideways; start with the house in the middle.
+     The pins drop in once the map is on screen. */
+  var map = $('[data-map]');
+  if (map) {
+    var mapScroll = $('.map__scroll', map);
+    var centre = function () {
+      var focus = parseFloat(mapScroll.getAttribute('data-focus'));
+      if (focus && mapScroll.scrollWidth > mapScroll.clientWidth) {
+        mapScroll.scrollLeft = mapScroll.scrollWidth * focus - mapScroll.clientWidth / 2;
+      }
+    };
+    centre();
+    window.addEventListener('load', centre);
+    if ('IntersectionObserver' in window) {
+      var seen = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) { map.classList.add('is-in'); seen.disconnect(); }
+      }, { threshold: 0.3 });
+      seen.observe(map);
+    } else {
+      map.classList.add('is-in');
+    }
+  }
+
   /* Depth: the opening photograph moves slower than the page, the name a little faster. Transform only, one frame at a time. */
   if (!reduced) {
     var layers = $$('[data-parallax] picture').map(function (el) { return { el: el, speed: 0.22 }; })

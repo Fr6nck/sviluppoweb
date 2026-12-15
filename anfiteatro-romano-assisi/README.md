@@ -36,9 +36,26 @@ All rules are at the end of `public/assets/css/site.css` ("Motion" block); the s
   `public/assets/js/intro.js` (two flags in `sessionStorage`, no cookie). It never takes clicks.
 - **Page to page**: the same brick sheet travels upwards between two pages. Browsers with View Transitions do it
   alone (CSS only); the others get the same gesture from `site.js` (`leaving` → `arrive`). Back/forward is instant.
+- **Opening slider (home)**: same layout as before (sentence left, details right, the name across the foot); the
+  photograph behind changes every 7 s among six places (`home.hero`, the house, then `home.slide2`…`home.slide6`,
+  views of Assisi), each one chosen in Immagini; the captions are `home.slides` in Testi. The next photo rises in like
+  a curtain, the old one is pushed back. It pauses on keyboard focus, off screen and in a hidden tab, has a pause
+  button (WCAG 2.2.2), arrows, swipe and keys; never moves by itself under "reduce motion"; without scripts the first
+  photo stays and the controls are not shown.
 - **Menu, gallery, questions**: animated opening and closing; in the gallery a photo arrives from the side asked for.
 - **Details**: underlines that redraw, buttons that answer a press, the field line filling on focus, list rows
   stepping back around the one under the pointer.
+
+### Map (home)
+
+A full-width map of the historic centre after "Il quartiere": streets, buildings, city walls and green areas drawn
+in the site's colours, with the street that follows the Roman amphitheatre in brick. It is one self-hosted SVG,
+`public/assets/img/map/assisi.svg`, made once by `php tools/build-map.php [extract.osm]` from OpenStreetMap data
+(without a file it downloads the area with a single API request). Nothing is loaded from a map service, so no
+third party sees the visitors; the ODbL credit "© OpenStreetMap contributors" is shown under the map. The pins are
+drawn by `views/partials/map.php` from the `geo` of each place in `content/places.php` (numbered as in the list),
+plus three landmarks from `content/map.php`; the house is the pin on a stem over the amphitheatre. On phones the
+map keeps its size, scrolls sideways and opens centred on the house.
 
 ## Run it locally
 

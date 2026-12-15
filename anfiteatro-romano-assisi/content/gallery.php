@@ -18,4 +18,10 @@ return [
     'portone' => ['it' => 'Portone ad arco in legno scuro con vetri satinati, visto dall’interno', 'en' => 'Arched dark-wood door with frosted glass, seen from inside'],
     'formella' => ['it' => 'Formella in ceramica dipinta a mano con una chiesa, cipressi e colline, tra le piastrelle della cucina', 'en' => 'Hand-painted ceramic tile with a church, cypresses and hills, among the kitchen tiles'],
     'testiera' => ['it' => 'Testiera del letto in ferro battuto nero con due cuscini', 'en' => 'Black wrought-iron headboard with two pillows'],
+    // Views of Assisi used in the opening slider of the home page.
+    'assisi-anfiteatro' => ['it' => 'Antiche gradinate romane in pietra, con un palazzo medievale e la Basilica di San Francesco sulla collina', 'en' => 'Ancient Roman stone tiers, with a medieval building and the Basilica of St Francis on the hill'],
+    'assisi-vicolo' => ['it' => 'Vicolo lastricato tra case di pietra con fiori, un lampione, un campanile e un arco sullo sfondo', 'en' => 'Paved lane between stone houses with flowers, a street lamp, a bell tower and an arch in the background'],
+    'assisi-basilica' => ['it' => 'Facciata della Basilica di San Francesco con il campanile, il prato davanti e la valle sullo sfondo', 'en' => 'Façade of the Basilica of St Francis with its bell tower, the lawn in front and the valley behind'],
+    'assisi-rocca' => ['it' => 'Rocca medievale in pietra sulla cima della collina, sopra i tetti della città e gli ulivi', 'en' => 'Medieval stone fortress on the hilltop, above the roofs of the town and the olive trees'],
+    'assisi-valle' => ['it' => 'Assisi dall’alto: le case di pietra sul fianco del monte, la Basilica di San Francesco e la valle', 'en' => 'Assisi from above: the stone houses on the hillside, the Basilica of St Francis and the valley'],
 ];

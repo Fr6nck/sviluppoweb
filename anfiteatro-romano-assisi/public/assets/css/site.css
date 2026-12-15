@@ -457,36 +457,13 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 .gate__card label { margin-bottom: 10px; }
 
 /* ---------- second pass: more voice, more contrast, more depth ----------
-   Titles speak in the serif of the name, the door is framed by its own arch, olive gets a section of its own,
+   Titles speak in the serif of the name (the opening keeps its own sans line), olive gets a section of its own,
    and photographs are layered instead of lying flat. */
 :root { --fs-xl: clamp(2.5rem, 6.2vw, 6rem); --fs-l: clamp(2.125rem, 4.4vw, 4rem); }
 .display-xl, .display-l { font-family: var(--display); line-height: 1; letter-spacing: -.025em; }
 .display-l { max-width: 16ch; }
 .section--olive { --bg: var(--action); --fg: var(--cream); --muted: #e4e5d6; --line: rgba(241, 242, 230, .36); --accent: var(--cream); --panel: var(--action-deep); background: var(--bg); color: var(--fg); }
 
-.hero--arch { min-height: 0; }
-.hero__emblem { position: absolute; left: 30%; top: -8%; height: 120%; aspect-ratio: 64 / 86; opacity: .055; pointer-events: none; }
-.hero__emblem-mark { width: 100%; height: 100%; }
-.hero--arch .hero__top { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: end; padding-top: clamp(112px, 15vh, 160px); }
-.hero__copy { align-self: center; padding-bottom: clamp(72px, 13vw, 230px); }
-.hero--arch .hero__title { max-width: 11ch; font-size: clamp(2.75rem, 7.4vw, 7.5rem); line-height: .94; }
-.hero--arch .hero__kicker { display: flex; align-items: center; gap: 14px; text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; margin-bottom: 22px; }
-.hero--arch .hero__kicker::before { content: ""; flex: none; width: 36px; height: 1px; background: currentColor; }
-.hero--arch .hero__side { margin-top: clamp(24px, 3vw, 40px); padding-top: 0; max-width: 38ch; }
-.hero--arch .hero__side .brace { font: 400 1.5rem/1 var(--display); letter-spacing: 0; }
-.hero--arch .hero__cta { background: var(--cream); color: var(--band-deep); margin-top: 6px; }
-.hero--arch .hero__cta:hover { background: #fff; color: var(--band-deep); }
-.hero__door { position: relative; justify-self: end; width: min(100%, 520px); }
-.hero__door::before { content: ""; position: absolute; inset: -14px -14px 0; border: 1px solid rgba(241, 242, 230, .55); border-bottom: 0; border-radius: 999px 999px 0 0; }
-.hero--arch .hero__media { position: relative; inset: auto; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 999px 999px 0 0; }
-/* Brick rises from the foot of the photograph, so the carved name can cross it and stay readable. */
-.hero--arch .hero__media::after { background: linear-gradient(to bottom, rgba(40, 18, 12, .12) 40%, rgba(156, 63, 42, .55) 78%, rgba(156, 63, 42, .96)); }
-.hero--arch .hero__word { margin-top: clamp(-150px, -9vw, -40px); pointer-events: none; }
-.seal { position: absolute; left: clamp(-70px, -5vw, -28px); top: 46%; width: clamp(104px, 11vw, 156px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--action); color: var(--cream); box-shadow: 0 20px 40px -20px rgba(30, 10, 5, .8); }
-.seal__ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: seal-turn 26s linear infinite; }
-.seal__ring text { fill: currentColor; font: 600 15px var(--sans); letter-spacing: .12em; }
-.seal__mark { height: 40%; width: auto; }
-@keyframes seal-turn { to { transform: rotate(360deg); } }
 
 /* The booking bar sits half on the brick, half on the stone: it joins the two instead of following them. */
 .cover { padding-top: 0; background: linear-gradient(to bottom, var(--band) 56px, var(--stone) 56px); }
@@ -527,17 +504,125 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 .arrive__steps li { align-items: start; }
 
 @media (max-width: 991px) {
-  .hero--arch .hero__top { grid-template-columns: minmax(0, 1fr); }
-  .hero__copy { padding-bottom: 0; }
-  .hero__door { justify-self: center; width: min(78%, 420px); margin-top: 28px; }
-  .seal { left: -34px; top: 54%; }
-  .hero--arch .hero__word { margin-top: -6vw; }
   .intro__photo { justify-content: flex-start; }
 }
 @media (max-width: 599px) {
-  .hero__door { width: calc(100% - 28px); }
-  .seal { left: auto; right: -14px; top: 10%; }
   .band__list li { gap: 12px; }
+}
+
+/* ---------- opening slider: the photos change behind the words ----------
+   The opening keeps its layout (sentence left, details right, the name across the foot); only the photograph moves.
+   With scripts the photos are stacked and the next one rises in like a curtain while the old one is pushed back.
+   Without scripts the first photo stays, as before. The title keeps the sans line it had. */
+.hero--photo .hero__title { font-family: var(--sans); font-size: clamp(2rem, 3.7vw, 3.25rem); line-height: 1.12; letter-spacing: -.02em; }
+.slider__track { position: absolute; inset: 0; }
+.slide { position: absolute; inset: 0; margin: 0; overflow: hidden; }
+.slide:not(:first-child) { display: none; }
+.slide picture, .slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The photo layer keeps its stacking to itself, so the words above always stay on top. */
+.hero--photo .hero__media { z-index: 0; }
+.hero__media::after { z-index: 3; pointer-events: none; }
+.js .slide { display: block; visibility: hidden; }
+.js .slide.is-active, .js .slide.is-leaving { visibility: visible; }
+.js .slide.is-active { z-index: 2; }
+.js .slide.is-leaving { z-index: 1; }
+.slide.is-entering { animation: slide-rise 1.4s var(--ease) both; }
+.slide.is-entering.from-top { animation-name: slide-fall; }
+.slide.is-entering img { animation: slide-zoom 2.6s var(--ease) both; }
+.slide.is-leaving img { animation: slide-push 1.4s var(--ease) both; }
+@keyframes slide-rise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes slide-fall { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes slide-zoom { from { transform: scale(1.14); } to { transform: none; } }
+@keyframes slide-push { to { transform: scale(1.08) translateY(-3%); filter: brightness(.5); } }
+
+/* Controls: count and name of the photo, six lines that fill with time, and three round buttons. */
+.has-slider { touch-action: pan-y; } /* sideways swipes reach the script, vertical ones still scroll */
+.has-slider .hero__top { grid-template-rows: auto 1fr; }
+.hero__nav { grid-column: 2; grid-row: 2; align-self: end; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; width: 100%; max-width: 460px; margin: 32px 0 clamp(24px, 3vw, 44px); text-shadow: 0 1px 14px rgba(40, 18, 12, .55); }
+.slider__now { display: flex; align-items: baseline; gap: 16px; min-width: 0; }
+.slider__count { flex: none; font: 500 .8125rem/1 var(--sans); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.slider__total { color: var(--on-band-muted); }
+.slider__caption { font: 400 clamp(1.5rem, 2.2vw, 2rem)/1.1 var(--display); letter-spacing: -.01em; min-width: 0; overflow-wrap: anywhere; }
+.slider__caption::first-letter { text-transform: uppercase; }
+.slider__dots { grid-column: 1 / -1; display: flex; gap: 6px; }
+.slider__dot { position: relative; flex: 1; height: 28px; padding: 0; border: 0; background: none; color: var(--cream); cursor: pointer; }
+.slider__dot::before, .slider__dot::after { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: currentColor; }
+.slider__dot::before { opacity: .32; }
+.slider__dot::after { transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
+.slider__dot.is-done::after, .slider__dot[aria-current]::after { transform: none; }
+.hero.is-playing .slider__dot[aria-current]::after { animation: dot-fill var(--slide-time, 7s) linear both; }
+.hero.is-held .slider__dot[aria-current]::after { animation-play-state: paused; }
+.slider__dot:hover::before { opacity: .7; }
+.slider__dot:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+@keyframes dot-fill { from { transform: scaleX(0); } to { transform: none; } }
+.slider__buttons { display: flex; gap: 8px; }
+.slider__btn { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid rgba(241, 242, 230, .7); border-radius: 50%; background: none; color: var(--cream); cursor: pointer; transition: background-color .3s, color .3s, border-color .3s; }
+.slider__btn:hover { background: var(--cream); color: var(--band-deep); border-color: var(--cream); }
+.slider__btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+.slider__btn .icon { width: 18px; height: 18px; }
+.slider__btn--prev .icon { transform: rotate(180deg); }
+.slider__play, .hero.is-paused .slider__pause { display: none; }
+.hero.is-paused .slider__play { display: block; }
+
+/* ---------- map: the historic centre, full width ---------- */
+.map-section { background: var(--stone); color: var(--ink); padding-top: var(--space); }
+.map-section__head { margin-bottom: clamp(28px, 4vw, 56px); }
+.map-section__head .lead { flex-basis: 100%; }
+.map { position: relative; }
+.map__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.map__scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.map__inner { position: relative; width: 100%; height: clamp(520px, 60vw, 860px); }
+.map__base, .map__pins { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map__base { object-fit: cover; }
+.landmark__dot { fill: var(--action-deep); }
+.landmark__name { font: 600 15px var(--sans); letter-spacing: .1em; fill: var(--action-deep); paint-order: stroke; stroke: var(--stone); stroke-width: 6px; stroke-linejoin: round; }
+.pin__disc { fill: var(--band); stroke: var(--cream); stroke-width: 3; }
+.pin__num { font: 600 20px var(--sans); fill: var(--cream); }
+.pin--home .pin__disc { fill: var(--action); stroke-width: 4; }
+.pin__mark { color: var(--cream); }
+.pin__pulse { fill: var(--action); opacity: .3; transform-box: fill-box; transform-origin: center; }
+.pin__ring { fill: none; stroke: var(--action); stroke-width: 2.5; stroke-dasharray: 5 5; }
+.pin__stem { stroke: var(--action); stroke-width: 3; }
+.pin__foot { fill: var(--action); }
+.pin__name { font: 400 30px var(--display); fill: var(--ink); paint-order: stroke; stroke: var(--stone); stroke-width: 7px; stroke-linejoin: round; }
+.pin__name--home { font-size: 40px; }
+.pin__here { font: 600 14px var(--sans); letter-spacing: .14em; fill: var(--band-deep); paint-order: stroke; stroke: var(--stone); stroke-width: 6px; stroke-linejoin: round; }
+.map__scale path { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.map__scale text, .map__north text { font: 600 15px var(--sans); fill: var(--ink); letter-spacing: .06em; }
+.map__north path { fill: var(--band); }
+.map__card { position: absolute; left: var(--pad); bottom: var(--pad); width: min(400px, 36vw); display: grid; gap: 16px; justify-items: start; padding: clamp(20px, 2.2vw, 30px); background: var(--cream); box-shadow: 0 30px 60px -36px rgba(40, 18, 12, .6); }
+.map__key { width: 100%; }
+.map__key li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(40, 18, 12, .2); }
+.map__key li:first-child { border-top: 0; padding-top: 0; }
+.map__num { grid-row: 1 / 3; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--band); color: var(--cream); font: 600 .875rem/1 var(--sans); }
+.is-home .map__num { background: var(--action); }
+.map__num-mark { height: 20px; width: auto; }
+.map__place { font: 400 1.375rem/1.1 var(--display); }
+.map__time { font-size: .8125rem; color: var(--on-stone-muted); }
+.map__credit { position: absolute; right: var(--pad); bottom: 10px; font-size: .75rem; }
+.map__credit a { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; background: rgba(241, 242, 230, .85); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .pin__pulse { animation: pin-pulse 2.8s ease-out infinite; }
+  .js .map:not(.is-in) .pin__drop { transform: translateY(-46px) scale(0); }
+  .pin__drop { transition: transform .9s cubic-bezier(.3, 1.5, .5, 1); }
+  .pin:nth-of-type(2) .pin__drop { transition-delay: .1s; } .pin:nth-of-type(3) .pin__drop { transition-delay: .2s; }
+  .pin:nth-of-type(4) .pin__drop { transition-delay: .3s; } .pin:nth-of-type(5) .pin__drop { transition-delay: .4s; }
+}
+@keyframes pin-pulse { from { transform: scale(1); opacity: .45; } to { transform: scale(2.4); opacity: 0; } }
+
+@media (max-width: 991px) {
+  .has-slider .hero__top { grid-template-rows: auto auto 1fr; }
+  .hero__nav { grid-column: 1; grid-row: 3; max-width: none; margin-bottom: 18px; }
+  /* Here the name sits right under the slider controls: it must not drift up over them (beats the inline transform). */
+  .has-slider .hero__word { transform: none !important; }
+}
+@media (max-width: 599px) {
+  .slider__now { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .slider__caption { font-size: 1.375rem; }
+  .slider__buttons { gap: 6px; }
+  .map__inner { width: 960px; height: auto; aspect-ratio: 1600 / 1004; }
+  .map__card { position: static; width: auto; margin: 0 var(--pad); transform: translateY(-28px); }
+  .map__credit { position: static; padding: 0 var(--pad) 8px; text-align: right; }
 }
 
 /* ============================================================================================
@@ -696,8 +781,9 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 .menu-toggle[aria-expanded="true"] .menu-toggle__bars span:last-child { transform: translateY(-4px) rotate(-45deg); transform-origin: center; }
 
 /* Photo viewer: opens from the centre; each photograph arrives from the side it was asked from. */
-.lightbox[open] { animation: box-in .5s var(--ease); }
-@keyframes box-in { from { opacity: 0; } }
+/* The sheet itself appears at once (a page half-covered would confuse contrast and focus); the photo rises into it. */
+.lightbox[open] figure { animation: box-in .55s var(--ease); }
+@keyframes box-in { from { transform: translateY(36px) scale(.97); } }
 .lightbox img.is-next { animation: slide-next .55s var(--ease); }
 .lightbox img.is-prev { animation: slide-prev .55s var(--ease); }
 @keyframes slide-next { from { opacity: 0; transform: translateX(40px); } }

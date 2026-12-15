@@ -103,4 +103,42 @@ return array (
     'h' => 1355,
     'small' => 720,
   ),
+  'assisi-anfiteatro' => 
+  array (
+    'w' => 1440,
+    'h' => 960,
+    'small' => 720,
+    'fx' => 40,
+    'fy' => 50,
+  ),
+  'assisi-vicolo' => 
+  array (
+    'w' => 1440,
+    'h' => 960,
+    'small' => 720,
+  ),
+  'assisi-basilica' => 
+  array (
+    'w' => 1440,
+    'h' => 810,
+    'small' => 720,
+    'fx' => 60,
+    'fy' => 50,
+  ),
+  'assisi-rocca' => 
+  array (
+    'w' => 1440,
+    'h' => 810,
+    'small' => 720,
+    'fx' => 60,
+    'fy' => 40,
+  ),
+  'assisi-valle' => 
+  array (
+    'w' => 1440,
+    'h' => 810,
+    'small' => 720,
+    'fx' => 70,
+    'fy' => 50,
+  ),
 );
