@@ -173,6 +173,36 @@ function brand_mark(string $class = 'mark'): string
     return str_replace('<svg ', '<svg class="' . e($class) . '" aria-hidden="true" focusable="false" ', trim($svg));
 }
 
+/** Line icons of the admin panel (24 px grid, colour of the text). Decoration: the word is always next to them. */
+function admin_icon(string $name): string
+{
+    static $shapes = [
+        'home' => '<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/>',
+        'inbox' => '<path d="M3.5 13.5 6 5h12l2.5 8.5v5.5h-17zM3.5 13.5h5l1 2.5h5l1-2.5h5"/>',
+        'calendar' => '<rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+        'house' => '<path d="M4 20V9l8-5 8 5v11zM9 20v-6h6v6"/>',
+        'bed' => '<path d="M3 18v-8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 12.2a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z"/>',
+        'image' => '<rect x="3.5" y="5" width="17" height="14"/><path d="m3.5 16 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9.5" r="1.2"/>',
+        'text' => '<path d="M5 6h14M5 10h14M5 14h9M5 18h11"/>',
+        'question' => '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 2M12 16.6v.1"/>',
+        'history' => '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5V8h3.5M12 8v4.5l3 1.8"/>',
+        'mail' => '<rect x="3.5" y="5.5" width="17" height="13"/><path d="m3.5 7 8.5 6.5L20.5 7"/>',
+        'lock' => '<rect x="5" y="10.5" width="14" height="9.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+        'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+        'check' => '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.300 2.500 2.500 4.700-5.300"/>',
+        'sliders' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/>',
+        'user' => '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.6-3.600 3.400-5.500 7-5.500s6.400 1.900 7 5.500"/>',
+        'moon' => '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
+        'arrow' => '<path d="M5 12h14M13.500 6.500 19 12l-5.500 5.500"/>',
+        'up' => '<path d="M12 19V5M6.500 10.500 12 5l5.500 5.500"/>',
+        'down' => '<path d="M12 5v14M6.500 13.500 12 19l5.500-5.500"/>',
+        'flat' => '<path d="M5 12h14"/>',
+        'message' => '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>',
+        'external' => '<path d="M14 5h5v5M19 5l-8 8M11 6H5v13h13v-6"/>',
+    ];
+    return '<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true" focusable="false">' . ($shapes[$name] ?? '') . '</svg>';
+}
+
 function split_text(string $text, bool $letters = false): string
 {
     $parts = $letters ? mb_str_split($text) : preg_split('/\s+/u', trim($text));

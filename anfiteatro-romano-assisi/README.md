@@ -82,6 +82,12 @@ practices); then the menu, the lightbox, the contact form, the booking request a
 
 ## Admin panel (`/admin`)
 
+**Dashboard (Bacheca).** Top to bottom in the order the owner needs it: what to do now (requests to read, next
+arrival), the month in three numbers with their trend, the next 30 days as a strip (requested = hatched,
+confirmed = solid, arrival = dot; from the site's own requests only), arrivals, the latest received, and
+"Da completare" grouped by the part of the site each value belongs to. The sidebar groups the sections
+(every day / the site / settings) with line icons from `admin_icon()` in `helpers.php`.
+
 Two separate accounts, created once with a code set in `.env` (remove the code afterwards):
 
 - owner ("gestore"): `/admin/setup?token=<ADMIN_SETUP_TOKEN>`

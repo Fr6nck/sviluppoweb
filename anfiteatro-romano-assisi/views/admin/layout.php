@@ -54,24 +54,41 @@ $token = App\Support\Csrf::token();
   </div>
 </header>
 <nav class="side" aria-label="Sezioni">
-  <ul>
-  <?php foreach ($nav as $path => $label): $current = $path === '' ? $here === '' : ($here === $path || str_starts_with($here, $path . '/')) && !($path === '/alloggio' && str_starts_with($here, '/alloggio/foto')); ?>
-    <li><a href="<?= e($base . $path) ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= e($label) ?><?php if ($path === '/richieste' && $newCount > 0): ?> <span class="badge"><?= $newCount ?><span class="sr-only"> da leggere</span></span><?php endif; ?></a></li>
+  <a class="side__brand" href="<?= e($base) ?>"><?= brand_mark() ?><span aria-hidden="true">Assisi Anfiteatro<br>Romano</span><span class="sr-only">Bacheca</span></a>
+  <?php
+  // The same links as before, in the order people use them: what happens every day, what the site says, how it is set up.
+  $groups = ['Ogni giorno' => ['', '/richieste', '/calendario'], 'Il sito' => ['/casa', '/alloggio', '/alloggio/foto', '/immagini', '/testi', '/faq'],
+      'Impostazioni' => ['/email', '/accesso', '/canali', '/verifica', '/configurazione', '/cronologia', '/account']];
+  $icons = ['' => 'home', '/richieste' => 'inbox', '/calendario' => 'calendar', '/casa' => 'house', '/alloggio' => 'bed', '/alloggio/foto' => 'image', '/immagini' => 'image',
+      '/testi' => 'text', '/faq' => 'question', '/cronologia' => 'history', '/email' => 'mail', '/accesso' => 'lock', '/canali' => 'link', '/verifica' => 'check',
+      '/configurazione' => 'sliders', '/account' => 'user'];
+  ?>
+  <div class="side__nav">
+  <?php foreach ($groups as $group => $paths): $paths = array_values(array_filter($paths, static fn (string $p): bool => isset($nav[$p]))); if (!$paths) { continue; } ?>
+  <div class="side__group">
+    <p class="side__label" aria-hidden="true"><?= e($group) ?></p>
+    <ul>
+    <?php foreach ($paths as $path): $label = $nav[$path]; $current = $path === '' ? $here === '' : ($here === $path || str_starts_with($here, $path . '/')) && !($path === '/alloggio' && str_starts_with($here, '/alloggio/foto')); ?>
+      <li><a href="<?= e($base . $path) ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= admin_icon($icons[$path] ?? 'flat') ?><span class="side__text"><?= e($label) ?></span><?php if ($path === '/richieste' && $newCount > 0): ?> <span class="badge"><?= $newCount ?><span class="sr-only"> da leggere</span></span><?php endif; ?></a></li>
+    <?php endforeach; ?>
+    </ul>
+  </div>
   <?php endforeach; ?>
-  </ul>
+  </div>
   <?php if ($missingCount > 0): ?>
   <div class="side__card">
     <p><strong><?= $missingCount ?></strong> <?= $missingCount === 1 ? 'dato da completare' : 'dati da completare' ?></p>
-    <a class="btn btn--small" href="<?= e($base) ?>#da-completare">Completa ora</a>
+    <a class="btn btn--small" href="<?= e($base) ?>#da-completare">Completa</a>
   </div>
   <?php endif; ?>
-  <p class="side__who"><?= e($user['user']) ?> · <?= $user['role'] === 'super' ? 'agenzia' : 'gestore' ?><br><a href="<?= e(route('home')) ?>">Vai al sito</a></p>
+  <p class="side__who"><span class="side__avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($user['user'], 0, 1))) ?></span><span><strong><?= e($user['user']) ?></strong><br><?= $user['role'] === 'super' ? 'agenzia' : 'gestore' ?> · <a href="<?= e(route('home')) ?>">Vai al sito</a></span></p>
 </nav>
 <?php endif; ?>
 <main id="main" tabindex="-1">
   <?php if ($flash): ?><div class="alert alert--<?= e($flash[0]) ?>" role="<?= $flash[0] === 'error' ? 'alert' : 'status' ?>"><?= e($flash[1]) ?></div><?php endif; ?>
   <?php foreach ($notices ?? [] as $notice): ?><div class="alert alert--notice"><strong>Attenzione.</strong> <?= e($notice['text']) ?><?php if ($notice['url']): ?> <a href="<?= e($base . $notice['url']) ?>"><?= e($notice['link']) ?></a><?php endif; ?></div><?php endforeach; ?>
-  <h1><?= e($title) ?></h1>
+  <?php // The dashboard opens with its own heading block (date, actions): its title stays for screen readers. ?>
+  <h1<?= $chrome && $here === '' ? ' class="sr-only"' : '' ?>><?= e($title) ?></h1>
   <?= $content ?>
   <p class="version">Versione del sito: <?= $version ? e($version['date'] . ' · ' . $version['commit']) : 'sviluppo (nessuna release costruita)' ?></p>
 </main>

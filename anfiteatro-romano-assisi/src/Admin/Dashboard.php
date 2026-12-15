@@ -42,6 +42,37 @@ final class Dashboard
         return $rows;
     }
 
+    /**
+     * The next 30 days, one cell each, from the requests received on the site only (not other channels):
+     * 'confirmed', 'requested' or '' for a night, and whether someone arrives that day.
+     * @return list<array{date: string, day: int, weekday: int, state: string, arrival: bool}>
+     */
+    public function strip(): array
+    {
+        $today = new \DateTimeImmutable('today');
+        $cells = [];
+        for ($i = 0; $i < 30; $i++) {
+            $day = $today->modify("+$i days");
+            $cells[$day->format('Y-m-d')] = ['date' => $day->format('Y-m-d'), 'day' => (int) $day->format('j'), 'weekday' => (int) $day->format('w'), 'state' => '', 'arrival' => false];
+        }
+        foreach ($this->inbox as $row) {
+            if ($row['type'] !== 'booking' || in_array($row['status'], ['refused', 'archived'], true)) {
+                continue;
+            }
+            $state = $row['status'] === 'confirmed' ? 'confirmed' : 'requested';
+            for ($night = new \DateTimeImmutable($row['arrivo']), $end = new \DateTimeImmutable($row['partenza']); $night < $end; $night = $night->modify('+1 day')) {
+                $key = $night->format('Y-m-d');
+                if (isset($cells[$key]) && $cells[$key]['state'] !== 'confirmed') {
+                    $cells[$key]['state'] = $state; // a confirmed stay wins over a request for the same night
+                }
+            }
+            if (isset($cells[$row['arrivo']])) {
+                $cells[$row['arrivo']]['arrival'] = true;
+            }
+        }
+        return array_values($cells);
+    }
+
     public function nightsNext30(): int
     {
         $from = new \DateTimeImmutable('today');
