@@ -34,6 +34,12 @@ foreach (['--prova' => $staging, '--produzione' => $production] as $flag => $url
 if ($staging === '') {
     $stop('manca --prova=<indirizzo del sito di prova>, per esempio --prova=https://prova.example.it');
 }
+// The visitors' folder is not always <site>/public (some hosts force another one): code must ask the app for it.
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/src", FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getExtension() === 'php' && $file->getFilename() !== 'App.php' && preg_match("#['\"]/public/#", (string) file_get_contents($file->getPathname()))) {
+        $stop('percorso fisso verso /public/ in ' . $file->getPathname() . ': usa App::get()->publicDir');
+    }
+}
 if (!class_exists(ZipArchive::class)) {
     $stop('manca l’estensione zip di PHP');
 }

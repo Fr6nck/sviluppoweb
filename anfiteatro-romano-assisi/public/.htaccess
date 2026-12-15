@@ -5,6 +5,11 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [QSA,L]
 </IfModule>
 <IfModule mod_headers.c>
+# The pages send their own Content-Security-Policy. Some hosts (or another site in the folder above) replace it
+# with a weaker one for the whole domain: this puts the site's policy back, whatever was set before.
+Header always unset Content-Security-Policy
+Header unset Content-Security-Policy
+Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
 <FilesMatch "\.(woff2|webp|jpg|png|svg|css|js)$">
 Header set Cache-Control "public, max-age=31536000"
 </FilesMatch>

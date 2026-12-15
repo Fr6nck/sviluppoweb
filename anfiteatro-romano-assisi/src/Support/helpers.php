@@ -167,7 +167,8 @@ function brand_mark(string $class = 'mark'): string
 {
     static $svg = null;
     if ($svg === null) {
-        $svg = (string) @file_get_contents(dirname(__DIR__, 2) . '/public/assets/img/brand/mark.svg');
+        // Through the app, not a fixed path: on some hosts the visitors' folder is not <site>/public.
+        $svg = (string) @file_get_contents(App::get()->publicDir . '/assets/img/brand/mark.svg');
     }
     return str_replace('<svg ', '<svg class="' . e($class) . '" aria-hidden="true" focusable="false" ', trim($svg));
 }
