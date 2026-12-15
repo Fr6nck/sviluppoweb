@@ -512,8 +512,11 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 
 /* ---------- opening slider: the photos change behind the words ----------
    The opening keeps its layout (sentence left, details right, the name across the foot); only the photograph moves.
-   With scripts the photos are stacked and the next one rises in like a curtain while the old one is pushed back.
-   Without scripts the first photo stays, as before. The title keeps the sans line it had. */
+   With scripts the photos are stacked and the next one is laid over the old one in five courses, like the tiers
+   of the amphitheatre: each band slides in a moment after the one above, from the side the arrow points to, so the
+   motion follows the controls and the swipe. The band shape is drawn by the script (a stepped clip-path); here are
+   only the drift of the photos underneath. Without scripts the first photo stays, as before.
+   The title keeps the sans line it had. */
 .hero--photo .hero__title { font-family: var(--sans); font-size: clamp(2rem, 3.7vw, 3.25rem); line-height: 1.12; letter-spacing: -.02em; }
 .slider__track { position: absolute; inset: 0; }
 .slide { position: absolute; inset: 0; margin: 0; overflow: hidden; }
@@ -526,14 +529,21 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 .js .slide.is-active, .js .slide.is-leaving { visibility: visible; }
 .js .slide.is-active { z-index: 2; }
 .js .slide.is-leaving { z-index: 1; }
-.slide.is-entering { animation: slide-rise 1.4s var(--ease) both; }
-.slide.is-entering.from-top { animation-name: slide-fall; }
-.slide.is-entering img { animation: slide-zoom 2.6s var(--ease) both; }
-.slide.is-leaving img { animation: slide-push 1.4s var(--ease) both; }
-@keyframes slide-rise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
-@keyframes slide-fall { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-@keyframes slide-zoom { from { transform: scale(1.14); } to { transform: none; } }
-@keyframes slide-push { to { transform: scale(1.08) translateY(-3%); filter: brightness(.5); } }
+/* The new photo travels a little less than its bands, so it seems to settle behind them; the old one is pushed
+   the other way and dims, as if it went into the shade of the next course. */
+.slide.is-entering img { animation: tier-in 1.9s var(--ease) both; }
+.slide.is-leaving img { animation: tier-out 1.5s var(--ease) both; }
+.is-back .slide.is-entering img { animation-name: tier-in-back; }
+.is-back .slide.is-leaving img { animation-name: tier-out-back; }
+@keyframes tier-in { from { transform: translateX(18%) scale(1.12); } to { transform: none; } }
+@keyframes tier-in-back { from { transform: translateX(-18%) scale(1.12); } to { transform: none; } }
+/* The old photo grows a little more than it moves (13% wider, 6% shift), so its edge never shows the hero colour. */
+@keyframes tier-out { to { transform: translateX(-6%) scale(1.13); filter: brightness(.45) saturate(.8); } }
+@keyframes tier-out-back { to { transform: translateX(6%) scale(1.13); filter: brightness(.45) saturate(.8); } }
+/* Name and number of the new photo rise into place, clipped by their own line (no fading, the text stays readable). */
+.slider__now.is-new .slider__caption, .slider__now.is-new [data-slider-n] { animation: line-in .9s var(--ease) .35s backwards; }
+[data-slider-n] { display: inline-block; }
+@keyframes line-in { from { transform: translateY(70%); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(-20% -4% -30% -4%); } }
 
 /* Controls: count and name of the photo, six lines that fill with time, and three round buttons. */
 .has-slider { touch-action: pan-y; } /* sideways swipes reach the script, vertical ones still scroll */

@@ -185,19 +185,21 @@
 
   /* Opening slider. The photos change by themselves every few seconds (never under "reduce motion"), stop while
      the keyboard is on the controls, while the opening is off screen or the tab is hidden, and can be paused
-     for good with the round button (WCAG 2.2.2). Next rises from below, back comes from above; swipe works too. */
+     for good with the round button (WCAG 2.2.2). A new photo is laid over the old one in stepped bands, like the
+     tiers of the amphitheatre: next comes in from the right, back from the left, as the arrows and the swipe say. */
   var slider = $('[data-slider]');
   var sliderNav = $('[data-slider-nav]');
   if (slider && sliderNav) {
     var hero = slider.closest('section');
     var slides = $$('.slide', slider);
     var caption = $('[data-slider-caption]', sliderNav);
+    var nowLine = $('.slider__now', sliderNav);
     var number = $('[data-slider-n]', sliderNav);
     var dots = $$('[data-slide-to]', sliderNav);
     var playButton = $('[data-slider-toggle]', sliderNav);
     var playLabel = $('[data-label-pause]', playButton);
     var SHOW = 7000;
-    var MOVE = reduced ? 0 : 1300;
+    var MOVE = reduced ? 0 : 1600;
     var current = 0;
     var playing = !reduced;
     var holds = {};
@@ -215,6 +217,28 @@
     window.addEventListener('load', function () {
       slides.forEach(function (slide) { var img = $('img', slide); if (img) { img.loading = 'eager'; } });
     });
+
+    // The bands: a clip-path polygon with one step per band. Each band starts a little after the one above and
+    // eases on its own, which no single CSS timing can do, so the frames are worked out here (40 are smooth enough).
+    var easeBand = function (p) { return p < 0.5 ? 8 * p * p * p * p : 1 - Math.pow(2 - 2 * p, 4) / 2; };
+    var tiers = function (slide, back) {
+      if (!slide.animate) { return null; } // very old browsers: the photo just changes
+      var bands = window.innerWidth < 600 ? 4 : 5;
+      var lag = 0.09;
+      var span = 1 - lag * (bands - 1);
+      var frames = [];
+      for (var f = 0; f <= 40; f++) {
+        var points = [back ? '0% 0%' : '100% 0%'];
+        for (var k = 0; k < bands; k++) {
+          var done = easeBand(Math.min(1, Math.max(0, (f / 40 - k * lag) / span)));
+          var edge = (back ? 100 * done : 100 - 100 * done).toFixed(2) + '% ';
+          points.push(edge + (100 * k / bands).toFixed(2) + '%', edge + (100 * (k + 1) / bands).toFixed(2) + '%');
+        }
+        points.push(back ? '0% 100%' : '100% 100%');
+        frames.push({ clipPath: 'polygon(' + points.join(', ') + ')' });
+      }
+      return slide.animate(frames, { duration: MOVE, easing: 'linear', fill: 'both' });
+    };
 
     var held = function () { return Object.keys(holds).some(function (k) { return holds[k]; }); };
     var restartDot = function () {
@@ -247,19 +271,28 @@
       from.setAttribute('aria-hidden', 'true');
       to.removeAttribute('aria-hidden');
       to.classList.add('is-active');
+      var bandsMove = null;
       if (MOVE) {
+        slider.classList.toggle('is-back', dir < 0);
         to.classList.add('is-entering');
-        if (dir < 0) { to.classList.add('from-top'); }
+        bandsMove = tiers(to, dir < 0);
       }
       cleanup = function () {
         clearTimeout(cleanTimer);
+        if (bandsMove) { bandsMove.cancel(); } // a click mid-way: this photo is shown whole before the next one comes
         from.classList.remove('is-leaving');
-        to.classList.remove('is-entering', 'from-top');
+        to.classList.remove('is-entering');
         cleanup = null;
       };
-      var cleanTimer = setTimeout(cleanup, MOVE + 300);
+      // Wait for the slower drift of the photo underneath (1.9s in the style sheet) before clearing the classes.
+      var cleanTimer = setTimeout(cleanup, MOVE + 400);
       current = next;
       update();
+      if (MOVE) {
+        nowLine.classList.remove('is-new');
+        void nowLine.offsetWidth; // restart the rise of the name and number
+        nowLine.classList.add('is-new');
+      }
       left = SHOW;
       restartDot();
       tick();

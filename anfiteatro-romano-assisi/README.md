@@ -38,8 +38,11 @@ All rules are at the end of `public/assets/css/site.css` ("Motion" block); the s
   alone (CSS only); the others get the same gesture from `site.js` (`leaving` → `arrive`). Back/forward is instant.
 - **Opening slider (home)**: same layout as before (sentence left, details right, the name across the foot); the
   photograph behind changes every 7 s among six places (`home.hero`, the house, then `home.slide2`…`home.slide6`,
-  views of Assisi), each one chosen in Immagini; the captions are `home.slides` in Testi. The next photo rises in like
-  a curtain, the old one is pushed back. It pauses on keyboard focus, off screen and in a hidden tab, has a pause
+  views of Assisi), each one chosen in Immagini; the captions are `home.slides` in Testi. The next photo is laid over the
+  old one in stepped bands, like the tiers of the amphitheatre (five, four on phones), each a moment after the one
+  above, from the side the arrow or swipe points to; the old photo drifts the other way and dims, the photo name and
+  number rise into place. The band shape is a clip-path polygon animated from `site.js` (Web Animations API, allowed
+  by the CSP: no inline style). It pauses on keyboard focus, off screen and in a hidden tab, has a pause
   button (WCAG 2.2.2), arrows, swipe and keys; never moves by itself under "reduce motion"; without scripts the first
   photo stays and the controls are not shown.
 - **Menu, gallery, questions**: animated opening and closing; in the gallery a photo arrives from the side asked for.
