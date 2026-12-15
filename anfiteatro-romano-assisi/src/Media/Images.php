@@ -31,6 +31,7 @@ final class Images
         'home.story' => ['Home · foto accanto alla presentazione dell’appartamento', false],
         'apartment.detail1' => ['Pagina Appartamento · prima foto accanto alla storia', false],
         'apartment.detail2' => ['Pagina Appartamento · seconda foto accanto alla storia', false],
+        'area.photo' => ['Pagina Il quartiere · foto accanto al racconto', false],
         'book.summary' => ['Prenota · foto nel riepilogo', false],
         'menu.1' => ['Menu · prima foto piccola', false],
         'menu.2' => ['Menu · seconda foto piccola', false],
@@ -40,6 +41,7 @@ final class Images
     private const DEFAULTS = [
         'home.hero' => 'ingresso', 'home.slide2' => 'assisi-anfiteatro', 'home.slide3' => 'assisi-vicolo',
         'home.slide4' => 'assisi-basilica', 'home.slide5' => 'assisi-rocca', 'home.slide6' => 'assisi-valle', 'home.story' => 'camera', 'apartment.detail1' => 'specchio-roccia', 'apartment.detail2' => 'camera-como',
+        'area.photo' => 'assisi-vicolo',
         'book.summary' => 'camera', 'menu.1' => 'bagno', 'menu.2' => 'finestra-cucina', 'menu.3' => 'credenza', 'social' => 'ingresso',
     ];
 
@@ -96,12 +98,12 @@ final class Images
             }
             $base = $all[$id] ?? ['shipped' => false, 'alt' => []];
             if (isset($change['file'])) {
-                $base = ['src' => '/assets/media/' . $change['file'], 'w' => (int) $change['w'], 'h' => (int) $change['h'], 'small' => (int) $change['small']] + $base;
+                $base = ['src' => '/assets/media/' . $change['file'], 'w' => (int) $change['w'], 'h' => (int) $change['h'], 'small' => (int) $change['small'], 'lqip' => (string) ($change['lqip'] ?? '')] + $base;
             }
             $all[$id] = ['alt' => ($change['alt'] ?? []) + $base['alt']] + array_intersect_key($change, ['credit' => 1, 'fx' => 1, 'fy' => 1]) + $base;
         }
         foreach ($all as $id => $photo) {
-            $all[$id] = $photo + ['id' => (string) $id, 'credit' => '', 'fx' => 50, 'fy' => 50, 'changed' => isset($saved[$id])];
+            $all[$id] = $photo + ['id' => (string) $id, 'credit' => '', 'fx' => 50, 'fy' => 50, 'lqip' => '', 'changed' => isset($saved[$id])];
         }
         return $this->photos = $all;
     }
@@ -196,7 +198,7 @@ final class Images
         $photo = $this->must($id);
         $alt = $this->cleanAlt($alt);
         $state = $this->state();
-        $entry = array_intersect_key($state['photos'][$id] ?? [], ['file' => 1, 'w' => 1, 'h' => 1, 'small' => 1]);
+        $entry = array_intersect_key($state['photos'][$id] ?? [], ['file' => 1, 'w' => 1, 'h' => 1, 'small' => 1, 'lqip' => 1]);
         $original = $photo['shipped'] ? ($this->app->baseContent('gallery')[$id] ?? []) : [];
         // Only what differs from the shipped photo is kept: writing the original text back removes the change.
         if (isset($entry['file']) || $alt != $original) {

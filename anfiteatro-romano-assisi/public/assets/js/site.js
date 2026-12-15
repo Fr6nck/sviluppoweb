@@ -53,6 +53,24 @@
     });
   }
 
+  /* Photos on their way. Until a file arrives, its blurred stand-in (a few hundred bytes written in the page) shows
+     behind it instead of an empty block; set through the CSSOM, which the CSP allows. And files start loading about
+     a screen and a half before they are reached: Safari and Firefox wait until a lazy photo is almost on screen. */
+  $$('img[data-lqip]').forEach(function (img) {
+    if (img.complete && img.naturalWidth) { return; }
+    img.style.backgroundImage = 'url("' + img.getAttribute('data-lqip') + '")';
+    img.classList.add('has-lqip');
+  });
+  if ('IntersectionObserver' in window) {
+    var early = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.loading = 'eager'; early.unobserve(entry.target); }
+      });
+    }, { rootMargin: '150% 0px' });
+    // The opening photos load one ahead with the slider; the menu photos when the menu opens.
+    $$('img[loading="lazy"]').forEach(function (img) { if (!img.closest('.slide, .menu')) { early.observe(img); } });
+  }
+
   /* Scroll reveals: only elements still below the fold are hidden, so nothing flashes. */
   if (!reduced && 'IntersectionObserver' in window) {
     var revealer = new IntersectionObserver(function (entries) {
@@ -65,7 +83,7 @@
     $$('.reveal').forEach(function (el) {
       if (el.getBoundingClientRect().top > window.innerHeight) {
         el.classList.add('will-reveal');
-        // A photograph is uncovered instead of faded: only blocks that are nothing but a picture.
+        // A photograph is not faded (it stays visible and only settles): only blocks that are nothing but a picture.
         if (el.querySelector('img') && !el.textContent.replace(/\s/g, '')) { el.classList.add('will-curtain'); }
         revealer.observe(el);
       }
@@ -213,10 +231,16 @@
     hero.classList.add('has-slider');
     hero.style.setProperty('--slide-time', SHOW + 'ms');
     slides.forEach(function (slide, i) { if (i) { slide.setAttribute('aria-hidden', 'true'); } });
-    // The other photos are lazy in the page; once it has loaded, fetch them so each change is instant.
-    window.addEventListener('load', function () {
-      slides.forEach(function (slide) { var img = $('img', slide); if (img) { img.loading = 'eager'; } });
-    });
+    // The other photos are lazy in the page. Only the next one is fetched ahead (after the page has loaded, then at
+    // each change): fetching all five at once took a phone's bandwidth away from the photos further down the page.
+    // A jump with the dots to one not fetched yet shows its blurred stand-in for a moment.
+    var warm = function (i) {
+      var slide = slides[(i + slides.length) % slides.length];
+      var img = $('img', slide);
+      slide.classList.add('is-ready');
+      if (img && img.loading !== 'eager') { img.loading = 'eager'; }
+    };
+    window.addEventListener('load', function () { warm(1); });
 
     // The bands: a clip-path polygon with one step per band. Each band starts a little after the one above and
     // eases on its own, which no single CSS timing can do, so the frames are worked out here (40 are smooth enough).
@@ -288,6 +312,7 @@
       var cleanTimer = setTimeout(cleanup, MOVE + 400);
       current = next;
       update();
+      warm(next + (dir < 0 ? -1 : 1));
       if (MOVE) {
         nowLine.classList.remove('is-new');
         void nowLine.offsetWidth; // restart the rise of the name and number

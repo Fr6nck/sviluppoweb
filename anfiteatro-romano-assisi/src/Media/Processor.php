@@ -35,7 +35,7 @@ final class Processor
 
     /**
      * @param array<string, mixed>|null $upload one entry of $_FILES
-     * @return array{w: int, h: int, small: int}
+     * @return array{w: int, h: int, small: int, lqip: string}
      */
     public function photo(?array $upload, string $dir, string $stem): array
     {
@@ -52,7 +52,30 @@ final class Processor
             $this->encode($scaled, "$dir/$stem-$target", $cap);
             $sizes[$target] = [imagesx($scaled), imagesy($scaled)];
         }
-        return ['w' => $sizes[1440][0], 'h' => $sizes[1440][1], 'small' => $sizes[720][0]];
+        return ['w' => $sizes[1440][0], 'h' => $sizes[1440][1], 'small' => $sizes[720][0], 'lqip' => self::preview($image)];
+    }
+
+    /**
+     * A blurred stand-in for the photo, a few hundred bytes, written into the page with it: while the real file is
+     * on its way the visitor sees the colours and shapes of the picture instead of an empty block.
+     * A tiny WebP (16 pixels on the long side) wrapped in an SVG that blurs it, so it is soft at any size rather
+     * than blocky. As a data: URL it needs no request and is allowed by the CSP (img-src data:).
+     */
+    public static function preview(\GdImage $image): string
+    {
+        [$w, $h] = [imagesx($image), imagesy($image)];
+        $tw = $w >= $h ? 16 : max(1, (int) round(16 * $w / $h));
+        $th = $w >= $h ? max(1, (int) round(16 * $h / $w)) : 16;
+        $tiny = imagescale($image, $tw, $th, IMG_BICUBIC);
+        ob_start();
+        imagewebp($tiny, null, 60);
+        $webp = base64_encode((string) ob_get_clean());
+        // The alpha table keeps the blurred edges opaque, so the stand-in does not get a pale frame.
+        $svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $tw $th' preserveAspectRatio='none'>"
+            . "<filter id='b' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='.7'/>"
+            . "<feComponentTransfer><feFuncA type='discrete' tableValues='1 1'/></feComponentTransfer></filter>"
+            . "<image width='$tw' height='$th' preserveAspectRatio='none' filter='url(%23b)' href='data:image/webp;base64,$webp'/></svg>";
+        return 'data:image/svg+xml,' . strtr($svg, ['<' => '%3C', '>' => '%3E', '#' => '%23']);
     }
 
     /** The site icon in every size browsers and phones ask for. Transparency is kept where the format allows it. */

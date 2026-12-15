@@ -90,6 +90,8 @@ function picture(string $name, string $alt, string $sizes = '100vw', bool $eager
         . '<img src="' . e("$base-1440.jpg") . '" srcset="' . e($set('jpg')) . '" sizes="' . e($sizes) . '"'
         . ' width="' . $meta['w'] . '" height="' . $meta['h'] . '" alt="' . e($alt) . '"'
         . ($class !== '' ? ' class="' . e($class) . '"' : '')
+        // The blurred stand-in, put behind the photo by site.js until the file arrives (CSP: no inline style).
+        . (($meta['lqip'] ?? '') !== '' ? ' data-lqip="' . e($meta['lqip']) . '"' : '')
         . ($eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"') . '>'
         . '</picture>';
 }

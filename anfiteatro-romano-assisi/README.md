@@ -28,8 +28,13 @@ All rules are at the end of `public/assets/css/site.css` ("Motion" block); the s
 
 - **Opening**: the photograph settles, the sentence rises word by word from behind a mask (`split_text()` in
   `helpers.php`), then the side text and the name.
-- **Scrolling**: texts rise in sequence, photographs are uncovered from the top ("curtain"), list rules draw
-  themselves; the opening photograph moves slower than the page.
+- **Scrolling**: texts rise in sequence, list rules draw themselves; the opening photograph moves slower than the
+  page. Photographs are never hidden while they wait (an empty block filling in as you scroll reads as a slow page):
+  they are there from the start, slightly enlarged, and settle to their size as they arrive.
+- **Photos on their way**: every photo carries a blurred stand-in of a few hundred bytes (`lqip` in the photo list,
+  a 16 px WebP in an SVG blur, made by `Processor::preview()` for shipped and uploaded photos alike), shown behind
+  it by `site.js` until the file arrives. Files start loading about a screen and a half ahead (Safari and Firefox
+  otherwise wait until a lazy photo is almost on screen); the opening slider fetches only the next photo.
 - **Header**: leaves while reading down, returns at the first move up; a hairline shows how far the page has gone.
 - **First page of a visit**: a brick sheet with the name ("preloader", `.preloader` in `views/layout.php`), then the
   sheet lifts and the page's own opening starts. Once per tab, decided before the first paint by
@@ -246,9 +251,9 @@ Needs https in production (service workers and push do not work on plain http, e
 Both are for the agency account; the owner gets a 404 on them and has **Foto dell’appartamento** (`/admin/alloggio/foto`) instead: upload, descriptions, the big photo of the apartment page and the gallery.
 
 ### Images
-- **Upload pipeline** (`src/Media/Processor.php`, GD): JPG, PNG or WebP up to 15 MB and 60 megapixels; turned upright from EXIF; written again as WebP + JPG at 720 and 1440 px with a weight cap. Only the pixels survive and the site chooses the file name, so a program hidden in a picture does not. Refusals say what to do: not an image, HEIC from an iPhone, too small (under 1200 × 700), too heavy, too many pixels.
+- **Upload pipeline** (`src/Media/Processor.php`, GD): JPG, PNG or WebP up to 15 MB and 60 megapixels; turned upright from EXIF; written again as WebP + JPG at 720 and 1440 px with a weight cap, plus the blurred stand-in shown while the photo loads. Only the pixels survive and the site chooses the file name, so a program hidden in a picture does not. Refusals say what to do: not an image, HEIC from an iPhone, too small (under 1200 × 700), too heavy, too many pixels.
 - **Files** go to `public/assets/media/` (own `.htaccess`, not in git, never deleted — an older version in the history may still point to them). Every upload gets a new name, so year-long browser caches never show the old picture. Back this folder up with `storage/`.
-- **Where photos appear**: ten places (home opening, home presentation, two on the apartment page, booking summary, three in the menu, social preview, apartment opening) each choose a photo from the library; the gallery can be reordered, extended and trimmed.
+- **Where photos appear**: each place (the six photos of the home opening, home presentation, two on the apartment page, the photo beside the story on Il quartiere, booking summary, three in the menu, social preview, apartment opening) chooses a photo from the library; the gallery can be reordered, extended and trimmed.
 - **Per photo**: description in each language (required), author (agency only; shown as “Foto di …” in the gallery), a point of interest that stays in view where the photo is cropped, replace the file, restore the original, delete (uploaded photos not in use).
 - **Site icon**: a square PNG of 512 px or more becomes the browser icon, the Apple icon and the icons of the owner app. The header mark is typeset, not an image, so there is no logo slot; the logo in e-mails stays `email-logo.png`.
 - **Server limit**: `public/.user.ini` asks PHP for 16 MB uploads. Where the host ignores it, set `upload_max_filesize` and `post_max_size` in the hosting panel; the page shows the real limit.

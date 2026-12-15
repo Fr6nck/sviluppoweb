@@ -25,7 +25,7 @@
   --fs-small: .875rem;
 
   --pad: clamp(20px, 2.3vw, 32px);
-  --space: clamp(72px, 11vw, 168px);
+  --space: clamp(56px, 7.5vw, 120px); /* section padding: was up to 168px, two of them made 300px+ of nothing between sections */
   --gap: clamp(24px, 2.3vw, 32px);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 
@@ -170,9 +170,8 @@ body:has(main > .hero--photo:first-child, main > .page-hero:first-child) .site-h
 .section-head .brace { order: -1; flex-basis: 100%; }
 /* Statement first, wide and alone; the detail sits lower and to the side. */
 .intro__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(48px, 9vw, 150px) var(--gap); }
-.intro__grid > div:first-child { grid-column: 1 / -1; }
 .intro__grid .display-l { font-size: var(--fs-l); max-width: 20ch; }
-.intro__text { grid-column: 2; display: grid; gap: 20px; align-content: start; }
+.intro__text { display: grid; gap: 20px; align-content: start; }
 .intro__text > p:not(.lead) { max-width: 46ch; }
 
 .facts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px var(--gap); margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
@@ -246,7 +245,7 @@ body:has(main > .hero--photo:first-child, main > .page-hero:first-child) .site-h
 .page-head--full { min-height: 86vh; display: grid; align-items: center; }
 .page-head--full .wrap { gap: 22px; justify-items: start; }
 .page-hero { position: relative; min-height: min(92svh, 900px); display: grid; align-items: end; color: var(--cream); --fg: var(--cream); --muted: var(--cream); }
-.page-hero__media { position: absolute; inset: 0; }
+.page-hero__media { position: absolute; inset: 0; overflow: hidden; } /* the photo settles from a little larger */
 .page-hero__media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(40, 18, 12, .7), rgba(40, 18, 12, .34) 38%, rgba(90, 36, 24, .72) 68%, rgba(156, 63, 42, .98)); }
 .page-hero__media picture, .page-hero__media img { width: 100%; height: 100%; object-fit: cover; }
 .page-hero__text { position: relative; display: grid; gap: 10px; padding-block: 140px clamp(28px, 4vw, 56px); }
@@ -352,7 +351,6 @@ body:has(main > .hero--photo:first-child, main > .page-hero:first-child) .site-h
 }
 @media (max-width: 991px) {
   .intro__grid, .feature__grid, .arrive__grid, .rules, .contact-grid, .book-grid, .menu__body, .story, .site-footer__top { grid-template-columns: minmax(0, 1fr); }
-  .intro__text { grid-column: 1; }
   .menu__body { align-items: start; }
   .host { grid-column: 1; }
   .gallery { columns: 2; }
@@ -377,7 +375,6 @@ body:has(main > .hero--photo:first-child, main > .page-hero:first-child) .site-h
   .duo { grid-template-columns: 1fr; }
 }
 @media (max-width: 599px) {
-  .gallery { columns: 1; }
   .amenities, .site-footer__grid { grid-template-columns: 1fr; }
   .bar { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr 1fr; }
@@ -414,6 +411,8 @@ body:has(main > .hero--photo:first-child, main > .page-hero:first-child) .site-h
 
 /* Point of interest of a photo, chosen in the admin: kept in view wherever the photo is cropped. */
 img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy, 50%); }
+/* The blurred stand-in behind a photo still on its way (site.js), cropped and placed like the photo itself. */
+img.has-lqip { background-size: cover; background-repeat: no-repeat; background-position: var(--fx, 50%) var(--fy, 50%); }
 .fx-0 { --fx: 0%; } .fy-0 { --fy: 0%; }
 .fx-10 { --fx: 10%; } .fy-10 { --fy: 10%; }
 .fx-20 { --fx: 20%; } .fy-20 { --fy: 20%; }
@@ -471,11 +470,10 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 
 .intro__grid .display-l { font-size: clamp(2.75rem, 8.4vw, 8.5rem); line-height: .92; max-width: 12ch; }
 .intro__grid { align-items: start; row-gap: clamp(40px, 6vw, 96px); }
-.intro__photo { grid-column: 1; display: flex; }
+.intro__photo { display: flex; }
 .intro__arch { position: relative; width: min(74%, 420px); aspect-ratio: 3 / 4; border-radius: 999px 999px 0 0; overflow: hidden; }
 .intro__arch picture, .intro__arch img { width: 100%; height: 100%; object-fit: cover; }
 .intro__photo::after { content: ""; flex: none; align-self: end; width: clamp(40px, 8vw, 120px); aspect-ratio: 1 / 2.4; margin-left: -1px; background: var(--action); }
-.intro__text { align-self: center; }
 .facts dd { font: 400 clamp(2rem, 3.2vw, 3rem)/1 var(--display); }
 .facts dd .tbc { font-family: var(--sans); }
 
@@ -510,6 +508,37 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
   .band__list li { gap: 12px; }
 }
 
+/* ---------- density: less waiting between things ----------
+   The intro puts its words next to the title instead of under it (the title no longer has a row to itself), the
+   questions sit beside their title like "Arrivare", and on phones the gallery is two photos wide instead of one. */
+/* Title and words on the left, read in one go; the arch beside them on the right; the figures across the foot.
+   The second row takes whatever height the arch needs beyond the title, so the words stay right under it. */
+.intro__grid { grid-template-areas: "head photo" "text photo" "facts facts"; grid-template-rows: auto 1fr auto; gap: clamp(24px, 3vw, 44px) clamp(32px, 6vw, 96px); }
+.intro__head { grid-area: head; }
+.intro__grid .display-l { font-size: clamp(2.75rem, 6.4vw, 6.5rem); }
+.intro__photo { grid-area: photo; justify-content: flex-end; }
+.intro__photo::after { order: -1; margin: 0 -1px 0 0; } /* the olive block goes to the arch's left, towards the words */
+.intro__text { grid-area: text; }
+.intro__facts { grid-area: facts; }
+.intro__facts .facts { margin-top: clamp(8px, 2vw, 24px); }
+.faq-wrap { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--gap) clamp(32px, 8vw, 140px); align-items: start; }
+.faq-wrap .section-head { margin-bottom: 0; }
+.story__photo { align-self: start; }
+.story__photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.ribbon { padding-block: clamp(8px, 1.4vw, 24px) clamp(28px, 4vw, 64px); }
+@media (max-width: 991px) {
+  .intro__grid { grid-template-areas: "head" "photo" "text" "facts"; grid-template-rows: none; }
+  .intro__photo { justify-content: flex-start; }
+  .intro__photo::after { order: 0; margin: 0 0 0 -1px; }
+  .intro__facts .facts { margin-top: 0; }
+  .faq-wrap { grid-template-columns: minmax(0, 1fr); }
+  .faq-wrap .section-head { margin-bottom: clamp(8px, 2vw, 24px); }
+}
+@media (max-width: 599px) {
+  .gallery { columns: 2; column-gap: 10px; }
+  .gallery li { margin-bottom: 10px; }
+}
+
 /* ---------- opening slider: the photos change behind the words ----------
    The opening keeps its layout (sentence left, details right, the name across the foot); only the photograph moves.
    With scripts the photos are stacked and the next one is laid over the old one in five courses, like the tiers
@@ -525,7 +554,10 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 /* The photo layer keeps its stacking to itself, so the words above always stay on top. */
 .hero--photo .hero__media { z-index: 0; }
 .hero__media::after { z-index: 3; pointer-events: none; }
-.js .slide { display: block; visibility: hidden; }
+/* A slide is laid out only once the slider asks for it (.is-ready: the next one, fetched ahead) or shows it:
+   a hidden slide still in the layout sits on screen, and the browser would fetch all six photos at once. */
+.js .slide { visibility: hidden; }
+.js .slide.is-ready, .js .slide.is-active, .js .slide.is-leaving { display: block; }
 .js .slide.is-active, .js .slide.is-leaving { visibility: visible; }
 .js .slide.is-active { z-index: 2; }
 .js .slide.is-leaving { z-index: 1; }
@@ -639,7 +671,8 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
    Motion. Everything here is decoration on top of a page that is already complete:
    - nothing is hidden unless the script is running (.js) and has marked it (.will-reveal);
    - "reduce motion" switches all of it off (block at the end of the main rules above);
-   - only transform, opacity and clip-path move, so the page never reflows while it animates.
+   - only transform, opacity and clip-path move, so the page never reflows while it animates;
+   - photographs are never hidden, only text fades in (see Scroll reveals).
    ============================================================================================ */
 
 /* Page to page: the old page lets go upwards, the new one settles in. Browsers without it just load the page. */
@@ -721,13 +754,13 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
   @keyframes progress { to { transform: scaleX(1); } }
 }
 
-/* Scroll reveals. Text rises; a photograph is uncovered from the top while it eases back to its size. */
+/* Scroll reveals. Text rises. A photograph is never hidden while it waits: an empty block that fills in as you
+   scroll reads as a slow page. It is there from the start, slightly enlarged, and settles to its size as it arrives. */
 .will-reveal { transition-delay: var(--stagger, 0s); }
-.will-reveal.will-curtain { opacity: 1; transform: none; clip-path: inset(0 0 100% 0); transition: clip-path 1.25s var(--ease) var(--stagger, 0s); }
-.will-reveal.will-curtain.is-in { clip-path: inset(0); }
-/* clip-path hides the zoomed picture but does not stop it from widening the page: overflow does. */
+.will-reveal.will-curtain { opacity: 1; transform: none; }
+/* The enlarged picture must not widen the page. */
 .will-curtain { overflow: hidden; }
-.will-curtain img { transform: scale(1.16); transition: transform 1.7s var(--ease) var(--stagger, 0s); }
+.will-curtain img { transform: scale(1.1); transition: transform 1.6s var(--ease) var(--stagger, 0s); }
 .will-curtain.is-in img { transform: none; }
 .site-footer__word.will-reveal { opacity: 1; transform: none; }
 .site-footer__word .split__part { animation: none; transition: transform 1.4s var(--ease); }
@@ -816,7 +849,6 @@ img[class*="fx-"], img[class*="fy-"] { object-position: var(--fx, 50%) var(--fy,
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  .will-reveal.will-curtain { clip-path: none; }
   .will-curtain img, .site-footer__word.will-reveal:not(.is-in) .split__part { transform: none; }
   .js .will-reveal:not(.is-in)::before, .js .will-reveal:not(.is-in) li::before { transform: none; }
   .site-header.is-away { transform: none; }

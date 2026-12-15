@@ -69,7 +69,7 @@ $two = static fn (int $n): string => str_pad((string) $n, 2, '0', STR_PAD_LEFT);
 
 <section class="section section--bone intro">
   <div class="wrap intro__grid">
-    <div>
+    <div class="intro__head">
       <p class="brace reveal"><?= e(t('home.intro_tag')) ?></p>
       <h2 class="display-l reveal"><?= e(t('home.intro_title')) ?></h2>
     </div>
@@ -79,8 +79,8 @@ $two = static fn (int $n): string => str_pad((string) $n, 2, '0', STR_PAD_LEFT);
     <div class="intro__text">
       <p class="lead reveal"><?= rich('home.intro_p1', ['apartment' => route('apartment'), 'area' => route('area')]) ?></p>
       <p class="reveal"><?= e(t('home.intro_p2')) ?></p>
-      <?= $view->partial('facts', ['unit' => $unit]) ?>
     </div>
+    <div class="intro__facts"><?= $view->partial('facts', ['unit' => $unit]) ?></div>
   </div>
 </section>
 

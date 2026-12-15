@@ -2,7 +2,7 @@
 <ul class="gallery" data-gallery>
 <?php foreach ($names as $name): ?>
   <li class="reveal"><a href="<?= e(photo_url($name)) ?>" data-cursor="<?= e(t('common.open')) ?>" data-caption="<?= e(alt($name) . (credit($name) !== '' ? ' — ' . credit($name) : '')) ?>">
-    <?= picture($name, alt($name), '(min-width: 992px) 31vw, (min-width: 600px) 46vw, 92vw') ?>
+    <?= picture($name, alt($name), '(min-width: 992px) 31vw, 46vw') ?>
   </a><?php if (credit($name) !== ''): ?><small class="gallery__credit"><?= e(credit($name)) ?></small><?php endif; ?></li>
 <?php endforeach; ?>
 </ul>

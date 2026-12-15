@@ -6,108 +6,126 @@ return array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAADwAgCdASoQAAwAAoBCJZQCdAaYzmn9jtUAOoydWk+8AAD+8+wM1cO/5Kv71Gv7XAhq1C7I4gd3BD+Tvr3NRNTxv/ngasq5b1fkW4a6f79pgh5BgNAmcf6hvYP310KkOjmN8I7/h0AKvnQnQdOuI5R5ButlaAe5CNZ+l4VAAAA=\'/%3E%3C/svg%3E',
   ),
   'formella' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAACwAgCdASoQAAwAAoBCJbACdAYpD8AOUcYfxQWwnegA/tROMynxazHOqk3TJleETg0MT3RW7gIDohCPJ5hBwMRXIkpz0XqlwfdsDZtMvc/2Jjr1KE2Jdl6LX3SnouQ1bZ2FVLWfaNRIFc7ognyf9JIbK2/uKWBMZq4Ru9NSK/pOK6q5xGYPNPi3J5adHwwktNZa1xmkULJhMAAA\'/%3E%3C/svg%3E',
   ),
   'bagno' => 
   array (
     'w' => 1024,
     'h' => 1536,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 11 16\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'11\' height=\'16\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAABQAgCdASoLABAAAoBCJagCdAYtVwLJFHqu0AAA+X6OTR/x26/BjOx/HE8kSaOSjn1p+DHOVHuNxmYGndjACWAKYDr3AirzF3wzc6Q392ZzrvD5fh0zXT6VvSbWg4YpKKMMoT1lx/N3j+/3DjPaoEQvjK/L6XAXnJv+pMAA\'/%3E%3C/svg%3E',
   ),
   'ingresso' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAABwAgCdASoQAAwAAoBCJbACdAYr7wT0zd0rehsAAP5g56JfzpY8AtnHCLMjfK/slVjDn9hm1f1i8PoBeXn0AZAZp1qM1vFhCIDFW32+sSO//+iaq/As88GzOLysafSb+vdVtFgbzPjJQqj+4ZOHkIQ7itR7C9d0U3OsGhtSLevcNbGk+JFJtO+vFK6mmf11ZzOhKgAA\'/%3E%3C/svg%3E',
   ),
   'soggiorno' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAACwAgCdASoQAAwAAoBCJbACdAacFmB/YChJbBcPQwAA/uuxUZbOA896mPvSsX+IoRoh9QivJN8mY8ZzMtxd61sPhAspbcyfcJJCaTE7fmzzkBQklwvrWDBeHBGl9eesNGa/2fvcdbp0kEOT5wvv+nxiVMqrnR6vks/3kU5AlOiDINtBD6VXwb8cGPJQYJ4j/HnkdiQJnxzvWjOQhZs9HAAA\'/%3E%3C/svg%3E',
   ),
   'cucina-portone' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAACQAgCdASoQAAwAAoBCJbACdAYpj5iLha04djBEoAD+t/OpZbaLkLJOvTv39pKM7J93oInT+QuEsk+yF1/5APRhEbuJEElM2hMFsAi55t2/cTLzWNd/pJNJ9jfj76Ofsh9+wwGpalvaE7Oa9R5X49lDzkdbr3GKPjG3DS6bYr+wOG6ZfT176+zjh+33Amv1bYrzEu49u8Y+fBOVwo6778fRbgAAAA==\'/%3E%3C/svg%3E',
   ),
   'nicchia' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAACQAgCdASoQAAwAAoBCJbACdLoAEIiVYP0IwgEsAAD+4jPLLvFo1tO6drFuJXafwkMKPIsQs8ZCH8VgMnF8SHo816ALKopMQzd+lD+6FFTxfvvNTnnUdzAn9Lz39ySrlWW1bod0zP8YzeN/griDwUnTSSrVoUqsacmPT8Rp2N5tMf9Kso7RP/RexUV7tBXEZAFRgngAAAA=\'/%3E%3C/svg%3E',
   ),
   'credenza' => 
   array (
     'w' => 1024,
     'h' => 1536,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 11 16\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'11\' height=\'16\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAABwAgCdASoLABAAAoBCJbACdLoAEI+X+cSAh2WAAM4+S0nl1K18bIV+8izNcdlz0CYh7m1a6Nvc2s91Bea1oUutxR9sifbmwyyqgNRxmYb47FzP78JPo8e6COQZF1D+jzkjZ+HRhh6wa2g6tlKcrX5fHiAtv/i514LPkJy5Q5mBAPqtHO8M/2+DbQsRrkcpB+AAAA==\'/%3E%3C/svg%3E',
   ),
   'cucina' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAADQAgCdASoQAAwAAoBCJbACdLoAngDeVSINK0igJ/3sAP71LxB0GFbv0vBgf5t1ISSX0jsKDBw6TUxaWUPC5SV/hHTJHcaRzbkTPzXdezX7qruOxUYHfZhxpCytRFiOzwTMs8fSR/GC9Sch9LbG9hvxkKH6jOMR93yOGYL945TIjCZAEf0/FsD6O5ay+jRcg5aiaCXt485PfdKO9Pbbx/zuzs/3dwAA\'/%3E%3C/svg%3E',
   ),
   'finestra-cucina' => 
   array (
     'w' => 1086,
     'h' => 1448,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 16\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'12\' height=\'16\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAAAwAgCdASoMABAAAoBCJbACdAYqNgcuVH6MAAD+2HRu35v9fc8mv7f6ub+G73Zf564Jdf/Sn8ULCKxx7ixZSTUDzY7lfzvQaHO4+3HOAzWtH6f6Jqad2dUW+d/rbM0rg5EJRW2tH7mf+pTWEQej45vV8OZ/2LPzzAIk03593/2cYRM0hJ5WUpoZpmSWPq9Lyd4bKnBRHlHvP6AA\'/%3E%3C/svg%3E',
   ),
   'portone' => 
   array (
     'w' => 1161,
     'h' => 1355,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 14 16\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'14\' height=\'16\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAABQAgCdASoOABAAAoBCJQBOgMYJ26e0hFcvz8AA/mqKte3+n3HDg8e9i5WHtUJ+4VLAKIBXj3jY/rjlr4EHz+vjxOm+knb2n0v8/cMPy4k3+2gI21cvEjnTGX9w9738ieNBHi7Pm399w6g1L+0AP2CUqn5cYSUplm9y0Uiim3MCwAAA\'/%3E%3C/svg%3E',
   ),
   'brocca' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAABwAgCdASoQAAwAAoBCJbACdAacpml3c/QnX52AAP7JQwMgKMKTLYyVCJrlsoHTBUet2IcaKM66C8jVcVUI1+92cv1sTcAa0snjfbej/tAgkXBlFaKP3j1+Pmd0Xokjuq78wzrW+U4TOP4765uI4XN2VzAnfd2zUA9jOGzV2PsF+eGph67u5EEoeatl4ZmzdMeIgAAA\'/%3E%3C/svg%3E',
   ),
   'salotto' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAADwAgCdASoQAAwAAoBCJbACdLoAEI9ugDQHvS2Y2PXSAAD++Piu058sloO/Dbap+sjK5fWchVH75zXvBUlU+HI5iMn9EBVXkXa8f+cOLox+vMbnHr/TfEEgKZaP+LQ0ddiPrusJg/862VsM+W2qf7fC8XQq6bVWJlPrfgB7SJUZK0whvxcrCzVIv5kELcRtkpbhnaeLAYxN8mlb0/gAAA==\'/%3E%3C/svg%3E',
   ),
   'specchio-roccia' => 
   array (
     'w' => 1374,
     'h' => 1145,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 13\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'13\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRsgAAABXRUJQVlA4ILwAAAAQAwCdASoQAA0AAoBCJbACdAaa3mveM9IAPNAMK1lznEAA/rZ5rHOB8acuJsEvPFxDLT0v046lJ274Rez2q7l+bW0utw0pzSH97BPEdldj7JEqKPYXc7FZ9AHjmvInpz2cSLv6/553dS1FbApWGABUWSYzgCeY9Su+n4KhGvmtdCr47FaGXLM03InJv8sf+WO+dwJA7/+Q6abtj/6xX0kiP/nGtwmf01l2BHt39yGuCO3ZtG1KMRefJnoAAA==\'/%3E%3C/svg%3E',
   ),
   'camera-como' => 
   array (
     'w' => 1440,
     'h' => 1080,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 12\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'12\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAACQAwCdASoQAAwAAoBCJbACdLoAyv8YZ7m5TRN8r/WY87sQkah4AP6bHpVkGAjLNd4/HsilYgoGwg58HHH6uBXKmnWYF5FQZZ1aB9cnXQcfvH8q+usmVw/ZOWC4HmbfbMFDn4xe/HxAmsQnU6lSWV1BNwL6uS30VZdEBpi7eXhP/nl+sXe1BBJztmqEC6F3nZTxsx1byR9f+2aaZY6YAvBZu7LfsEAA\'/%3E%3C/svg%3E',
   ),
   'camera' => 
   array (
     'w' => 1440,
     'h' => 1029,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 11\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'11\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAABwAgCdASoQAAsAAoBCJbACdAYqKgAMKwLl/fIQAP618Am7ikf049pFboU826M2PCsWrlrkUkmJhKp9M5gFcfRUh+rOeSDmjr3bjblGPMDLYPaJU/nse+U+Lb72z4zm7x+CWZ6xFLRfp+l2ET9n8pKZYDXuY+bLlvLmva/3NeYenGZj/oTx/l8c8r8kJHvkaAAAAA==\'/%3E%3C/svg%3E',
   ),
   'letto' => 
   array (
     'w' => 1161,
     'h' => 1355,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 14 16\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'14\' height=\'16\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAACQAgCdASoOABAAAoBCJYwCdAaYzmAcB8y5NSzWAAD+9wdsKgG3D3ArZtwsfykzGfmz+8qhIE2/T2tOmgPwNj7TS6TfpyBCvXLK3S2zr8DSlUvd3iyEGdozEnPHwSTqly4bx5xSnxv/if3O3u51Ix3LxscjO+qTKRjgdnw0Vet4Ox6qXbTXotVr194tXdB6YBzATdsxMgA=\'/%3E%3C/svg%3E',
   ),
   'assisi-anfiteatro' => 
   array (
     'w' => 1440,
     'h' => 960,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 11\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'11\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRpwAAABXRUJQVlA4IJAAAACQAgCdASoQAAsAAoBCJQBOj+AR2bxtQ1W4oceP4AD9tCkU2GBK44o+f9M19IhXM+6Y5Z8+C/0EZtYmal8FiS9Tmxuc9JIa3X4dT4e/BLu4/bYOFG/ue3EiSLfZWHfRm8dR+Psvz4G/3gn5yFPeTNHP29Mr5Qvx8J9FbnpRz3L9X655SHmgVljYcYjebg1zAAA=\'/%3E%3C/svg%3E',
     'fx' => 40,
     'fy' => 50,
   ),
@@ -116,12 +134,14 @@ return array (
     'w' => 1440,
     'h' => 960,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 11\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'11\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAABwAgCdASoQAAsAAoBCJQBOgMUhzACwzpxMv9IAAP7qXJLdhHnSQzEY+2DROHM4ReWt0OJ3ziNRat1+9l5L7+k/WsGZy/P0HWTcC1Wp62v+8kyGfwgQGXgc4QMJp3zXRvOqu428vuCckk/E/HzEiap4dZkJ43RawsGTFf027iw66/G+mVSBHYK/IZib6SE2UQm6tuheAAA=\'/%3E%3C/svg%3E',
   ),
   'assisi-basilica' => 
   array (
     'w' => 1440,
     'h' => 810,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 9\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'9\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAQAgCdASoQAAkAAoBCJbACdAabQ1relWwAAPz74+G/1nokkgl9/RZxVCx2s+QMb/yzW00JnTvsanDJjMm4n3i6bEsB25o7/lCUcYo36Q2Kivj3xYNl/Cvzd4fWTtzr/7UETIYWQe1S54N3lRR9Q47x5ikwDOlmonjWKCyhhwb7CwIAAAA=\'/%3E%3C/svg%3E',
     'fx' => 60,
     'fy' => 50,
   ),
@@ -130,6 +150,7 @@ return array (
     'w' => 1440,
     'h' => 810,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 9\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'9\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAAAQAgCdASoQAAkAAoBCJYgCdAEK/jEj9W0AAP7rWIqOU5WzREH7TOGyi8zy97qgpMKx2Xa/08oGL8GTufn/RRgu8kZbGWVrnSRYDwHGLGLYAjvQTrbptnn2bY1BsyA/yof7h7yOewA+P7+BfwxX1vmmYVI0PrmXnF0UYJB2QAA=\'/%3E%3C/svg%3E',
     'fx' => 60,
     'fy' => 40,
   ),
@@ -138,6 +159,7 @@ return array (
     'w' => 1440,
     'h' => 810,
     'small' => 720,
+    'lqip' => 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 9\' preserveAspectRatio=\'none\'%3E%3Cfilter id=\'b\' color-interpolation-filters=\'sRGB\'%3E%3CfeGaussianBlur stdDeviation=\'.7\'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=\'discrete\' tableValues=\'1 1\'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cimage width=\'16\' height=\'9\' preserveAspectRatio=\'none\' filter=\'url(%23b)\' href=\'data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAACQAgCdASoQAAkAAoBCJbACdAYp1mAHY6/Oal9PAAD+TTBnTpT18Ytvn0lFSUcdG0E96w66Hl+SriELbQd1gVbi1ofjhDcQ2GhnEMnpfJVTuaq2TwUuIv+BGecQwku7mgDOx8/4IJt3tYoBGB2Ik7BbsGySKq/4APOWRKd3qRCcAA==\'/%3E%3C/svg%3E',
     'fx' => 70,
     'fy' => 50,
   ),

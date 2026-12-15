@@ -12,6 +12,8 @@
     <div class="story__cols">
       <?php foreach ($app->translator()->raw('area.story') as $p): ?><p class="reveal"><?= e($p) ?></p><?php endforeach; ?>
     </div>
+    <?php // The story had the right half of the page to itself, empty: one of the lanes it talks about stands there. ?>
+    <div class="story__photo reveal"><?= picture(slot('area.photo'), alt(slot('area.photo')), '(min-width: 992px) 52vw, 92vw') ?></div>
   </div>
 </section>
 

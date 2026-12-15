@@ -4,6 +4,7 @@ declare(strict_types=1);
 // and writes content/photos.php, so templates know sizes without touching the disk.
 // Originals stay out of the web root: only re-encoded pixels are published.
 $root = dirname(__DIR__);
+require $root . '/src/Media/Processor.php'; // the blurred stand-in is made the same way as for uploaded photos
 $out = $root . '/public/assets/img/photos';
 @mkdir($out, 0775, true);
 $manifest = [];
@@ -24,7 +25,7 @@ foreach (glob($root . '/resources/photos/*.webp') as $file) {
         imagejpeg($img, "$out/$name-$target.jpg", 80);
         $sizes[$target] = [$tw, $th];
     }
-    $manifest[$name] = ['w' => $sizes[1440][0], 'h' => $sizes[1440][1], 'small' => $sizes[720][0]];
+    $manifest[$name] = ['w' => $sizes[1440][0], 'h' => $sizes[1440][1], 'small' => $sizes[720][0], 'lqip' => App\Media\Processor::preview($src)];
     if (isset($focus[$name])) {
         [$manifest[$name]['fx'], $manifest[$name]['fy']] = $focus[$name];
     }
