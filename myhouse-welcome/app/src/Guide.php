@@ -30,7 +30,14 @@ final class Guide
 
     // ------------------------------------------------------------ costruzione
 
-    public static function build(int $propertyId): array
+    /**
+     * 11A · $senzaSuperate (di serie sì): una traduzione il cui testo originale è cambiato dopo che è stata scritta o
+     * approvata («superata», Traduttore::superati) non entra nell'istantanea. Al suo posto l'ospite legge il testo nuovo
+     * nella lingua principale, campo per campo, con i ripieghi che la guida usa già per i campi non tradotti; le liste
+     * (passaggi, elenchi) si allineano all'originale voce per voce. Così dopo una modifica nessuna lingua mostra un testo
+     * vecchio. false = l'istantanea come si costruiva prima (serve solo a riallineaTraduzioni()).
+     */
+    public static function build(int $propertyId, bool $senzaSuperate = true): array
     {
         $p = Db::one('SELECT * FROM properties WHERE id = ?', [$propertyId]);
         if (!$p) throw new \RuntimeException('Struttura inesistente.');
@@ -41,6 +48,9 @@ final class Guide
             array_column(Db::all('SELECT locale FROM property_locales WHERE property_id = ?', [$propertyId]), 'locale'));
         $foto = Entitlements::can($acc, 'photos');
         $pdf = Entitlements::can($acc, 'pdf');
+        // 11A · Le traduzioni superate, per lingua (chiavi «tipo:id:percorso»).
+        $superati = [];
+        if ($senzaSuperate) foreach ($locales as $l) if ($l !== $p['default_locale'] && ($su = Traduttore::superati($p, $l))) $superati[$l] = $su;
 
         $sections = [];
         foreach (Db::all('SELECT * FROM sections WHERE property_id = ? AND is_active = 1 ORDER BY is_core DESC, position, id', [$propertyId]) as $s) {
@@ -57,6 +67,8 @@ final class Guide
                         if (!in_array($pt['locale'], $locales, true)) continue;
                         $ptr[$pt['locale']] = ['category' => $pt['category'], 'description' => $pt['description'],
                                                'note' => $pt['note'], 'badge' => $pt['badge']];
+                        // 11A · un campo superato si svuota: Guide::ptr mostra quello della lingua principale.
+                        foreach (array_keys($ptr[$pt['locale']]) as $campoL) if (isset($superati[$pt['locale']]['place:' . (int) $pl['id'] . ':' . $campoL])) $ptr[$pt['locale']][$campoL] = '';
                     }
                     $places[] = [
                         'id' => (int) $pl['id'], 'name' => $pl['name'], 'address' => $pl['address'],
@@ -75,6 +87,7 @@ final class Guide
             $testi = array_map(fn($t) => $t['data'], $tr);
             [$datiSezione, $testi] = Conversione::sezione((string) $s['kind'], json_decode((string) $s['data'], true) ?: [], $testi, (string) $p['default_locale']);
             foreach ($testi as $l => $d) $tr[$l]['data'] = $d;
+            if ($senzaSuperate) $tr = self::senzaSuperate((string) $s['kind'], (int) $s['id'], $tr, (string) $p['default_locale'], $superati);
             // Foto e PDF dentro le righe seguono il piano come quelli della sezione.
             foreach (SectionCatalog::fields((string) $s['kind']) as $campo => $def) {
                 if ($def[0] !== 'repeater' || !is_array($datiSezione[$campo] ?? null)) continue;
@@ -95,6 +108,11 @@ final class Guide
 
         // 9V · «La casa»: la galleria e la descrizione, solo se c'è qualcosa da mostrare (senza, l'istantanea è quella di prima).
         $casa = Casa::perIstantanea($p, $locales);
+        // 11A · anche qui un testo superato lascia il posto a quello della lingua principale (Casa::perGuida ripiega campo per campo).
+        if ($casa) foreach ($casa['tr'] as $l => $testiCasa) {
+            foreach (array_keys((array) $testiCasa) as $campoC) if (isset($superati[$l]['casa:' . (int) $p['id'] . ':' . $campoC])) unset($casa['tr'][$l][$campoC]);
+            if (!$casa['tr'][$l]) unset($casa['tr'][$l]);
+        }
 
         return [
             'format' => self::FORMAT,
@@ -143,6 +161,51 @@ final class Guide
     }
 
     /**
+     * 11A · Le traduzioni di una sezione senza i testi superati. Un campo semplice, il titolo e i campi di una riga si
+     * svuotano (title(), tdata() e rows() mostrano già quello della lingua principale). Le liste di voci (passaggi,
+     * elenchi) si rifanno sull'originale, voce per voce: la voce tradotta se c'è ed è ancora valida, altrimenti quella
+     * originale. Prima una lista tradotta a metà, o tradotta prima di aggiungere un passaggio, restava più corta
+     * dell'originale e all'ospite mancavano delle voci.
+     * @param array<string,array{title?:string,data?:array}> $tr per lingua  @param array<string,array<string,true>> $superati per lingua
+     */
+    private static function senzaSuperate(string $kind, int $sid, array $tr, string $def, array $superati): array
+    {
+        $base = is_array($tr[$def]['data'] ?? null) ? $tr[$def]['data'] : [];
+        $campi = SectionCatalog::fields($kind);
+        foreach ($tr as $l => $t) {
+            if ($l === $def) continue;
+            $sup = $superati[$l] ?? [];
+            if (isset($sup["section:$sid:title"])) $tr[$l]['title'] = '';
+            $d = is_array($t['data'] ?? null) ? $t['data'] : [];
+            foreach ($campi as $f => $defCampo) {
+                $tipo = $defCampo[0];
+                if ($tipo === 'repeater') {
+                    if (!$sup || !is_array($d[$f] ?? null)) continue;
+                    foreach ($d[$f] as $i => $riga) {
+                        if (!is_array($riga) || !isset($riga['id'])) continue;
+                        foreach ($defCampo['sub'] as $sn => $sd) {
+                            if (SectionCatalog::isTranslated($sd[0]) && isset($sup["section:$sid:$f.{$riga['id']}.$sn"])) $d[$f][$i][$sn] = '';
+                        }
+                    }
+                } elseif (in_array($tipo, ['steps', 'list'], true)) {
+                    $tradotte = array_values((array) ($d[$f] ?? []));
+                    if (!array_filter($tradotte, fn($x) => trim((string) $x) !== '')) continue;   // niente di tradotto: vale tutta la lista principale
+                    $nuova = [];
+                    foreach (array_values((array) ($base[$f] ?? [])) as $i => $voce) {
+                        $tv = trim((string) ($tradotte[$i] ?? ''));
+                        $nuova[] = $tv !== '' && !isset($sup["section:$sid:$f.$i"]) ? $tradotte[$i] : $voce;
+                    }
+                    $d[$f] = $nuova;
+                } elseif (SectionCatalog::isTranslated($tipo) && isset($sup["section:$sid:$f"])) {
+                    $d[$f] = '';
+                }
+            }
+            $tr[$l]['data'] = $d;
+        }
+        return $tr;
+    }
+
+    /**
      * Pubblica una nuova versione. Non controlla il pagamento: chi la chiama
      * (la rotta di pubblicazione, il webhook) lo ha già fatto.
      */
@@ -165,6 +228,14 @@ final class Guide
     public static function publish(int $propertyId): int
     {
         $v = self::pubblica($propertyId);
+        // 11A · Le traduzioni che non hanno ancora l'impronta del loro originale la prendono adesso (quelle che l'hanno
+        // restano com'è): da questa pubblicazione in poi, se il testo originale cambia, la traduzione risulta superata.
+        try {
+            $pr = Db::one('SELECT * FROM properties WHERE id = ?', [$propertyId]);
+            if ($pr) foreach (Db::all('SELECT locale FROM property_locales WHERE property_id = ?', [$propertyId]) as $l) {
+                if ($l['locale'] !== $pr['default_locale']) Traduttore::fissaImpronte($pr, (string) $l['locale'], Traduttore::campi($pr, (string) $l['locale']));
+            }
+        } catch (\Throwable $e) { Log::exception($e, 'impronte delle traduzioni alla pubblicazione'); }
         // I file tolti nel frattempo e rimasti per la versione di prima, ora non servono più.
         // Dentro una transazione più grande (il webhook) non si cancella niente: se poi si annullasse, i file sarebbero già spariti.
         if (!Db::conn()->inTransaction()) {
@@ -191,6 +262,12 @@ final class Guide
     }
 
     // ---------------------------------------------------------------- lettura
+
+    /** 11A · Il numero dell'ultima versione pubblicata (0 se non c'è): la guida aperta lo confronta per ricaricarsi da sola. */
+    public static function versione(int $propertyId): int
+    {
+        return (int) Db::val('SELECT MAX(version) FROM guide_versions WHERE property_id = ?', [$propertyId], 0);
+    }
 
     public static function published(int $propertyId): ?array
     {
@@ -403,17 +480,58 @@ final class Guide
     {
         $snap = self::published($propertyId);
         if (!$snap) return 1;
-        $ora = self::build($propertyId);
-        unset($snap['published_at'], $ora['published_at']);
+        return self::uguali($snap, self::build($propertyId)) ? 0 : 1;
+    }
+
+    /** Due istantanee dicono le stesse cose agli ospiti? (sezioni, struttura e lingue; non la data) */
+    private static function uguali(array $a, array $b): bool
+    {
         // Le istantanee convertite al volo hanno le chiavi in un altro ordine: si confronta il contenuto.
         $ordina = function (mixed $v) use (&$ordina): mixed {
             if (!is_array($v)) return $v;
             if (!array_is_list($v)) ksort($v);
             return array_map($ordina, $v);
         };
-        return json_encode($ordina($snap['sections'])) === json_encode($ordina($ora['sections']))
-            && json_encode($ordina($snap['property'])) === json_encode($ordina($ora['property']))
-            && $snap['locales'] === $ora['locales'] ? 0 : 1;
+        return json_encode($ordina($a['sections'] ?? [])) === json_encode($ordina($b['sections'] ?? []))
+            && json_encode($ordina($a['property'] ?? [])) === json_encode($ordina($b['property'] ?? []))
+            && ($a['locales'] ?? []) === ($b['locales'] ?? []);
+    }
+
+    /**
+     * 11A · Le guide online che avevano già una traduzione superata, o una lista tradotta più corta dell'originale, si
+     * ripubblicano da sole: gli ospiti non aspettano la prossima pubblicazione dell'host per leggere il testo giusto.
+     * Solo se la guida è online e la bozza coincideva con la versione online: non va in linea niente che l'host non abbia
+     * già pubblicato (per questo non si rifanno i controlli della pubblicazione, come il CIN: il contenuto è quello di
+     * prima). Resta nel registro («guide.riallineata»). @return int quante ripubblicate
+     */
+    public static function riallineaTraduzioni(): int
+    {
+        $n = 0;
+        foreach (Db::all("SELECT * FROM properties WHERE status = 'published' ORDER BY id") as $p) {
+            try {
+                $pid = (int) $p['id'];
+                if (!empty($p['archived_at']) || !Subscriptions::propertyOnline($p)) continue;
+                $snap = self::published($pid);
+                if (!$snap || count((array) ($snap['locales'] ?? [])) < 2) continue;
+                if (!self::uguali($snap, self::build($pid, false)) || self::uguali($snap, self::build($pid))) continue;
+                $v = self::publish($pid);
+                Auth::audit('guide.riallineata', null, ['property_id' => $pid, 'version' => $v, 'automatico' => true]);
+                $n++;
+            } catch (\Throwable $e) { Log::exception($e, 'riallineamento delle traduzioni, struttura ' . (int) $p['id']); }
+        }
+        return $n;
+    }
+
+    /** 11A · Il riallineamento parte una volta sola dopo l'aggiornamento (giro dei richiami): il segno è storage/.traduzioni-11a. */
+    public static function riallineaUnaVolta(): int
+    {
+        $segno = MHW_APP . '/storage/.traduzioni-11a';
+        if (is_file($segno)) return 0;
+        $f = @fopen($segno, 'x');   // il primo che arriva
+        if (!$f) return 0;
+        $n = self::riallineaTraduzioni();
+        fwrite($f, Support::now() . ' guide riallineate: ' . $n . "\n"); fclose($f);
+        return $n;
     }
 
     /**

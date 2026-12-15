@@ -52,13 +52,16 @@ $def = $prop['default_locale']; ?>
     <div class="stack" style="gap:10px">
       <h2 style="font-size:22px"><?= t('Traduzioni') ?></h2>
       <?php foreach ($altre as $l): [$fatte, $tot] = $copertura[$l] ?? [0, 0]; $ok = in_array($l, $consentite, true);
-            $perc = $tot ? (int) floor($fatte / $tot * 100) : 100; ?>
-        <a class="rowcard <?= $ok ? '' : 'rowcard--locked' ?>" href="<?= $ok ? b() . '/pannello/' . (int) $prop['id'] . '/lingue/' . Support::e($l) : '#' ?>">
+            $perc = $tot ? (int) floor($fatte / $tot * 100) : 100;
+            /* 11A · le traduzioni superate di questa lingua: una riga in più dentro la scheda */
+            $superateL = $superateL ?? MHW\Traduttore::superatiPerLingua($prop); $nS = $ok ? (int) ($superateL[$l] ?? 0) : 0; ?>
+        <a class="rowcard <?= $ok ? '' : 'rowcard--locked' ?><?= $nS ? ' rowcard--superate' : '' ?>" href="<?= $ok ? b() . '/pannello/' . (int) $prop['id'] . '/lingue/' . Support::e($l) : '#' ?>">
           <span style="color:var(--accent);display:flex"><?= Icon::svg('globe', 20) ?></span>
           <b class="grow"><?= Support::e($tutte[$l] ?? $l) ?> <span class="perc"><?= $perc ?>%</span></b>
           <span class="meter"><i><b style="width:<?= $perc ?>%"></b></i><?= Support::e($tot - $fatte ? ($tot - $fatte === 1 ? t('1 campo da tradurre') : tf('{n} campi da tradurre', ['{n}' => $tot - $fatte])) : t('Tutto tradotto')) ?></span>
           <?php if ($ok && ($n = $trad['daControllare'][$l] ?? 0)): ?><span class="badge badge--ochre"><?= Support::e($n === 1 ? t('1 suggerita da controllare') : tf('{n} suggerite da controllare', ['{n}' => $n])) ?></span><?php endif; ?>
           <span class="small muted"><?= $ok ? t('Traduci') : t('Non compresa nel piano') ?></span>
+          <?php if ($nS): ?><span class="da-aggiornare"><?= Support::e($nS === 1 ? t('1 traduzione da aggiornare: finché non la aggiorni, gli ospiti leggono quel testo nella lingua principale.') : tf('{n} traduzioni da aggiornare: finché non le aggiorni, gli ospiti leggono quei testi nella lingua principale.', ['{n}' => $nS])) ?></span><?php endif; ?>
         </a>
       <?php endforeach; ?>
       <p class="tiny muted"><?= t('Le traduzioni non servono per pubblicare: dove mancano, l\'ospite legge il testo nella lingua principale.') ?></p>

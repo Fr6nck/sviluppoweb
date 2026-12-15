@@ -425,6 +425,53 @@ final class Traduttore
         return $out;
     }
 
+    // ------------------------------------------------------ 11A · le traduzioni superate
+
+    /**
+     * 11A · I campi tradotti in $loc il cui testo originale è cambiato dopo la traduzione (chiavi «tipo:id:percorso» di
+     * campi()). Sono le traduzioni «superate»: la guida non le mostra più (Guide::build mette al loro posto il testo nuovo
+     * nella lingua principale) finché l'host non le aggiorna o non dice che vanno ancora bene (conferma()).
+     * Senza impronte per questa struttura non c'è niente da confrontare: si esce subito, senza rileggere i campi.
+     * @return array<string,true>
+     */
+    public static function superati(array $prop, string $loc): array
+    {
+        if ($loc === ($prop['default_locale'] ?? '') || !Migrator::tableExists('translation_hashes')) return [];
+        if (!Db::val("SELECT h.id FROM translation_hashes h WHERE h.locale = ? AND ((h.target_type = 'section' AND h.target_id IN (SELECT id FROM sections WHERE property_id = ?))
+                         OR (h.target_type = 'place' AND h.target_id IN (SELECT pl.id FROM places pl JOIN sections s ON s.id = pl.section_id WHERE s.property_id = ?))
+                         OR (h.target_type = 'casa' AND h.target_id = ?)) LIMIT 1", [$loc, $prop['id'], $prop['id'], $prop['id']])) return [];
+        $out = [];
+        foreach (self::campi($prop, $loc) as $k => $c) if ($c['cambiato']) $out[$k] = true;
+        return $out;
+    }
+
+    /**
+     * 11A · Quante traduzioni superate ha ogni lingua attiva (solo quelle che ne hanno): per il passo «Pubblica», la pagina
+     * «Pubblicata» e la pagina delle lingue. @return array<string,int> [lingua => quante]
+     */
+    public static function superatiPerLingua(array $prop): array
+    {
+        $out = [];
+        foreach (Db::all('SELECT locale FROM property_locales WHERE property_id = ?', [$prop['id']]) as $l) {
+            $loc = (string) $l['locale'];
+            if ($loc === $prop['default_locale']) continue;
+            if (($n = count(self::superati($prop, $loc))) > 0) $out[$loc] = $n;
+        }
+        return $out;
+    }
+
+    /**
+     * 11A · «Va ancora bene»: l'originale è cambiato (un refuso, una virgola) ma la traduzione resta giusta. L'impronta
+     * diventa quella del testo di adesso e la guida torna a mostrare la traduzione. @return bool c'era qualcosa da confermare
+     */
+    public static function conferma(array $prop, string $loc, string $chiave): bool
+    {
+        $c = self::campi($prop, $loc)[$chiave] ?? null;
+        if (!$c || !$c['cambiato']) return false;
+        self::fissa($c['tipo'], (int) $c['id'], $loc, $c['path'], $c['origine']);
+        return true;
+    }
+
     /** Un testo oltre i 10.000 byte si spezza ai paragrafi (o, se serve, alle frasi). */
     public static function pezzi(string $testo): array
     {

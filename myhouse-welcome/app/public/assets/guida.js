@@ -196,3 +196,31 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(misura);
   }
 })();
+
+/* 11A · Una guida lasciata aperta non resta ferma a una versione vecchia: quando la pagina torna in primo piano (o il
+   browser la riprende dalla memoria) chiede la versione pubblicata e, se è cambiata, si ricarica da sola. Al massimo una
+   volta al minuto; mai mentre l'ospite scrive o ha una finestra aperta. Niente cookie: la risposta è solo un numero. */
+(function () {
+  'use strict';
+  var versione = document.documentElement.getAttribute('data-versione');
+  if (!versione || !window.fetch) return;
+  var m = location.pathname.match(/^(.*\/g\/[^\/]+)/);
+  if (!m) return;
+  var indirizzo = m[1] + '/versione', ultimo = Date.now();
+  function occupato() {
+    if (document.querySelector('dialog[open]')) return true;
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function controlla(subito) {
+    if (document.visibilityState === 'hidden') return;
+    if (!subito && Date.now() - ultimo < 60000) return;
+    ultimo = Date.now();
+    fetch(indirizzo, { cache: 'no-store', credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.v && String(j.v) !== versione && !occupato()) location.reload(); })
+      .catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { controlla(false); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) controlla(true); });
+})();

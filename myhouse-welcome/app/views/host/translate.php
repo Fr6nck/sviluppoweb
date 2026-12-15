@@ -17,8 +17,11 @@ $box = function (string $k, bool $manca = true) use ($sugg, $loc, $cambiati, $pu
     $s = $sugg[$k] ?? null;
     if (!$s) {
         $traduci = fn(string $et) => $puoTradurre ? '<button type="submit" form="sugg-f" class="btn btn--ghost btn--sm" name="campo" value="' . Support::e($k) . '">' . Icon::svg('globe', 14) . ' ' . $et . '</button>' : '';
+        // 11A: finché la traduzione non è aggiornata la guida mostra il testo nuovo nella lingua principale; «Va ancora bene» la riporta com'è.
         if (isset($cambiati[$k])) return '<div class="suggerita suggerita--rifare"><span class="badge badge--alert">' . t('Il testo italiano è cambiato') . '</span>'
-            . '<div class="suggerita__azioni">' . $traduci(t('Traduci di nuovo')) . '</div></div>';
+            . '<p class="small" style="margin:0">' . t('Finché non aggiorni questa traduzione, gli ospiti leggono questo testo nella lingua principale.') . '</p>'
+            . '<div class="suggerita__azioni">' . $traduci(t('Traduci di nuovo'))
+            . '<button type="submit" form="sugg-f" class="btn btn--ghost btn--sm" name="conferma" value="' . Support::e($k) . '">' . t('Va ancora bene') . '</button></div></div>';
         return $manca && $puoTradurre ? '<div class="traduci-campo">' . $traduci(t('Traduci')) . '</div>' : '';
     }
     $id = (int) $s['id']; $testo = Support::e((string) $s['text']);
@@ -71,6 +74,15 @@ $campo = function (string $name, string $tipo, $orig, $trad, string $etichetta, 
   </div>
   <?php if ($err): ?><p class="note note--err" role="alert"><?= Support::e($err) ?></p><?php endif; ?>
 
+  <?php /* 11A · le traduzioni superate di questa lingua: cosa leggono gli ospiti adesso e come rimetterle a posto */
+        $nSuperate = count($cambiati); if ($nSuperate): ?>
+    <div class="note" role="status" id="superate"><div class="stack" style="gap:8px">
+      <b><?= Support::e($nSuperate === 1 ? t('1 traduzione da aggiornare') : tf('{n} traduzioni da aggiornare', ['{n}' => $nSuperate])) ?></b>
+      <span><?= t('Il testo originale è cambiato dopo la traduzione. Finché non la aggiorni, gli ospiti leggono quel testo nella lingua principale: così nessuno vede informazioni superate. Qui sotto i campi sono segnati con «Il testo italiano è cambiato».') ?></span>
+      <span><?= t('Per ognuno: scrivi la traduzione nuova e salva, oppure tocca «Va ancora bene» se la traduzione è ancora giusta. Poi pubblica le modifiche.') ?></span>
+      <?php if ($puoTradurre): ?><div class="actions" style="margin:0"><button type="submit" form="sugg-f" class="btn btn--sm" name="cambiate" value="1"><?= Icon::svg('globe', 15) ?> <?= Support::e($nSuperate === 1 ? t('Traduci di nuovo quella cambiata') : tf('Traduci di nuovo le {n} cambiate', ['{n}' => $nSuperate])) ?></button></div><?php endif; ?>
+    </div></div>
+  <?php endif; ?>
   <?php $pronte = count(array_filter($sugg, fn($x) => !$x['da_rifare'])); ?>
   <section class="panel stack suggerite" id="suggerite" aria-labelledby="suggerite-titolo">
     <h2 id="suggerite-titolo" style="font-size:20px;margin:0"><?= t('Traduzioni suggerite') ?> <a class="aiuto-q" href="<?= b() ?>/domande#traduzioni" target="_blank" rel="noopener" aria-label="<?= MHW\Support::e(MHW\t('Come funzionano le traduzioni suggerite')) ?>" title="<?= MHW\Support::e(MHW\t('Come funzionano le traduzioni suggerite')) ?>">?</a></h2>

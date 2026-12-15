@@ -3860,3 +3860,9 @@ main.phone:has(> .casa-titolo) > .guest-bottom{margin-top:auto}
 @media (max-width:640px){.vicini-blog__link--dopo{grid-column:1}}
 /* Nel sito le briciole del blog restano anche sul telefono (quelle del pannello no). */
 @media (max-width:900px){.blog__testa .briciole,.articolo__testa .briciole{display:flex}}
+
+/* ================================================================== 11A · traduzioni superate
+   Nell'elenco delle lingue le traduzioni da aggiornare stanno in una riga in più dentro la scheda della lingua (un'etichetta
+   accanto alle altre a 390 px usciva dalla scheda). Stesso colore degli avvisi: sul fondo della scheda il contrasto è AA. */
+.rowcard--superate{flex-wrap:wrap}
+.rowcard .da-aggiornare{flex-basis:100%;font-size:14px;font-weight:600;color:var(--alert)}

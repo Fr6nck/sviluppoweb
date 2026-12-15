@@ -200,6 +200,15 @@ case 'pubblica': $quantita = (int) ($acc['intended_quantity'] ?? 1); ?>
           </div>
         <?php endif; ?>
         <?php endif; ?>
+    <?php /* 11A · le traduzioni superate: non fermano la pubblicazione, ma l'host sa cosa leggeranno gli ospiti e dove rimetterle a posto */
+          $superateW = MHW\Traduttore::superatiPerLingua($prop);
+          if ($superateW): $nomiLS = MHW\Config::get('locales'); ?>
+      <div class="note" role="status" id="traduzioni-superate"><div class="stack" style="gap:4px"><b><?= t('Traduzioni da aggiornare') ?></b>
+        <span><?= t('Hai cambiato dei testi dopo averli tradotti. Finché non aggiorni la traduzione, in queste lingue gli ospiti leggono il testo nuovo nella lingua principale: nessuno vede informazioni superate.') ?></span>
+        <?php foreach ($superateW as $ls => $quanteS): ?>
+          <span><a href="<?= b() ?>/pannello/<?= $pid ?>/lingue/<?= Support::e($ls) ?>#superate"><?= Support::e($nomiLS[$ls] ?? $ls) ?></a>: <?= Support::e($quanteS === 1 ? t('1 traduzione da aggiornare.') : tf('{n} traduzioni da aggiornare.', ['{n}' => (int) $quanteS])) ?></span>
+        <?php endforeach; ?></div></div>
+    <?php endif; ?>
     <?php /* Facoltativo: le lingue in più. Le traduzioni non fermano la pubblicazione:
              dove mancano, l'ospite legge la lingua principale. */
           $altreLingue = array_diff_key($tutte, [$prop['default_locale'] => 1]); if ($altreLingue): ?>

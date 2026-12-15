@@ -394,6 +394,16 @@ Sul sito, **Amministrazione → Impostazioni → Indirizzi email**: i quattro ca
 9. **Codici sconto**: «Valido fino al» è ora già compilato con il 31 dicembre; cambialo se serve.
 10. Restano in italiano (per ora): l'email d'invito all'amico e le email scritte dall'amministrazione al cliente (rinnovo fermato, cambio piano, rimborso, password provvisoria).
 
+## 4ag. 11A (15 dicembre): traduzioni superate, guida sempre aggiornata
+
+Niente da configurare. Da sapere e da dire ai clienti:
+
+1. **Dopo l'aggiornamento**, al primo giro dei richiami (entro un quarto d'ora dalla prima visita al sito) le guide online che avevano una traduzione rimasta indietro si ripubblicano da sole: l'host vede una versione in più, gli ospiti leggono subito il testo giusto. Succede una volta sola; in Amministrazione → Registro azioni le trovi come «guide.riallineata».
+2. **Cosa vede l'ospite**: se l'host cambia un testo e non aggiorna la traduzione, in quella lingua l'ospite legge il testo nuovo nella lingua principale (solo quel campo; il resto resta tradotto). Mai più il testo di prima.
+3. **Cosa vede l'host**: «Traduzioni da aggiornare» quando pubblica, con il link alla lingua. Lì, per ogni campo: scrive la traduzione nuova e salva, oppure «Traduci di nuovo» (Plus e Portfolio, da approvare), oppure «Va ancora bene» se ha solo corretto un refuso. Poi pubblica le modifiche.
+4. **Una guida lasciata aperta sul telefono** si ricarica da sola quando l'ospite ci torna, se nel frattempo è uscita una versione nuova. Non serve svuotare la cache né un link nuovo: il QR resta quello.
+5. **A Revivre Village** (o a chi segnala la stessa cosa): dopo l'aggiornamento la guida si riallinea da sola; se vogliono le altre lingue complete, aprono Lingue e aggiornano le traduzioni segnate.
+
 ## 4af. 9Z (14 dicembre): avvisi a noi e controllo della piattaforma
 
 1. **Installa questa versione con l'aggiornatore in due file** (`aggiorna-welcomemyhouse.php` e `aggiorna-welcomemyhouse.zip`, da caricare così come sono in `domains/welcomemyhouse.it/public_html`, accanto a `index.php`; poi si apre l'indirizzo con la chiave e si preme «Aggiorna adesso»). Oltre al programma nuovo, mette da parte gli avanzi di ottobre ancora raggiungibili dal web (`LEGGIMI.md`, `src/`, `views/`, `lang/`, `migrations/`, `tools/`, `config.php`, `config.local.esempio.php`). La migrazione 076 passa da sola alla prima apertura del sito.

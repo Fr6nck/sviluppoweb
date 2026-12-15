@@ -286,6 +286,7 @@ final class Richiami
         // Benvenuto: le prime guide degli ultimi giorni rimaste senza email (il primo tentativo non è partito).
         try { $fatte['online'] = Pagamenti::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email «La tua guida è online»'); }   // 9O: quelle non partite
         try { $fatte['avvisi_noi'] = AvvisiNoi::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'avvisi a noi'); }   // 9Z: registrazioni e abbonamenti nuovi senza avviso
+        try { $fatte['guide_riallineate'] = Guide::riallineaUnaVolta(); } catch (\Throwable $e) { Log::exception($e, 'riallineamento delle traduzioni'); }   // 11A: una volta sola dopo l'aggiornamento
         try { $fatte['benvenuto'] = Benvenuto::recenti($t); } catch (\Throwable $e) { Log::exception($e, 'email di benvenuto'); }
         try { $fatte['iscrizione'] = Benvenuto::iscrizioniRecenti($t); } catch (\Throwable $e) { Log::exception($e, 'benvenuto alla conferma'); }   // 9Z: quelli non partiti alla conferma
         return $fatte;

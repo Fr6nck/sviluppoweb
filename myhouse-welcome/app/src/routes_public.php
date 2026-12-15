@@ -948,7 +948,9 @@ $telaio = function (array $snap, string $loc, string $base, bool $anteprima = fa
     return ['snap' => $snap, 'loc' => $loc, 'base' => $base, 'anteprima' => $anteprima, 'og' => $og,
             'paletteCss' => Palette::css($pr['palette']), 'tema' => Palette::themeFor($pr['text_tone']),
             // 10 · Concierge AI, se il piano, l'abbonamento, l'interruttore dell'host e la chiave lo permettono.
-            'chiedi' => MHW\Assistente::datiGuida($snap, $loc)];
+            'chiedi' => MHW\Assistente::datiGuida($snap, $loc),
+            // 11A · la versione pubblicata: la guida lasciata aperta la confronta quando torna in primo piano (guida.js).
+            'versione' => $anteprima ? 0 : Guide::versione((int) ($pr['id'] ?? 0))];
 };
 
 // 10 · Concierge AI: la pagina (senza JavaScript, o dal link) e la risposta in JSON per la finestra nella guida.
@@ -1013,6 +1015,14 @@ $r->get('/q/{token}', function (array $a) use ($nonDisponibile) {
     Db::run('UPDATE qr_tokens SET scans = scans + 1 WHERE id = ?', [$t['id']]);
     Guide::track((int) $t['property_id'], 'qr_open', null, '', 'qr');
     Support::redirect('/g/' . $p['slug'] . '/benvenuto');         // il token non cambia mai, lo slug sì
+});
+
+/* 11A · La versione pubblicata di una guida, per la pagina lasciata aperta sul telefono: quando torna in primo piano la
+   chiede e, se è cambiata, si ricarica da sola. Solo un numero: niente cookie, niente conteggi, niente dati. */
+$r->get('/g/{slug}/versione', function (array $a) {
+    $g = Guide::bySlug($a['slug']);
+    if (!$g || !$g['online']) Support::json(['v' => 0], 404);
+    Support::json(['v' => Guide::versione((int) $g['property']['id'])]);
 });
 
 $r->get('/g/{slug}', function (array $a) use ($guida, $telaio) {

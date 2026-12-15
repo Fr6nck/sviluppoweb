@@ -734,6 +734,18 @@ $r->post('/pannello/{id}/lingue/{loc}/suggerite', function (array $a) use ($mia,
         } elseif (($id = (int) ($_POST['scarta'] ?? 0)) > 0) {
             Traduttore::scarta($p, $loc, $id);
             Support::flash('Suggerita scartata.');
+        } elseif (($chiaveC = (string) ($_POST['conferma'] ?? '')) !== '') {
+            // 11A · «Va ancora bene»: l'originale è cambiato ma la traduzione resta giusta, e la guida torna a mostrarla.
+            $okC = Traduttore::conferma($p, $loc, $chiaveC);
+            Support::flash($okC ? 'Traduzione confermata: pubblica le modifiche e gli ospiti tornano a leggerla.' : 'Questa traduzione è già allineata al testo originale.', $okC ? 'ok' : 'err');
+            $ancora = '#c-' . md5($chiaveC);
+        } elseif (!empty($_POST['cambiate'])) {
+            // 11A · «Traduci di nuovo le cambiate»: una proposta per ogni traduzione superata che non ne ha già una valida.
+            $suggC = Traduttore::suggerite($p, $loc);
+            $chiaviC = array_values(array_filter(array_keys(Traduttore::superati($p, $loc)), fn($k) => !isset($suggC[$k]) || $suggC[$k]['da_rifare']));
+            [$n, $stop] = $chiaviC ? Traduttore::suggerisci((int) $acc['id'], $p, $loc, $chiaviC) : [0, ''];
+            if ($n) Support::flash(($n === 1 ? MHW\t('1 traduzione proposta sul testo nuovo: controllala e approvala.') : MHW\tf('{n} traduzioni proposte sul testo nuovo: controllale e approvale.', ['{n}' => $n])) . ($stop !== '' ? ' ' . MHW\t($stop) : ''), $stop !== '' ? 'err' : 'ok');
+            else Support::flash($stop !== '' ? $stop : 'Le proposte ci sono già: controllale qui sotto.', $stop !== '' ? 'err' : 'ok');
         }
     } catch (\Throwable $e) { Support::flash($messaggio($e, 'traduzioni suggerite'), 'err'); }
     Support::redirect($torna . $ancora);

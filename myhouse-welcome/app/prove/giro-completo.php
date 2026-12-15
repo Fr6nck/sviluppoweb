@@ -9647,6 +9647,134 @@ prova('9Z · 5 · il nome del mittente «MyHouse Welcome» rimasto nelle imposta
       $nome9z === 'Welcome MyHouse' && $php9('echo MHW\\Config::get("mail")["from_name"];') === 'Casa Mia Guide', $nome9z);
 if ($prima9z === null) @unlink($fileLocale); else file_put_contents($fileLocale, $prima9z);
 
+// ================================================================= 11A · MAI UN TESTO SUPERATO NELLE ALTRE LINGUE
+capitolo('11A · Mai un testo superato nelle altre lingue della guida');
+// Segnalazione di un cliente: «pubblico le modifiche e sul telefono resta la versione di prima». La guida non è mai in
+// cache; il telefono era in un'altra lingua della guida e la traduzione di prima restava al suo posto, senza avvisi.
+$acc11 = $cliente9n('Undici', 'undici11a@prova.test');
+$abbonamento9n($acc11, 'plus', 'active', 'sub_undici11a', 300);
+$g11 = json_decode($php9(str_replace('__ACC__', (string) $acc11, <<<'PHP'
+$acc = __ACC__; $ora = MHW\Support::now();
+$pid = MHW\Properties::create($acc, "Chalet Undici", "Aosta", "Undici");
+MHW\Db::insert("property_locales", ["property_id" => $pid, "locale" => "en"]);
+$tr = function (int $sid, string $l, array $d) use ($ora) {
+    MHW\Db::run("DELETE FROM section_translations WHERE section_id = ? AND locale = ?", [$sid, $l]);
+    MHW\Db::insert("section_translations", ["section_id" => $sid, "locale" => $l, "title" => "", "body" => "", "state" => "reviewed", "updated_at" => $ora, "data" => json_encode($d, JSON_UNESCAPED_UNICODE)]);
+};
+$core = (int) MHW\Db::val("SELECT id FROM sections WHERE property_id = ? AND is_core = 1", [$pid]);
+$tr($core, "it", ["checkin_steps" => ["PASSO-UNO-IT suona al citofono.", "PASSO-DUE-IT sali al primo piano."]]);
+$tr($core, "en", ["checkin_steps" => ["STEP-ONE-EN ring the bell.", "STEP-TWO-EN go up to the first floor."]]);
+$wifi = MHW\Db::insert("sections", ["property_id" => $pid, "kind" => "wifi", "icon" => "wifi", "color" => "sea", "position" => 1, "is_core" => 0, "is_active" => 1, "data" => json_encode(["networks" => [["id" => "r11a", "ssid" => "ChaletUndici", "password" => "segreta11a"]]]), "created_at" => $ora]);
+$tr($wifi, "it", ["instructions" => "WIFI-IT il router sta in soggiorno."]);
+$tr($wifi, "en", ["instructions" => "WIFI-EN the router is in the living room."]);
+$eat = MHW\Db::insert("sections", ["property_id" => $pid, "kind" => "eat", "icon" => "fork", "color" => "ochre", "position" => 2, "is_core" => 0, "is_active" => 1, "data" => "{}", "created_at" => $ora]);
+$tr($eat, "it", []);
+$pl = MHW\Db::insert("places", ["section_id" => $eat, "name" => "Trattoria Undici", "position" => 0]);
+MHW\Db::insert("place_translations", ["place_id" => $pl, "locale" => "it", "category" => "", "description" => "LUOGO-IT cucina valdostana.", "note" => "", "badge" => ""]);
+MHW\Db::insert("place_translations", ["place_id" => $pl, "locale" => "en", "category" => "", "description" => "PLACE-EN local cooking.", "note" => "", "badge" => ""]);
+MHW\Db::update("properties", ["casa_titolo" => "CASA-IT uno chalet in legno", "casa_descrizione" => "CASA-DESCR-IT tre camere e una stufa.",
+    "casa_tr" => json_encode(["en" => ["titolo" => "HOUSE-EN a wooden chalet", "descrizione" => "HOUSE-DESCR-EN three bedrooms and a stove."]])], "id = :pid", ["pid" => $pid]);
+$v = MHW\Guide::publish($pid);   // le impronte degli originali si fissano qui: nessuno ha aperto la pagina delle lingue
+echo json_encode(["pid" => $pid, "slug" => MHW\Db::val("SELECT slug FROM properties WHERE id = ?", [$pid]), "core" => $core, "wifi" => $wifi, "eat" => $eat, "luogo" => $pl, "v" => $v,
+    "impronte" => (int) MHW\Db::val("SELECT COUNT(*) FROM translation_hashes WHERE locale = ? AND ((target_type = ? AND target_id IN (?, ?)) OR (target_type = ? AND target_id = ?) OR (target_type = ? AND target_id = ?))", ["en", "section", $core, $wifi, "place", $pl, "casa", $pid])]);
+PHP)), true) ?: [];
+$pid11 = (int) ($g11['pid'] ?? 0); $slug11 = (string) ($g11['slug'] ?? ''); $core11 = (int) ($g11['core'] ?? 0); $wifi11 = (int) ($g11['wifi'] ?? 0); $eat11 = (int) ($g11['eat'] ?? 0); $luogo11 = (int) ($g11['luogo'] ?? 0);
+$en11 = fn(string $p) => $ospite->get("/g/$slug11$p", ['Accept-Language: en'])['body'];
+$it11 = fn(string $p) => $ospite->get("/g/$slug11$p", ['Accept-Language: it'])['body'];
+$fai11 = fn(string $codice) => $php9(strtr($codice, ['__PID__' => (string) $pid11, '__CORE__' => (string) $core11, '__WIFI__' => (string) $wifi11, '__LUOGO__' => (string) $luogo11]));
+$sup11 = fn() => $fai11('echo json_encode(MHW\Traduttore::superatiPerLingua(MHW\Db::one("SELECT * FROM properties WHERE id = ?", [__PID__])));');
+$ver11 = fn() => (int) val('SELECT MAX(version) FROM guide_versions WHERE property_id = ?', [$pid11]);
+$rv11 = $ospite->get("/g/$slug11/versione");
+prova('11A · 1 · la guida in italiano e in inglese: il telefono in inglese legge le traduzioni; alla pubblicazione ogni traduzione prende l\'impronta del suo originale',
+      $pid11 > 0 && ($g11['v'] ?? 0) === 1 && ($g11['impronte'] ?? 0) === 6 && str_contains($en11("/$wifi11"), 'WIFI-EN the router') && str_contains($en11("/$core11"), 'STEP-TWO-EN')
+      && str_contains($en11("/$eat11"), 'PLACE-EN local cooking') && str_contains($en11('/casa'), 'HOUSE-DESCR-EN') && str_contains($it11("/$wifi11"), 'WIFI-IT il router') && $sup11() === '[]', json_encode($g11));
+prova('11A · 2 · la versione pubblicata a un suo indirizzo (/versione): solo un numero, senza cookie e mai in cache; la pagina la porta in data-versione',
+      $rv11['code'] === 200 && $rv11['body'] === '{"v":1}' && intestazione($rv11, 'Set-Cookie') === '' && str_contains(intestazione($rv11, 'Cache-Control'), 'no-store')
+      && str_contains($en11(''), 'data-versione="1"') && $ospite->get('/g/guida-che-non-esiste/versione')['code'] === 404
+      && str_contains((string) file_get_contents("$DOVE/assets/guida.js"), "indirizzo = m[1] + '/versione'"), $rv11['body']);
+// L'host cambia l'italiano: un campo semplice, un passaggio (e ne aggiunge uno), la descrizione di un luogo, «La casa».
+$cambio11 = json_decode($fai11(<<<'PHP'
+$ora = MHW\Support::now();
+$set = fn(int $sid, array $d) => MHW\Db::run("UPDATE section_translations SET data = ?, updated_at = ? WHERE section_id = ? AND locale = ?", [json_encode($d, JSON_UNESCAPED_UNICODE), $ora, $sid, "it"]);
+$set(__WIFI__, ["instructions" => "WIFI-NUOVO-IT il router ora sta in corridoio."]);
+$set(__CORE__, ["checkin_steps" => ["PASSO-UNO-IT suona al citofono.", "PASSO-DUE-NUOVO-IT le chiavi sono nella cassetta blu.", "PASSO-TRE-NUOVO-IT lascia le scarpe in ingresso."]]);
+MHW\Db::run("UPDATE place_translations SET description = ? WHERE place_id = ? AND locale = ?", ["LUOGO-NUOVO-IT chiuso il lunedi.", __LUOGO__, "it"]);
+MHW\Db::update("properties", ["casa_descrizione" => "CASA-DESCR-NUOVA-IT quattro camere."], "id = :pid", ["pid" => __PID__]);
+echo json_encode(["superati" => MHW\Traduttore::superatiPerLingua(MHW\Db::one("SELECT * FROM properties WHERE id = ?", [__PID__])), "sospeso" => MHW\Guide::pendingChanges(__PID__)]);
+PHP), true) ?: [];
+$prima11 = $en11("/$wifi11");
+$fai11('echo MHW\Guide::publish(__PID__);');
+$w11 = $en11("/$wifi11"); $c11 = $en11("/$core11"); $e11 = $en11("/$eat11"); $h11 = $en11('/casa');
+prova('11A · 3 · cambiato l\'italiano: quattro traduzioni risultano superate (il passaggio aggiunto è «da tradurre», non superato) e la bozza ha modifiche da pubblicare; finché non si pubblica l\'ospite vede la versione online',
+      ($cambio11['superati'] ?? null) === ['en' => 4] && ($cambio11['sospeso'] ?? 0) === 1 && str_contains($prima11, 'WIFI-EN the router') && !str_contains($prima11, 'WIFI-NUOVO-IT'), json_encode($cambio11));
+prova('11A · 4 · pubblicato: il telefono in inglese non vede più nessun testo di prima. Campo semplice, luogo e «La casa»: il testo nuovo nella lingua principale; il titolo di «La casa», non cambiato, resta in inglese',
+      $ver11() === 2 && str_contains($w11, '<html lang="en"') && str_contains($w11, 'WIFI-NUOVO-IT il router ora sta in corridoio.') && !str_contains($w11, 'WIFI-EN')
+      && str_contains($e11, 'LUOGO-NUOVO-IT') && !str_contains($e11, 'PLACE-EN') && str_contains($h11, 'CASA-DESCR-NUOVA-IT') && !str_contains($h11, 'HOUSE-DESCR-EN') && str_contains($h11, 'HOUSE-EN a wooden chalet'));
+prova('11A · 4 · …le liste si allineano all\'originale voce per voce: il passaggio non toccato resta tradotto, quello cambiato e quello aggiunto si leggono nella lingua principale (prima quello aggiunto mancava)',
+      str_contains($c11, 'STEP-ONE-EN ring the bell.') && str_contains($c11, 'PASSO-DUE-NUOVO-IT') && str_contains($c11, 'PASSO-TRE-NUOVO-IT') && !str_contains($c11, 'STEP-TWO-EN') && !str_contains($c11, 'PASSO-UNO-IT')
+      && str_contains($it11("/$core11"), 'PASSO-TRE-NUOVO-IT') && str_contains($it11("/$wifi11"), 'WIFI-NUOVO-IT'));
+// Il pannello lo dice: passo «Pubblica», pagina «La tua guida è online», elenco delle lingue, pagina della lingua.
+// L'account è creato a mano: i documenti legali risultano accettati nella versione in vigore, altrimenti il pannello è in sola lettura.
+db()->prepare('UPDATE users SET terms_version = ?, terms_accepted_at = ?, privacy_version = ?, privacy_accepted_at = ?, dpa_version = ?, dpa_accepted_at = ? WHERE email = ?')
+    ->execute([MHW_VERSIONE_LEGALE, gmdate('Y-m-d\TH:i:s\Z'), MHW_VERSIONE_PRIVACY, gmdate('Y-m-d\TH:i:s\Z'), MHW_VERSIONE_DPA, gmdate('Y-m-d\TH:i:s\Z'), 'undici11a@prova.test']);
+$b11 = new Browser('undici11a');
+$b11->get('/accedi');
+$b11->post('/accedi', ['email' => 'undici11a@prova.test', 'password' => 'Prova9N-2026']);
+$pub11 = $b11->get("/pannello/$pid11/procedura/pubblica")['body']; $fatta11 = $b11->get("/pannello/$pid11/pubblicata")['body'];
+$lin11 = $b11->get("/pannello/$pid11/lingue")['body']; $pag11 = $b11->get("/pannello/$pid11/lingue/en")['body'];
+prova('11A · 5 · il pannello avvisa: «Traduzioni da aggiornare» nel passo Pubblica e in «La tua guida è online» (con la lingua e il link), una riga nell\'elenco delle lingue',
+      str_contains($pub11, 'id="traduzioni-superate"') && str_contains($pub11, '4 traduzioni da aggiornare.') && str_contains($pub11, "/pannello/$pid11/lingue/en#superate")
+      && str_contains($pub11, 'gli ospiti leggono il testo nuovo nella lingua principale') && str_contains($fatta11, 'id="traduzioni-superate"') && str_contains($fatta11, 'Le modifiche sono online in tutte le lingue.')
+      && str_contains($lin11, 'class="da-aggiornare"') && str_contains($lin11, '4 traduzioni da aggiornare: finché non le aggiorni'));
+prova('11A · 5 · …e nella pagina della lingua: il riquadro in cima, «Il testo italiano è cambiato» accanto a ogni campo con «Va ancora bene», e «Traduci di nuovo le 4 cambiate» (Plus)',
+      str_contains($pag11, 'id="superate"') && str_contains($pag11, '4 traduzioni da aggiornare') && substr_count($pag11, 'name="conferma"') === 4
+      && str_contains($pag11, 'name="conferma" value="section:' . $wifi11 . ':instructions"') && str_contains($pag11, 'name="conferma" value="section:' . $core11 . ':checkin_steps.1"')
+      && str_contains($pag11, 'name="conferma" value="place:' . $luogo11 . ':description"') && str_contains($pag11, 'name="conferma" value="casa:' . $pid11 . ':descrizione"')
+      && str_contains($pag11, 'name="cambiate" value="1"') && str_contains($pag11, 'Traduci di nuovo le 4 cambiate'));
+// «Va ancora bene»: la traduzione torna in guida alla pubblicazione successiva.
+$rc11 = $b11->post("/pannello/$pid11/lingue/en/suggerite", ['conferma' => 'section:' . $wifi11 . ':instructions']);
+$dopoC11 = $sup11(); $sosp11 = $fai11('echo MHW\Guide::pendingChanges(__PID__);');
+$fai11('echo MHW\Guide::publish(__PID__);');
+prova('11A · 6 · «Va ancora bene»: la traduzione non è più superata, la bozza chiede di pubblicare e dopo la pubblicazione l\'ospite torna a leggerla in inglese',
+      $rc11['code'] === 302 && str_contains($rc11['loc'], "/pannello/$pid11/lingue/en#c-") && $dopoC11 === '{"en":3}' && $sosp11 === '1'
+      && str_contains($en11("/$wifi11"), 'WIFI-EN the router is in the living room.') && !str_contains($en11("/$wifi11"), 'WIFI-NUOVO-IT'), $dopoC11 . ' ' . $rc11['loc']);
+// «Traduci di nuovo le cambiate» e «Approva tutte»: le proposte sul testo nuovo, da approvare; niente va online senza approvazione.
+$b11->get("/pannello/$pid11/lingue/en");
+$rt11 = $b11->post("/pannello/$pid11/lingue/en/suggerite", ['cambiate' => '1']);
+$sugg11 = (int) val("SELECT COUNT(*) FROM translation_suggestions WHERE property_id = ? AND locale = 'en'", [$pid11]);
+$ancora11 = $sup11(); $nonOnline11 = $en11("/$core11");
+$b11->get("/pannello/$pid11/lingue/en");
+$b11->post("/pannello/$pid11/lingue/en/suggerite", ['tutte' => '1']);
+$dopoA11 = $sup11();
+$fai11('echo MHW\Guide::publish(__PID__);');
+prova('11A · 7 · «Traduci di nuovo le cambiate»: una proposta per ognuna delle tre rimaste (anche il passaggio aggiunto resta da tradurre), ma finché non si approvano restano superate e l\'ospite legge l\'originale',
+      $rt11['code'] === 302 && $sugg11 === 3 && $ancora11 === '{"en":3}' && str_contains($nonOnline11, 'PASSO-DUE-NUOVO-IT') && !str_contains($nonOnline11, '[en] PASSO-DUE'), "$sugg11 $ancora11");
+prova('11A · 7 · …«Approva tutte» e pubblica: nessuna traduzione superata, l\'ospite in inglese legge le traduzioni nuove',
+      $dopoA11 === '[]' && str_contains($en11("/$core11"), '[en] PASSO-DUE-NUOVO-IT') && str_contains($en11("/$eat11"), '[en] LUOGO-NUOVO-IT') && str_contains($en11('/casa'), '[en] CASA-DESCR-NUOVA-IT')
+      && !str_contains($b11->get("/pannello/$pid11/procedura/pubblica")['body'], 'id="traduzioni-superate"'), $dopoA11);
+// Il riallineamento dopo l'aggiornamento: una guida online con una traduzione già superata si ripubblica da sola; una con modifiche in bozza no.
+$v11a = $ver11();
+$fai11('MHW\Db::run("UPDATE place_translations SET description = ? WHERE place_id = ? AND locale = ?", ["LUOGO-IN-BOZZA-IT", __LUOGO__, "it"]); echo 1;');
+$r11a = $fai11('echo MHW\Guide::riallineaTraduzioni();');
+$bozza11 = $ver11() === $v11a && !str_contains($en11("/$eat11"), 'LUOGO-IN-BOZZA-IT') && !str_contains($it11("/$eat11"), 'LUOGO-IN-BOZZA-IT');
+$fai11('MHW\Db::run("UPDATE place_translations SET description = ? WHERE place_id = ? AND locale = ?", ["LUOGO-NUOVO-IT chiuso il lunedi.", __LUOGO__, "it"]); echo 1;');
+// Com'era prima della 11A: l'italiano cambiato e pubblicato, con la traduzione vecchia rimasta nell'istantanea online.
+$fai11(<<<'PHP'
+MHW\Db::run("UPDATE section_translations SET data = ?, updated_at = ? WHERE section_id = ? AND locale = ?", [json_encode(["instructions" => "WIFI-TERZO-IT il router ora sta in cantina."]), MHW\Support::now(), __WIFI__, "it"]);
+$snap = MHW\Guide::build(__PID__, false);
+MHW\Db::insert("guide_versions", ["property_id" => __PID__, "version" => (int) MHW\Db::val("SELECT MAX(version) + 1 FROM guide_versions WHERE property_id = ?", [__PID__]), "snapshot" => json_encode($snap, JSON_UNESCAPED_UNICODE), "published_at" => MHW\Support::now()]);
+echo 1;
+PHP);
+$v11b = $ver11(); $vecchio11 = $en11("/$wifi11");
+$r11b = (int) $fai11('echo MHW\Guide::riallineaTraduzioni();');
+$v11c = $ver11(); $nuovo11 = $en11("/$wifi11");
+$r11c = $fai11('echo MHW\Guide::riallineaTraduzioni();');
+prova('11A · 8 · una guida con modifiche ancora in bozza non si ripubblica da sola (niente che l\'host non abbia pubblicato va online)', $bozza11, "$r11a");
+prova('11A · 8 · una guida online pubblicata prima della 11A con una traduzione già superata si riallinea da sola, una volta: nuova versione, l\'ospite in inglese legge il testo nuovo; resta nel registro; il segno dopo il primo giro dei richiami',
+      $v11b === $v11a + 1 && str_contains($vecchio11, 'WIFI-EN the router') && $r11b >= 1 && $v11c === $v11b + 1 && str_contains($nuovo11, 'WIFI-TERZO-IT') && !str_contains($nuovo11, 'WIFI-EN')
+      && $ver11() === $v11c && (bool) val("SELECT id FROM audit_log WHERE action = 'guide.riallineata' AND meta LIKE ?", ['%"property_id":' . $pid11 . ',%'])
+      && is_file("$DOVE/app/storage/.traduzioni-11a"), "$v11a $v11b $v11c · $r11b $r11c");
+
 // ================================================================= RIEPILOGO
 $finito = true; echo implode("\n", $esiti), "\n\n";
 $tot = count(array_filter($esiti, fn($e) => !str_starts_with($e, "\n")));
