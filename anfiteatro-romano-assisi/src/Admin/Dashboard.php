@@ -73,6 +73,37 @@ final class Dashboard
         return array_values($cells);
     }
 
+    /**
+     * Stays for the 30-day timeline: where each bar starts (day 0 = today), how many nights of it fall in the
+     * window, and a lane so that two requests for the same nights are drawn one under the other, not on top.
+     * @return list<array<string, mixed>>
+     */
+    public function stays(): array
+    {
+        $today = new \DateTimeImmutable('today');
+        $rows = array_filter($this->inbox, static fn (array $row): bool => $row['type'] === 'booking' && !in_array($row['status'], ['refused', 'archived'], true));
+        usort($rows, static fn (array $a, array $b): int => strcmp($a['arrivo'], $b['arrivo']));
+        $bars = [];
+        $laneEnds = [];
+        foreach ($rows as $row) {
+            $start = (int) $today->diff(new \DateTimeImmutable($row['arrivo']))->format('%r%a');
+            $end = (int) $today->diff(new \DateTimeImmutable($row['partenza']))->format('%r%a');
+            if ($end <= 0 || $start >= 30) {
+                continue;
+            }
+            $from = max(0, $start);
+            $to = min(30, $end);
+            $lane = 0;
+            while (isset($laneEnds[$lane]) && $laneEnds[$lane] > $from) {
+                $lane++;
+            }
+            $laneEnds[$lane] = $to;
+            $bars[] = ['id' => $row['id'], 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'status' => $row['status'],
+                'from' => $from, 'span' => $to - $from, 'lane' => $lane, 'arrives' => $start >= 0, 'arrivo' => $row['arrivo'], 'partenza' => $row['partenza'], 'ospiti' => (int) $row['ospiti']];
+        }
+        return $bars;
+    }
+
     public function nightsNext30(): int
     {
         $from = new \DateTimeImmutable('today');

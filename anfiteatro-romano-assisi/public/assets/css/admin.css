@@ -130,77 +130,108 @@ textarea { resize: vertical; }
 .alert--error { border: 2px solid var(--danger); color: var(--danger); font-weight: 600; }
 
 /* ---------- dashboard ---------- */
-.dash-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 22px; }
-.dash-head__date { font: 500 .8125rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-.dash-head__title { font: 400 clamp(2rem, 3.6vw, 2.75rem)/1 var(--display); letter-spacing: -.03em; }
-.dash-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn .ico { width: 16px; height: 16px; margin-right: 8px; }
 .more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 600 .8125rem/1 var(--sans); text-decoration: none; border-bottom: 1px solid transparent; }
 .more .ico { width: 16px; height: 16px; }
 .more:hover { border-bottom-color: currentColor; }
 .empty { padding: 22px 0 8px; color: var(--muted); }
 
-/* What to do now: the one panel that is allowed to be loud. Brick, like the bands of the public site. */
-.focus { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); background: var(--focus-bg); color: #f1f2e6; margin-bottom: 16px; }
-.focus__kicker { display: block; font: 600 .6875rem/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: #dfe0d1; }
-.focus__main { display: grid; gap: 10px; align-content: start; padding: clamp(20px, 2.6vw, 32px); text-decoration: none; }
-.focus__main:hover { background: var(--focus-deep); color: #f1f2e6; }
-.focus__main:focus-visible, .focus__next a:focus-visible { outline-color: #f1f2e6; outline-offset: -4px; }
-.focus__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-.focus__count .tile__num { font: 400 clamp(3.6rem, 7vw, 5.5rem)/.9 var(--display); letter-spacing: -.04em; }
-.focus__what { font: 500 1.25rem/1.2 var(--sans); }
-.focus__note { color: #dfe0d1; font-size: .9375rem; max-width: 44ch; }
-.focus__go { display: inline-flex; align-items: center; gap: 10px; justify-self: start; margin-top: 8px; min-height: 46px; padding: 0 20px; background: #f1f2e6; color: #3a1b13; font: 600 .9375rem/1 var(--sans); }
-.focus__main:hover .focus__go { background: #fff; }
-.focus__next { display: grid; gap: 14px; align-content: start; padding: clamp(20px, 2.6vw, 32px); border-left: 1px solid rgba(241, 242, 230, .28); }
-.focus__state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: .8125rem; color: #dfe0d1; }
-.focus__state .status { background: transparent; border-color: #f1f2e6; color: #f1f2e6; }
-.focus__empty { color: #dfe0d1; }
 
 .arrival { display: flex; align-items: center; gap: 16px; min-width: 0; text-decoration: none; }
 .arrival__date { flex: none; display: grid; place-items: center; align-content: center; width: 56px; height: 60px; border: 1px solid var(--field-line); }
-.arrival__day { font: 500 1.375rem/1 var(--sans); letter-spacing: -.02em; }
+.arrival__day { font: 400 1.75rem/.9 var(--brand); }
 .arrival__month { font: 600 .6875rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }
 .arrival__body { display: grid; gap: 2px; min-width: 0; font-size: .875rem; color: var(--muted); }
 .arrival__body strong { font: 600 1rem/1.3 var(--sans); color: var(--fg); overflow-wrap: anywhere; }
 .arrival:hover strong { text-decoration: underline; text-underline-offset: .2em; }
-.arrival--big .arrival__date { width: 68px; height: 74px; border-color: #f1f2e6; background: #f1f2e6; color: #3a1b13; }
-.arrival--big .arrival__day { font-size: 1.75rem; }
-.arrival--big .arrival__body { color: #dfe0d1; font-size: .9375rem; }
-.arrival--big .arrival__body strong { color: #f1f2e6; font-size: 1.25rem; }
-.arrival--big:hover { color: #f1f2e6; }
 .arrivals li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .arrivals li:first-child { border-top: 0; padding-top: 4px; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
-.tile { position: relative; display: grid; gap: 2px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: 0; padding: 20px 22px; text-decoration: none; }
-.tile__icon { position: absolute; right: 18px; top: 18px; display: grid; place-items: center; width: 38px; height: 38px; background: var(--soft); color: var(--fg); }
 .tile__num { font: 400 2.75rem/1 var(--display); letter-spacing: -.03em; }
-.tile__label { font-weight: 600; font-size: .9375rem; margin-top: 8px; }
-.tile__note { font-size: .8125rem; color: var(--muted); }
-.trend { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 12px; padding: 5px 10px 5px 8px; background: var(--soft); font: 600 .75rem/1.2 var(--sans); }
-.trend .ico { width: 14px; height: 14px; }
-.trend--up { background: var(--ok-bg); color: var(--ok-fg); }
 
-/* Thirty days at a glance. Requested = hatched, confirmed = solid, arrival = a dot: three signs, not three colours. */
-.strip { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; list-style: none; margin: 0; padding: 0; }
-.strip__day { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; background: var(--soft); border-bottom: 3px solid transparent; }
-.strip__wd { font: 600 .625rem/1 var(--sans); color: var(--muted); }
-.strip__num { font: 500 .8125rem/1 var(--sans); }
-.strip__day--weekend .strip__wd { color: var(--fg); }
-.strip__day--today { border-bottom-color: var(--bar); }
-.strip__day--requested { background: repeating-linear-gradient(135deg, var(--hatch) 0 2px, transparent 2px 7px), var(--soft); }
-.strip__day--confirmed { background: var(--ok-bg); color: var(--ok-fg); }
-.strip__day--confirmed .strip__wd { color: var(--ok-fg); }
-.strip__dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--bar); }
-.strip__day--confirmed .strip__dot { background: var(--ok-fg); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 14px; font-size: .8125rem; color: var(--muted); }
 .legend__item { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; white-space: nowrap; }
 .legend__key { display: inline-block; width: 18px; height: 14px; background: var(--soft); }
 .legend__key--requested { background: repeating-linear-gradient(135deg, var(--hatch) 0 2px, transparent 2px 7px), var(--soft); }
 .legend__key--confirmed { background: var(--ok-bg); }
-.legend__key--arrival { width: 8px; height: 8px; border-radius: 50%; background: var(--bar); }
+.legend__key--arrival { width: 4px; height: 14px; background: var(--bar); }
 .legend__note { flex: 1 1 100%; }
+
+/* The opening panel: a greeting, the day in one sentence, the door of the house in the shape of its own arch.
+   The one place of the panel that is allowed to be loud: brick, like the bands of the public site. */
+.hero { --p: clamp(22px, 3.4vw, 48px); --rule: rgba(241, 242, 230, .28); position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 26vw, 310px); column-gap: clamp(24px, 5vw, 80px); background: var(--focus-bg); color: #f1f2e6; margin-bottom: 16px; }
+.hero__mark { position: absolute; top: -12%; right: 24%; height: 150%; aspect-ratio: 64 / 86; opacity: .09; pointer-events: none; }
+.hero__emblem { width: 100%; height: 100%; display: block; }
+.hero__text, .hero__arch, .ledger { position: relative; }
+.hero__text { align-self: center; padding: var(--p) 0 var(--p) var(--p); }
+.hero__date { font: 600 .75rem/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #dfe0d1; }
+.hero__date::before { content: ""; display: inline-block; width: 28px; height: 1px; margin-right: 12px; vertical-align: middle; background: currentColor; }
+.hero__hello { font: 400 clamp(2.5rem, 5.6vw, 4.75rem)/.98 var(--brand); letter-spacing: -.025em; margin-top: 18px; overflow-wrap: anywhere; }
+.hero__hello em { font-style: normal; color: #dfe1b4; }
+.hero__line { font: 400 clamp(1.0625rem, 1.5vw, 1.25rem)/1.45 var(--sans); max-width: 40ch; margin-top: 18px; }
+.hero__line strong { font-weight: 600; }
+.hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 28px; }
+.hero__go { display: inline-flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 24px; background: #f1f2e6; color: #3a1b13; font: 600 .9375rem/1 var(--sans); text-decoration: none; }
+.hero__go:hover { background: #fff; color: #3a1b13; }
+.hero__go .ico, .hero__link .ico { width: 16px; height: 16px; }
+.hero__link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 600 .875rem/1 var(--sans); text-decoration: none; border-bottom: 1px solid transparent; }
+.hero__link:hover { color: #f1f2e6; border-bottom-color: currentColor; }
+.hero a:focus-visible { outline-color: #f1f2e6; }
+.hero__arch { align-self: end; padding: var(--p) var(--p) 0 0; }
+.hero__arch::before { content: ""; position: absolute; inset: calc(var(--p) - 12px) calc(var(--p) - 12px) 0 -12px; border: 1px solid rgba(241, 242, 230, .5); border-bottom: 0; border-radius: 999px 999px 0 0; }
+.hero__photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 999px 999px 0 0; background: var(--focus-deep); }
+.hero__photo picture, .hero__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The next arrival as a ticket pinned to the door. */
+.ticket { position: absolute; left: clamp(-120px, -8vw, -60px); bottom: 26px; display: flex; align-items: stretch; width: max-content; max-width: min(320px, 100% + 60px); color: #3a1b13; text-decoration: none; box-shadow: 0 18px 40px -18px rgba(30, 10, 5, .7);
+  background: radial-gradient(circle at 0 50%, transparent 7px, #f1f2e6 7.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 7px, #f1f2e6 7.5px) right / 51% 100% no-repeat; }
+.ticket:hover { color: #3a1b13; }
+.ticket:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+.ticket__date { flex: none; display: grid; place-items: center; align-content: center; padding: 14px 16px 14px 22px; border-right: 1px dashed #8d8f7a; }
+.ticket__day { font: 400 2.25rem/.9 var(--brand); }
+.ticket__month { font: 600 .6875rem/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin-top: 4px; }
+.ticket__body { display: grid; gap: 2px; align-content: center; min-width: 0; padding: 12px 24px 12px 16px; font-size: .8125rem; color: #4a3a34; }
+.ticket__kicker { font: 600 .625rem/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #6e2a1b; }
+.ticket__body strong { font: 600 1rem/1.25 var(--sans); color: #3a1b13; overflow-wrap: anywhere; }
+/* The month in four numbers, set like the figures of a ledger. */
+.ledger { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); background: var(--focus-bg); }
+.ledger__item { display: grid; gap: 2px; align-content: start; padding: 20px var(--p) 22px; border-left: 1px solid var(--rule); text-decoration: none; }
+.ledger__item:first-child { border-left: 0; }
+a.ledger__item:hover { background: var(--focus-deep); color: #f1f2e6; }
+a.ledger__item:focus-visible { outline-offset: -4px; }
+.ledger .tile__num { font: 400 clamp(2.75rem, 4.6vw, 4rem)/.95 var(--brand); letter-spacing: -.02em; }
+.ledger__label { font: 600 .9375rem/1.3 var(--sans); margin-top: 6px; }
+.ledger__note { display: flex; align-items: center; gap: 6px; font-size: .8125rem; color: #dfe0d1; }
+.ledger__note .ico { width: 14px; height: 14px; }
+
+/* Thirty days as a ribbon: one bar per stay. Requested = hatched, confirmed = solid; a word in the legend, never colour alone. */
+.timeline { overflow-x: auto; margin: 4px -4px 0; padding: 4px; }
+.timeline__svg { display: block; width: 100%; min-width: 940px; height: auto; }
+.tl__weekend { fill: var(--soft); opacity: .6; }
+.tl__today { fill: var(--bar); opacity: .12; }
+.tl__rule { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
+.tl__base { stroke: var(--field-line); stroke-width: 1; }
+.tl__wd { fill: var(--muted); font: 600 11px var(--sans); }
+.tl__num { fill: var(--fg); font: 400 19px var(--brand); }
+.tl__num--today { font-weight: 700; }
+.tl__bar { stroke: var(--btn-bg); stroke-width: 1; }
+.tl__bar--confirmed { fill: var(--btn-bg); }
+.tl__hatch-bg { fill: var(--surface); }
+.tl__hatch-line { fill: var(--hatch); }
+.tl__start { fill: var(--bar); }
+.tl__name { font: 600 13px var(--sans); fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.tl__name--confirmed { fill: var(--btn-fg); stroke: none; }
+.tl__empty { fill: var(--muted); font: 400 15px var(--sans); }
+.timeline a:hover .tl__bar { stroke-width: 2.5; }
+.timeline a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.chart__line { fill: none; stroke: var(--bar); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart__fade-a { stop-color: var(--bar); stop-opacity: .3; }
+.chart__fade-b { stop-color: var(--bar); stop-opacity: 0; }
+.chart__dot { fill: var(--surface); stroke: var(--bar); stroke-width: 2; }
+.chart__dot--now { fill: var(--bar); }
+
+/* Section titles of the dashboard speak with the voice of the greeting. */
+.hero ~ .card h2, .hero ~ .grid-2 h2 { font: 400 1.75rem/1.1 var(--brand); letter-spacing: -.01em; }
 
 .feed li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .feed li:first-child { border-top: 0; padding-top: 4px; }
@@ -221,9 +252,6 @@ textarea { resize: vertical; }
 .tabs a:first-child { margin-left: 0; }
 .tabs a[aria-current] { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); position: relative; }
 .chart { width: 100%; height: auto; max-height: 260px; margin-top: 6px; }
-.chart__bar { fill: var(--field-line); }
-.chart__bar--now { fill: var(--bar); }
-.chart__bar--zero { fill: var(--line); }
 .chart__axis { stroke: var(--field-line); stroke-width: 1; }
 .chart__grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
 .chart__label, .chart__value { fill: var(--muted); font: 500 12px var(--sans); }
@@ -275,18 +303,25 @@ textarea { resize: vertical; }
   .side ul { display: flex; gap: 6px; }
   .side li a { white-space: nowrap; gap: 8px; min-height: 44px; }
   .side li a[aria-current]::before { width: auto; height: 3px; right: 0; top: auto; }
-  .focus { grid-template-columns: minmax(0, 1fr); }
-  .focus__next { border-left: 0; border-top: 1px solid rgba(241, 242, 230, .28); }
-  .strip { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+  .hero { grid-template-columns: minmax(0, 1fr) clamp(180px, 30vw, 260px); column-gap: 24px; }
+  .ticket { left: auto; right: var(--p); }
   .side__card { margin-top: 8px; grid-template-columns: 1fr auto; align-items: center; }
   .grid-2, .grid-2--wide { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
   .fields, .langs-row { grid-template-columns: minmax(0, 1fr); }
-  .tiles { grid-template-columns: minmax(0, 1fr); }
-  .strip { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero__text { padding: var(--p) var(--p) 0; }
+  .hero__mark { right: -20%; }
+  .hero__arch { padding: 32px var(--p) 0; }
+  .hero__arch::before { inset: 20px calc(var(--p) - 12px) 0; }
+  .hero__photo { aspect-ratio: 5 / 4; }
+  .ticket { right: auto; left: 8px; bottom: 16px; max-width: calc(100% - 16px); }
+  .hero__go { flex: 1 1 100%; justify-content: center; }
+  .ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger__item:nth-child(odd) { border-left: 0; }
+  .ledger__item:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .arrivals li { flex-wrap: wrap; }
-  .dash-head__actions .btn { flex: 1; }
   .brand__text { display: none; }
   .top__tools .btn { padding-inline: 12px; }
   .data > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -303,8 +338,33 @@ textarea { resize: vertical; }
   :root:not([data-theme="light"]) .btn.theme-to-light { display: inline-flex; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .side li a, .tile, .focus__main, .focus__go { transition: background-color .25s, color .25s, border-color .25s; }
+  .btn, .side li a, .ledger__item, .hero__go, .hero__link { transition: background-color .25s, color .25s, border-color .25s; }
   .todo a .ico { transition: opacity .2s, transform .25s; }
+  /* The dashboard arrives in order: words, door, ticket, numbers, then the month draws itself. Transforms and clips only:
+     text never fades, so it is readable (and passes contrast checks) from the first frame. */
+  .hero__date, .hero__hello, .hero__line, .hero__actions, .ledger__item > * { animation: dash-rise .9s cubic-bezier(.2, .7, .1, 1) both; }
+  .hero__hello { animation-delay: .06s; } .hero__line { animation-delay: .14s; } .hero__actions { animation-delay: .22s; }
+  .ledger__item:nth-child(1) > * { animation-delay: .3s; } .ledger__item:nth-child(2) > * { animation-delay: .37s; }
+  .ledger__item:nth-child(3) > * { animation-delay: .44s; } .ledger__item:nth-child(4) > * { animation-delay: .51s; }
+  .hero__photo { animation: dash-door 1.2s cubic-bezier(.7, 0, .2, 1) .1s both; }
+  .hero__photo img { animation: dash-settle 1.8s cubic-bezier(.2, .7, .1, 1) .1s both; }
+  .ticket { animation: dash-ticket .8s cubic-bezier(.2, .9, .2, 1) .75s both; }
+  .hero__mark { animation: dash-mark 2.4s cubic-bezier(.2, .7, .1, 1) both; }
+  .tl__bar, .tl__start { transform-box: fill-box; transform-origin: left center; animation: dash-grow .9s cubic-bezier(.2, .7, .1, 1) .35s both; }
+  .timeline a:nth-of-type(2) rect { animation-delay: .43s; } .timeline a:nth-of-type(3) rect { animation-delay: .51s; }
+  .timeline a:nth-of-type(4) rect { animation-delay: .59s; } .timeline a:nth-of-type(n+5) rect { animation-delay: .67s; }
+  .chart__line { stroke-dasharray: 1; animation: dash-draw 1.4s cubic-bezier(.5, 0, .2, 1) .3s both; }
+  .chart__area { animation: dash-fade 1s ease 1s both; }
+  .chart__dot { transform-box: fill-box; transform-origin: center; animation: dash-pop .5s cubic-bezier(.2, 1.4, .4, 1) 1.1s both; }
+  @keyframes dash-rise { from { transform: translateY(22px); } }
+  @keyframes dash-door { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+  @keyframes dash-settle { from { transform: scale(1.18); } }
+  @keyframes dash-ticket { from { transform: translateY(40px) rotate(-4deg); clip-path: inset(0 0 100% 0); } to { clip-path: inset(-40px); } }
+  @keyframes dash-mark { from { transform: translateY(6%) rotate(-3deg); } }
+  @keyframes dash-grow { from { transform: scaleX(0); } }
+  @keyframes dash-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes dash-fade { from { opacity: 0; } }
+  @keyframes dash-pop { from { transform: scale(0); } }
 }
 
 /* ---------- calendar ---------- */

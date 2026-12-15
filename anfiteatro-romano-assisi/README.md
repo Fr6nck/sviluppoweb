@@ -82,11 +82,14 @@ practices); then the menu, the lightbox, the contact form, the booking request a
 
 ## Admin panel (`/admin`)
 
-**Dashboard (Bacheca).** Top to bottom in the order the owner needs it: what to do now (requests to read, next
-arrival), the month in three numbers with their trend, the next 30 days as a strip (requested = hatched,
-confirmed = solid, arrival = dot; from the site's own requests only), arrivals, the latest received, and
-"Da completare" grouped by the part of the site each value belongs to. The sidebar groups the sections
-(every day / the site / settings) with line icons from `admin_icon()` in `helpers.php`.
+**Dashboard (Bacheca).** Opens with a brick panel: greeting by time of day, the day in one sentence written
+from the real numbers, the photo of slot `home.hero` in an arch with the next arrival as a ticket, and four
+ledger figures (to read, stay requests, messages, nights requested) with their trend. Below: the next 30 days
+as a ribbon drawn on the server as SVG (`Dashboard::stays()`: one bar per stay from the site's own requests,
+requested = hatched, confirmed = solid; scrolls sideways on phones), arrivals, a line chart of what came in,
+the latest received, and "Da completare" grouped by the part of the site each value belongs to. Entrance
+motion is transform/clip only (text never fades) and is off under reduced motion. The sidebar groups the
+sections (every day / the site / settings) with line icons from `admin_icon()` in `helpers.php`.
 
 Two separate accounts, created once with a code set in `.env` (remove the code afterwards):
 
