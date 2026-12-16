@@ -118,15 +118,17 @@
         tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
         tabs[i].tabIndex = on ? 0 : -1;
         if (views[i]) views[i].classList.toggle('is-active', on);
-        if (navs[i]) navs[i].classList.toggle('is-on', on);
       }
+      var nv = views[cur] ? parseInt(views[cur].getAttribute('data-nav'), 10) : -1;
+      for (var j = 0; j < navs.length; j++) navs[j].classList.toggle('is-on', j === nv);
+      var row = tabs[cur].parentNode;
+      if (row.scrollWidth > row.clientWidth) row.scrollLeft = tabs[cur].offsetLeft - row.offsetLeft - 16;
       if (focus) tabs[cur].focus();
     }
     function hold() { pn.classList.add('is-held'); pn.classList.remove('is-playing'); }
     for (var i = 0; i < tabs.length; i++) {
       (function (i) {
         tabs[i].addEventListener('click', function () { hold(); show(i); });
-        if (navs[i]) navs[i].addEventListener('click', function () { hold(); show(i); });
       })(i);
     }
     pn.querySelector('.pn__tabs').addEventListener('keydown', function (ev) {

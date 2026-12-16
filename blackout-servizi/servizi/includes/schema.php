@@ -70,36 +70,27 @@ function content_schema(): array
             $t('owns_intro', 'Frase sopra i punti'),
             $st('owns', 'Punti', 'Punto'),
         ]],
-        ['key' => 'sistema', 'title' => 'Il sistema al lavoro', 'desc' => 'I quattro agenti con i contatori', 'anchor' => 'sistema', 'fields' => [
+        ['key' => 'sistema', 'title' => 'Il sistema al lavoro', 'desc' => 'Gli agenti e le loro schermate', 'anchor' => 'sistema', 'fields' => [
             $t('label', 'Etichetta'),
             $r('title', 'Titolo'),
             $ta('lead', 'Testo'),
             $im('bg', 'Immagine di sfondo', 'Viene scurita da una sfumatura.'),
-            $ls('stations', 'Agenti', 'Agente', 'title', [
-                $t('label', 'Nome dell’agente'),
-                $t('title', 'Titolo'),
+            $ls('agents', 'Voci accanto alla finestra', 'Voce', 'title', [
+                $t('label', 'Chi lavora'),
+                $t('title', 'Cosa fa'),
                 $ta('desc', 'Descrizione'),
-                ['k' => 'start', 'type' => 'number', 'label' => 'Numero di partenza', 'min' => 0, 'max' => 999999, 'step' => 1],
-                ['k' => 'step', 'type' => 'number', 'label' => 'Aumento ogni 2,6 secondi', 'min' => 0, 'max' => 1000, 'step' => 0.5, 'help' => '0,5 = sale di 1 ogni due scatti.'],
-                $t('unit', 'Testo accanto al numero'),
             ], ['fixed' => true]),
-            $ta('note', 'Nota sotto gli agenti'),
+            $ls('roles', 'Chi fa cosa', 'Ruolo', 'title', [
+                $t('title', 'Chi'),
+                $ta('text', 'Cosa fa'),
+            ], ['fixed' => true]),
+            $ta('note', 'Nota sotto la finestra', 'Le schermate sono un esempio fisso: da qui si cambiano solo i testi accanto.'),
         ]],
-        ['key' => 'pannello', 'title' => 'Pannello cliente', 'desc' => 'La dimostrazione animata del pannello', 'anchor' => 'pannello', 'fields' => [
+        ['key' => 'servizi', 'title' => 'Scenari', 'desc' => 'Le righe apribili', 'anchor' => 'servizi', 'fields' => [
             $t('label', 'Etichetta'),
             $r('title', 'Titolo'),
             $ta('lead', 'Testo'),
-            $ls('points', 'Voci accanto al pannello', 'Voce', 'title', [
-                $t('title', 'Titolo'),
-                $ta('text', 'Testo'),
-            ], ['fixed' => true]),
-            $ta('note', 'Nota sotto il pannello', 'Le schermate sono un esempio fisso: da qui si cambiano solo i testi accanto.'),
-        ]],
-        ['key' => 'servizi', 'title' => 'Servizi', 'desc' => 'Le righe apribili', 'anchor' => 'servizi', 'fields' => [
-            $t('label', 'Etichetta'),
-            $r('title', 'Titolo'),
-            $ta('lead', 'Testo'),
-            $ls('pillars', 'Servizi', 'Servizio', 'title', [
+            $ls('pillars', 'Scenari', 'Scenario', 'title', [
                 $t('title', 'Titolo'),
                 $t('subtitle', 'Sottotitolo'),
                 $ta('desc', 'Descrizione'),
