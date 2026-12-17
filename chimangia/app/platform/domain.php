@@ -366,9 +366,10 @@ function menu_blank(array $venue): array
     // Come bevande e voci finali: i piatti del listino delle sezioni «in ogni menù» entrano già, poi si tolgono quelli che mancano.
     $courses = [];
     $defs = venue_courses($venue);
+    $priced = $s['price_mode'] === 'piatto';      // senza prezzi i piatti entrano senza importo
     foreach (venue_course_keys($venue) as $k) {
-        $courses[$k] = $s['price_mode'] === 'piatto' && !empty($defs[$k]['auto'])
-            ? array_map(static fn ($x) => ['id' => (string) ($x['id'] ?? substr(bin2hex(random_bytes(5)), 0, 8)), 'name' => (string) $x['name'], 'price' => max(0, (float) ($x['price'] ?? 0)), 'allergens' => array_values((array) ($x['allergens'] ?? []))], $defs[$k]['items'])
+        $courses[$k] = venue_uses_listino($venue) && !empty($defs[$k]['auto'])
+            ? array_map(static fn ($x) => ['id' => (string) ($x['id'] ?? substr(bin2hex(random_bytes(5)), 0, 8)), 'name' => (string) $x['name'], 'price' => $priced ? max(0, (float) ($x['price'] ?? 0)) : 0, 'allergens' => array_values((array) ($x['allergens'] ?? []))], $defs[$k]['items'])
             : [];
     }
     return [
@@ -793,13 +794,19 @@ function venue_courses(array $venue): array
     return $cache[$ck] = $out;
 }
 
+/** Il locale usa il listino a categorie? Con il prezzo per piatto e senza prezzi sì; con le formule no (le formule contano primo, secondo e contorno). */
+function venue_uses_listino(array $venue): bool
+{
+    return in_array((string) $venue['settings']['price_mode'], ['piatto', 'nessuno'], true);
+}
+
 /**
- * Portate che si compongono nei menù. Con il prezzo per piatto: tutte le sezioni del listino (antipasti e quelle del locale comprese);
- * con le formule o senza prezzi restano primo, secondo e contorno, come prima.
+ * Portate che si compongono nei menù. Con il prezzo per piatto o senza prezzi: tutte le categorie del listino
+ * (antipasti e quelle del locale comprese); con le formule restano primo, secondo e contorno, come prima.
  */
 function venue_course_keys(array $venue): array
 {
-    return (string) $venue['settings']['price_mode'] === 'piatto' ? array_keys(venue_courses($venue)) : array_keys(PF_COURSES);
+    return venue_uses_listino($venue) ? array_keys(venue_courses($venue)) : array_keys(PF_COURSES);
 }
 
 /** Nome di una portata: dal listino del locale, altrimenti dal menù (sezione poi tolta), altrimenti la chiave. */

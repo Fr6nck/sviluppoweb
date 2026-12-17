@@ -125,7 +125,7 @@ Sul sito, *Accedi* e *Prova gratis* nell'intestazione portano a queste pagine; i
 | **Menù e pasti** | Composizione del menù con allergeni e suggerimenti dei piatti già usati, orario limite, bozza, pubblicazione, copia da un menù qualsiasi. *La settimana*: i quattordici pasti in una griglia, un menù copiato su più giorni, tutte le bozze pubblicate insieme. | menù |
 | **Prospetti e stampe** | Foglio cucina e camere della settimana, pronti per la stampa o il PDF. | stampe |
 | **Riepilogo mensile** | Pasti, notti e importi per società, compresi i coperti senza registrazione; CSV per Excel. | prezzi |
-| **Impostazioni** | Dati del locale, pasti serviti, orari limite (anche del giorno prima), posti massimi, chiusure straordinarie per data, promemoria, giorni di chiusura, prezzi e formule, listino del prezzo per piatto, diete, messaggi. | impostazioni |
+| **Impostazioni** | Dati del locale, pasti serviti, orari limite (anche del giorno prima), posti massimi, chiusure straordinarie per data, promemoria, giorni di chiusura, prezzi e formule, piatti per categoria, diete, messaggi. | impostazioni |
 | **Registro attività** | Chi ha fatto cosa nel locale, a pagine, con ricerca. | staff |
 | **Staff e permessi** | Accessi di reception e cucina, ruoli, collegamento per la password. Il titolare regola da qui cosa può fare ogni ruolo. | staff |
 | **Abbonamento** | Stato della prova o del piano, scadenza, clienti del mese, richiesta di attivazione o di rinnovo (resta salvata e se ne vede lo stato). | titolare |
@@ -140,11 +140,12 @@ Nel *Profilo* ognuno dello staff può chiedere un'email quando arrivano registra
 - **Correzione dei pasti passati:** dalla scheda dell'ospite, parte *Storico*, chi vede prezzi e riepiloghi aggiunge un pasto consumato senza prenotare o toglie quello di chi non è venuto, nel mese in corso e in quello prima. Ogni correzione resta nel registro.
 - **Promemoria:** un'ora prima dell'orario limite (o mezz'ora, due, tre ore; si può spegnere) chi ha prenotato e non ha scelto riceve un avviso. Una volta sola per menù, e niente promemoria se il menù è uscito da poco.
 
-#### Listino e note in cucina (dalla 5.4.2)
-- **Listino del prezzo per piatto** (*Impostazioni → Prezzi → Prezzo per piatto*): oltre a *Da bere* e *Per finire* ci sono **Antipasti, Primi, Secondi e Contorni**, ognuna con i suoi piatti, il prezzo e gli allergeni. Con *Aggiungi una sezione* si creano sezioni del locale (Pizze, Panini, Insalatone…), che si rinominano e si tolgono.
-  - Ogni sezione diventa una portata del menù, nell'ordine del listino: l'ospite ne sceglie un piatto (o nessuno) e il prezzo entra nel conto del pasto. In cucina, sul foglio stampato e nella settimana ogni sezione ha il suo nome.
-  - **In ogni menù nuovo** (acceso di serie): i piatti della sezione entrano già quando componi un menù, come le bevande, e togli quelli che quel giorno mancano. Spento: la sezione resta un listino, e i suoi piatti con il prezzo compaiono tra i suggerimenti mentre scrivi.
-  - Una sezione tolta non sparisce dai menù che la usavano già. Con le formule o senza prezzi le portate restano primo, secondo e contorno.
+#### Piatti per categoria e note in cucina (dalla 5.4.2)
+- **Piatti per categoria** (*Impostazioni → Prezzi*, con *Prezzo per piatto* e con *Nessun prezzo*): oltre a *Da bere* e *Per finire* ci sono **Antipasti, Primi, Secondi e Contorni**, ognuna con il tasto *Aggiungi* per i piatti (nome, allergeni e, con il prezzo per piatto, il prezzo). Con *Aggiungi una categoria* se ne crea una del locale, che non rientra in quelle già pronte (Pizze, Panini, Insalatone, Piatti unici…); si rinomina e si toglie.
+  - Ogni categoria diventa una portata del menù, nell'ordine dell'elenco: l'ospite ne sceglie un piatto (o nessuno) e, con il prezzo per piatto, il prezzo entra nel conto del pasto. In cucina, sul foglio stampato e nella settimana ogni categoria ha il suo nome.
+  - **In ogni menù nuovo** (acceso di serie): i piatti della categoria entrano già quando componi un menù, come le bevande, e togli quelli che quel giorno mancano. Spento: i suoi piatti compaiono tra i suggerimenti mentre scrivi.
+  - Con *Nessun prezzo* i campi del prezzo (anche di bevande e voci finali) non si vedono, ma i valori già scritti restano salvati per quando si torna al prezzo per piatto.
+  - Una categoria tolta non sparisce dai menù che la usavano già. Con le *formule* le portate restano primo, secondo e contorno, perché le formule contano quelle.
 - **Note degli ospiti in cucina:** nel riquadro *Piatti da preparare*, sotto ogni piatto, chi l'ha scelto con le sue diete, le esigenze scritte dall'ospite, la nota della reception e la variante. Chi non ha ancora scelto finisce in *Altre note*; se il menù non è ancora pubblicato le note compaiono in *Note per la cucina*. Carattere piccolo, vanno a capo anche sul telefono. Diete e note le vede chi ha il permesso *note* (come sul foglio stampato), le varianti tutti.
 
 #### Area ospiti (`/ospiti/`)
@@ -235,7 +236,7 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
 
-La 5.4.2 non cambia il database: il listino sta nelle impostazioni di ogni locale e parte vuoto. I menù già composti restano come sono.
+La 5.4.2 e la 5.4.3 non cambiano il database: i piatti per categoria stanno nelle impostazioni di ogni locale e partono vuoti. I menù già composti restano come sono. Dalla 5.4.3 le categorie valgono anche senza prezzi: un locale con *Nessun prezzo* trova Antipasti e le sue categorie nel menù da comporre.
 
 La 5.4.1 è un aggiornamento di sicurezza, senza tabelle nuove (vedi *Sicurezza*). Chi è collegato resta dentro; da quel momento cambiare una password chiude le altre sessioni. L'amministratore del sito non vede più le impostazioni della posta: le cambia il Fornitore. Le password provvisorie degli ospiti diventano di 8 caratteri e il download delle password importate parte da un pulsante.
 

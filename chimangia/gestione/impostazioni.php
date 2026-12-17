@@ -151,7 +151,7 @@ if (is_post()) {
 $pricedRow = static function (string $key, array $it = []): string {
     return '<div class="opt-row" data-row><input type="hidden" name="' . $key . '[id][]" value="' . e((string) ($it['id'] ?? '')) . '">'
         . '<input type="text" name="' . $key . '[label][]" value="' . e((string) ($it['label'] ?? '')) . '" maxlength="60" aria-label="Nome" placeholder="Nome">'
-        . '<input type="text" inputmode="decimal" name="' . $key . '[price][]" value="' . ((float) ($it['price'] ?? 0) > 0 ? e(number_format((float) $it['price'], 2, ',', '')) : '') . '" aria-label="Prezzo in euro" placeholder="Prezzo €">'
+        . '<input type="text" inputmode="decimal" class="lp-price" name="' . $key . '[price][]" value="' . ((float) ($it['price'] ?? 0) > 0 ? e(number_format((float) $it['price'], 2, ',', '')) : '') . '" aria-label="Prezzo in euro" placeholder="Prezzo €">'
         . '<button type="button" class="round" data-remove-row aria-label="Togli">' . icon('trash', 18) . '</button></div>';
 };
 /** Un piatto del listino: nome, prezzo, cestino e, sotto, gli allergeni (come nel menù). */
@@ -159,24 +159,24 @@ $courseRow = static function (string $key, string $label, array $it = []): strin
     $n = 'sez[' . $key . ']';
     return '<div class="dish-row" data-row><input type="hidden" name="' . $n . '[id][]" value="' . e((string) ($it['id'] ?? '')) . '">'
         . '<input type="text" name="' . $n . '[name][]" value="' . e((string) ($it['name'] ?? '')) . '" maxlength="120" aria-label="' . e($label) . ': nome del piatto" placeholder="Nome del piatto">'
-        . '<input type="text" inputmode="decimal" name="' . $n . '[price][]" value="' . ((float) ($it['price'] ?? 0) > 0 ? e(number_format((float) $it['price'], 2, ',', '')) : '') . '" aria-label="' . e($label) . ': prezzo in euro" placeholder="Prezzo €">'
+        . '<input type="text" inputmode="decimal" class="lp-price" name="' . $n . '[price][]" value="' . ((float) ($it['price'] ?? 0) > 0 ? e(number_format((float) $it['price'], 2, ',', '')) : '') . '" aria-label="' . e($label) . ': prezzo in euro" placeholder="Prezzo €">'
         . '<button type="button" class="round" data-remove-row aria-label="Togli questo piatto">' . icon('trash', 18) . '</button>'
         . '<input type="text" class="dish-allergens" name="' . $n . '[allergens][]" value="' . e(implode(', ', (array) ($it['allergens'] ?? []))) . '" maxlength="200" aria-label="' . e($label) . ': allergeni" placeholder="Allergeni, es. glutine, latte" list="dl-allergeni"></div>';
 };
-/** Una sezione del listino. Quelle aggiunte dal locale hanno il nome da scrivere e si possono togliere. */
+/** Una categoria del listino. Quelle aggiunte dal locale hanno il nome da scrivere e si possono togliere. */
 $courseBlock = static function (string $key, array $c) use ($courseRow): string {
     $label = (string) ($c['label'] ?? '');
     $custom = !isset(PF_COURSE_BUILTIN[$key]);
     $h = '<div class="stack-s course-block"' . ($custom ? ' data-row' : '') . '><input type="hidden" name="sez_keys[]" value="' . e($key) . '">'
         . ($custom
-            ? '<div class="course-head"><label class="sr-only" for="sez-' . e($key) . '">Nome della sezione</label><input type="text" id="sez-' . e($key) . '" name="sez[' . e($key) . '][label]" value="' . e($label) . '" maxlength="40" placeholder="Nome della sezione, es. Pizze" required>'
-                . '<button type="button" class="btn btn-small btn-line" data-remove-row>' . icon('trash', 16) . 'Togli la sezione</button></div>'
+            ? '<div class="course-head"><label class="sr-only" for="sez-' . e($key) . '">Nome della categoria</label><input type="text" id="sez-' . e($key) . '" name="sez[' . e($key) . '][label]" value="' . e($label) . '" maxlength="40" placeholder="Nome della categoria, es. Pizze" required>'
+                . '<button type="button" class="btn btn-small btn-line" data-remove-row>' . icon('trash', 16) . 'Togli la categoria</button></div>'
             : '<span class="label">' . e($label) . '</span>')
         . '<div class="dish-rows" id="righe-sez-' . e($key) . '">';
     foreach ((array) ($c['items'] ?? []) as $it) {
-        $h .= $courseRow($key, $label ?: 'Sezione', $it);
+        $h .= $courseRow($key, $label ?: 'Categoria', $it);
     }
-    return $h . '</div><template id="tpl-sez-' . e($key) . '">' . $courseRow($key, $label ?: 'Sezione') . '</template>'
+    return $h . '</div><template id="tpl-sez-' . e($key) . '">' . $courseRow($key, $label ?: 'Categoria') . '</template>'
         . '<div><button type="button" class="btn btn-small btn-line" data-add-row="tpl-sez-' . e($key) . '" data-into="righe-sez-' . e($key) . '">' . icon('plus', 16) . 'Aggiungi</button></div>'
         . ui_check('sez[' . $key . '][auto]', 'In ogni menù nuovo', (bool) ($c['auto'] ?? true)) . '</div>';
 };
@@ -232,22 +232,24 @@ if (isset($modes['formule'])) {
     }
     echo '</div><template id="tpl-formula">' . $formulaRow() . '</template><div><button type="button" class="btn btn-small btn-line" data-add-row="tpl-formula" data-into="righe-formule">' . icon('plus', 16) . 'Aggiungi una formula</button></div></div>';
 }
-// Listino del prezzo per piatto: antipasti, primi, secondi, contorni e le sezioni aggiunte dal locale.
-echo '<div class="stack-s" id="listino" data-toggle-for="price_mode" data-toggle-value="piatto">'
-    . '<p class="hint">Il listino: i piatti di ogni sezione con il loro prezzo. Le sezioni con «In ogni menù nuovo» entrano già quando componi un menù (togli i piatti che quel giorno mancano); le altre le trovi tra i suggerimenti mentre scrivi il nome del piatto. Pasto per pasto puoi sempre cambiare piatti e prezzi.' . (feature('prezzi', $v) ? ' Nel menù decidi se mostrare i prezzi agli ospiti.' : '') . '</p>'
+// Listino a categorie, con il prezzo per piatto e senza prezzi: antipasti, primi, secondi, contorni e le categorie aggiunte dal locale.
+// Senza prezzi i campi del prezzo spariscono (data-mode, vedi app.js) ma i valori restano, per quando si torna al prezzo per piatto.
+echo '<div class="stack-s" id="listino" data-toggle-for="price_mode" data-toggle-value="piatto nessuno">'
+    . '<span class="label">I piatti, per categoria</span>'
+    . '<p class="hint">Le categorie con «In ogni menù nuovo» entrano già quando componi un menù (togli i piatti che quel giorno mancano); le altre le trovi tra i suggerimenti mentre scrivi il nome del piatto. Pasto per pasto puoi sempre cambiare i piatti.' . (feature('prezzi', $v) ? ' Con il prezzo per piatto, nel menù decidi se mostrare i prezzi agli ospiti.' : '') . '</p>'
     . '<datalist id="dl-allergeni">' . implode('', array_map(static fn ($a) => '<option value="' . e($a) . '">', PF_ALLERGENS)) . '</datalist>'
     . '<div class="grid-even course-grid" id="sezioni">';
 foreach (venue_courses($v) as $key => $c) {
     echo $courseBlock((string) $key, $c);
 }
 echo '</div><template id="tpl-sezione">' . $courseBlock('xnuovo0', ['label' => '', 'items' => [[]], 'auto' => true]) . '</template>'
-    . '<div><button type="button" class="btn btn-small btn-dark" data-add-section="tpl-sezione" data-into="sezioni">' . icon('plus', 16) . 'Aggiungi una sezione</button></div>'
-    . '<p class="hint">Per esempio Pizze, Panini, Insalatone. Ogni sezione diventa una portata del menù: l\'ospite ne sceglie un piatto.</p></div>'
-    . '<div class="grid-even"><div class="stack-s"><span class="label">Da bere</span><div class="dish-rows" id="righe-bere">';
+    . '<div><button type="button" class="btn btn-small btn-dark" data-add-section="tpl-sezione" data-into="sezioni">' . icon('plus', 16) . 'Aggiungi una categoria</button></div>'
+    . '<p class="hint">Una categoria tua, oltre a quelle già pronte: per esempio Pizze, Panini, Insalatone, Piatti unici. Ogni categoria diventa una portata del menù: l\'ospite ne sceglie un piatto.</p></div>'
+    . '<div class="grid-even" data-toggle-for="price_mode" data-toggle-value="formule piatto nessuno"><div class="stack-s"><span class="label">Da bere</span><div class="dish-rows" id="righe-bere">';
 foreach ((array) $s['drinks'] as $it) {
     echo $pricedRow('drink', $it);
 }
-echo '</div><template id="tpl-bere">' . $pricedRow('drink') . '</template><div><button type="button" class="btn btn-small btn-line" data-add-row="tpl-bere" data-into="righe-bere">' . icon('plus', 16) . 'Aggiungi</button></div><p class="hint">Senza prezzo = compresa.</p></div>'
+echo '</div><template id="tpl-bere">' . $pricedRow('drink') . '</template><div><button type="button" class="btn btn-small btn-line" data-add-row="tpl-bere" data-into="righe-bere">' . icon('plus', 16) . 'Aggiungi</button></div><p class="hint lp-price">Senza prezzo = compresa.</p></div>'
     . '<div class="stack-s"><span class="label">Per finire</span><div class="dish-rows" id="righe-fine">';
 foreach ((array) $s['extras'] as $it) {
     echo $pricedRow('extra', $it);

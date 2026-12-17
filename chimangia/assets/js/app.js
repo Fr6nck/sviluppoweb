@@ -386,7 +386,9 @@
     var value = box.getAttribute('data-toggle-value');
     var sync = function () {
       var el = $('[name="' + name + '"]:checked') || $('select[name="' + name + '"]') || $('input[type="hidden"][name="' + name + '"]');
-      box.hidden = !el || el.value !== value;
+      // Più valori separati da spazi: il blocco si vede con ognuno di essi; data-mode dice quale è scelto (per lo stile).
+      box.hidden = !el || value.split(/\s+/).indexOf(el.value) < 0;
+      box.setAttribute('data-mode', el ? el.value : '');
     };
     d.addEventListener('change', function (e) { if (e.target && e.target.name === name) { sync(); } });
     sync();

@@ -244,8 +244,8 @@ $lists = '<datalist id="dl-allergeni">' . implode('', array_map(static fn ($a) =
 foreach ($editKeys as $course) {
     // Prima i piatti del listino, con il loro prezzo; poi quelli usati nei menù passati.
     $items = [];
-    foreach ($dishPrices ? ($defs[$course]['items'] ?? []) : [] as $x) {
-        $items[(string) $x['name']] = [(float) ($x['price'] ?? 0), (array) ($x['allergens'] ?? [])];
+    foreach (venue_uses_listino($v) ? ($defs[$course]['items'] ?? []) : [] as $x) {
+        $items[(string) $x['name']] = [$dishPrices ? (float) ($x['price'] ?? 0) : 0.0, (array) ($x['allergens'] ?? [])];
     }
     $items += $used[$course] ?? [];
     $lists .= '<datalist id="dl-' . $course . '">';
