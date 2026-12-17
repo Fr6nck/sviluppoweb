@@ -386,7 +386,7 @@ function schema_statements(string $prefix): array
  * se durante un aggiornamento i file arrivano a metà (bootstrap.php nuovo, schema.php ancora vecchio),
  * il database non viene segnato con una versione di cui non ha ancora i passi.
  */
-const CM_SCHEMA_VERSION = '5.4.3';      // 5.4.3: nessuna tabella nuova (categorie del listino anche senza prezzi)
+const CM_SCHEMA_VERSION = '5.4.4';      // 5.4.4: nessuna tabella nuova (messaggio WhatsApp del menù)
 
 function cm_migrate(): void
 {

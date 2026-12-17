@@ -44,7 +44,7 @@ if (!$me) {
             unset($_SESSION['guest_choices'], $_SESSION['guest_choices_at']);
             if (csrf_valid() && $fresh && isset($allowed[$pick])) {
                 guest_session_open($pick, (string) $allowed[$pick]);
-                redirect('index.php');
+                redirect(g_after_login());
             }
             $error = 'La scelta è scaduta. Accedi di nuovo con cellulare e password.';
         } elseif (is_post()) {
@@ -57,7 +57,7 @@ if (!$me) {
                     $error = $err;
                 } elseif (count($found) === 1) {
                     guest_session_open($found[0]['guest_id'], (string) $found[0]['venue']['slug']);
-                    redirect('index.php');
+                    redirect(g_after_login());
                 } else {
                     $choices = $found;
                     $_SESSION['guest_choices'] = array_combine(array_column($choices, 'guest_id'), array_map(static fn ($c) => (string) $c['venue']['slug'], $choices));
@@ -119,7 +119,7 @@ if (!$me) {
         } else {
             $error = (string) guest_login($venue, $phone, (string) ($_POST['password'] ?? ''));
             if ($error === '') {
-                redirect('index.php');
+                redirect(g_after_login());
             }
         }
     }

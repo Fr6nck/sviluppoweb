@@ -11,15 +11,47 @@ function wa_key(int $bookingId): string
 }
 
 /** Testo dell'avviso WhatsApp per un pasto, dal modello nelle impostazioni. */
-function wa_message(array $venue, string $day, string $meal): string
+function wa_message(array $venue, string $day, string $meal, ?string $dishes = null): string
 {
-    return strtr((string) $venue['settings']['wa_text'], [
+    if ($dishes === null) {
+        $m = str_contains((string) $venue['settings']['wa_text'], '{piatti}') ? menu_get((int) $venue['id'], $day, $meal) : null;
+        $dishes = $m ? wa_dishes($venue, $m) : '';
+    }
+    return trim(strtr((string) $venue['settings']['wa_text'], [
         '{pasto}' => $meal === 'pranzo' ? 'del pranzo' : 'della cena',
         '{giorno}' => day_it($day, 'rel'),
         '{orario}' => cutoff_hm($venue, $day, $meal),
-        '{link}' => guest_link($venue),
+        '{link}' => guest_menu_link($venue, $day, $meal),      // porta dritto al menù di quel pasto
         '{locale}' => (string) $venue['name'],
-    ]);
+        '{piatti}' => $dishes,
+    ]));
+}
+
+/** I piatti del menù, una categoria per riga: «Primi: Risotto ai funghi, Penne all'arrabbiata». Vuoto per il menù in foto. */
+function wa_dishes(array $venue, array $menu): string
+{
+    if ($menu['mode'] !== 'scelta') {
+        return '';
+    }
+    $lines = [];
+    foreach (menu_courses($menu) as $k) {
+        $lines[] = course_label($venue, $menu, $k) . ': ' . implode(', ', array_map(static fn ($d) => (string) $d['name'], $menu['data']['courses'][$k]));
+    }
+    return implode("\n", $lines);
+}
+
+/**
+ * Messaggio da mandare a tutti i clienti quando il menù esce: il testo delle impostazioni («Avviso menù su WhatsApp»)
+ * con il collegamento al menù e, se il testo non li cita già con {piatti}, i piatti in fondo.
+ */
+function wa_menu_message(array $venue, array $menu): string
+{
+    $dishes = wa_dishes($venue, $menu);
+    $text = wa_message($venue, (string) $menu['day'], (string) $menu['meal'], $dishes);
+    if ($dishes !== '' && !str_contains((string) $venue['settings']['wa_text'], '{piatti}')) {
+        $text .= "\n\n" . $dishes;
+    }
+    return $text;
 }
 
 /** Registrazioni in attesa, con il riepilogo di notti e pasti richiesti e l'eventuale società simile. */

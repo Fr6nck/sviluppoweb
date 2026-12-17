@@ -60,7 +60,7 @@ if (is_post()) {
             guest_session_open((int) $id, (string) $venue['slug']);
             $name = trim($d['first_name'] . ' ' . $d['last_name']);
             pf_event((int) $venue['id'], 'ospite_registrato', $name . ($d['company'] !== '' ? ' · ' . $d['company'] : ''), 'ospite', (int) $id, $name);
-            redirect('pasti.php?benvenuto=1');
+            redirect(g_after_login('pasti.php?benvenuto=1'));      // arrivato dal menù su WhatsApp: torna al menù per prenotare
         }
     }
 }

@@ -191,6 +191,18 @@
     el.addEventListener('change', function () { if (el.form) { el.form.submit(); } });
   });
 
+  /* ---------- Messaggio WhatsApp modificabile: i collegamenti seguono il testo ---------- */
+  $$('[data-wa-text]').forEach(function (area) {
+    var box = area.closest('.card') || d;
+    var sync = function () {
+      $$('[data-wa-link]', box).forEach(function (a) {
+        a.setAttribute('href', a.getAttribute('data-wa-link') + encodeURIComponent(area.value));
+      });
+    };
+    area.addEventListener('input', sync);
+    sync();
+  });
+
   /* ---------- Copia negli appunti ---------- */
   $$('[data-copy]').forEach(function (btn) {
     btn.addEventListener('click', function () {

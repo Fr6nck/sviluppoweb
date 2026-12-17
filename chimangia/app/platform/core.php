@@ -201,7 +201,7 @@ function pf_features(): array
         'riepilogo' => ['Riepilogo mensile per società', "Visibile solo all'amministrazione", true],
         'notifiche' => ["Avvisi nell'area ospiti", 'Campanella con le novità del locale', true],
         'email' => ['Avvisi via email', 'Conferme e recupero password', true],
-        'whatsapp' => ['Messaggi WhatsApp pronti', 'Invio a mano al singolo ospite', true],
+        'whatsapp' => ['Messaggi WhatsApp pronti', 'Ai clienti quando esce il menù e al singolo ospite', true],
     ];
 }
 
@@ -292,7 +292,7 @@ function pf_default_settings(): array
         'auto_confirm' => false,             // gli ospiti nuovi vanno confermati dalla reception
         'auto_cancel' => true,               // chi non risponde entro l'orario viene disdetto
         'welcome' => '',
-        'wa_text' => 'Ciao! È pronto il menù {pasto} di {giorno}. Guardalo e rispondi entro le {orario}: {link}',
+        'wa_text' => 'Ciao! È pronto il menù {pasto} di {giorno}. Guardalo, scegli e prenota entro le {orario}: {link}',
     ];
 }
 
@@ -443,6 +443,12 @@ function venue_patch(int $id, string $col, array $values): void
 function guest_link(array $venue): string
 {
     return site_url('ospiti/?l=' . $venue['slug']);
+}
+
+/** Collegamento diretto al menù di un pasto: chi non è dentro passa dall'accesso (o dalla registrazione) e poi ci arriva. */
+function guest_menu_link(array $venue, string $day, string $meal): string
+{
+    return site_url('ospiti/menu.php?l=' . rawurlencode((string) $venue['slug']) . '&g=' . $day . '&p=' . $meal);
 }
 
 /** Il locale della richiesta in corso (staff o ospite). */
@@ -615,9 +621,24 @@ function guest_current(): ?array
 function guest_require(): array
 {
     $me = guest_current();
+    // Collegamento con il codice del locale (?l=): dopo l'accesso si torna alla pagina chiesta, senza il codice.
+    $asked = mb_strtolower(get_param('l'));
+    $back = static function (): void {
+        $q = $_GET;
+        unset($q['l']);
+        $to = pf_script() . ($q ? '?' . http_build_query($q) : '');
+        if (preg_match('/^[a-z]+\.php(\?[A-Za-z0-9_=&.-]*)?$/', $to)) {
+            $_SESSION['g_after'] = $to;
+        }
+    };
     if (!$me) {
-        $slug = (string) ($_SESSION['venue_slug'] ?? '');
+        $back();
+        $slug = $asked !== '' ? $asked : (string) ($_SESSION['venue_slug'] ?? '');
         redirect('index.php' . ($slug !== '' ? '?l=' . rawurlencode($slug) : ''));
+    }
+    if ($asked !== '' && $asked !== (string) $me['venue']['slug'] && venue_by_slug($asked)) {
+        $back();
+        redirect('index.php?l=' . rawurlencode($asked));      // l'ingresso chiede se cambiare locale
     }
     if (!venue_live($me['venue'])) {
         ui_die('Prenotazioni sospese', 'Al momento le prenotazioni di ' . $me['venue']['name'] . ' non sono attive. Per pranzo e cena rivolgiti direttamente al locale.');
@@ -697,13 +718,14 @@ function guest_session_open(int $guestId, string $slug): void
     session_regenerate_id(true);
     $flash = $_SESSION['flash'] ?? [];
     $hash = (string) q_value('SELECT password_hash FROM ' . t('guests') . ' WHERE id = ?', [$guestId]);
-    $_SESSION = ['guest_id' => $guestId, 'venue_slug' => $slug, 'pw' => pw_mark($hash), 'csrf' => random_token(), 'flash' => $flash];
+    $after = $_SESSION['g_after'] ?? null;       // la pagina da aprire dopo l'accesso (es. il menù arrivato su WhatsApp)
+    $_SESSION = ['guest_id' => $guestId, 'venue_slug' => $slug, 'pw' => pw_mark($hash), 'csrf' => random_token(), 'flash' => $flash] + ($after !== null ? ['g_after' => $after] : []);
     q('UPDATE ' . t('guests') . ' SET last_login_at = ? WHERE id = ?', [now(), $guestId]);
 }
 
 function guest_logout(): void
 {
-    $keep = ['flash' => $_SESSION['flash'] ?? [], 'venue_slug' => $_SESSION['venue_slug'] ?? ''];
+    $keep = ['flash' => $_SESSION['flash'] ?? [], 'venue_slug' => $_SESSION['venue_slug'] ?? ''] + (isset($_SESSION['g_after']) ? ['g_after' => $_SESSION['g_after']] : []);
     $_SESSION = [];
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);

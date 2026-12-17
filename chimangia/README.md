@@ -140,6 +140,14 @@ Nel *Profilo* ognuno dello staff può chiedere un'email quando arrivano registra
 - **Correzione dei pasti passati:** dalla scheda dell'ospite, parte *Storico*, chi vede prezzi e riepiloghi aggiunge un pasto consumato senza prenotare o toglie quello di chi non è venuto, nel mese in corso e in quello prima. Ogni correzione resta nel registro.
 - **Promemoria:** un'ora prima dell'orario limite (o mezz'ora, due, tre ore; si può spegnere) chi ha prenotato e non ha scelto riceve un avviso. Una volta sola per menù, e niente promemoria se il menù è uscito da poco.
 
+#### Messaggio WhatsApp ai clienti (dalla 5.4.4)
+Quando il menù è pubblicato, in *Menù e pasti* compare **Avvisa i clienti su WhatsApp**: un messaggio già pronto con il pasto, l'orario limite, i piatti e il **collegamento al menù di quel pasto**.
+- **Apri WhatsApp Desktop** apre l'app di WhatsApp (sul computer o sul telefono) con il messaggio già scritto: scegli tu a chi mandarlo, un gruppo, una lista broadcast o le singole chat. **WhatsApp Web** fa lo stesso nel browser.
+- **Copia il messaggio** lo mette negli appunti, per incollarlo dove vuoi.
+- Il testo si può cambiare prima di mandarlo; parte da *Avviso menù su WhatsApp* nelle impostazioni, che ora ha anche `{piatti}` (se manca, i piatti vanno in fondo al messaggio).
+- Il collegamento apre il menù: chi è già dentro lo vede subito, chi non lo è passa dall'accesso del locale (o dalla registrazione, se è nuovo) e poi ci arriva, sceglie i piatti e prenota. Anche il messaggio WhatsApp al singolo ospite, in *Oggi*, ora porta dritto al menù.
+- Il riquadro c'è se il fornitore ha lasciato attiva la funzione *Messaggi WhatsApp pronti*. ChiMangia non manda niente da solo: il messaggio parte da WhatsApp, dal tuo numero.
+
 #### Piatti per categoria e note in cucina (dalla 5.4.2)
 - **Piatti per categoria** (*Impostazioni → Prezzi*, con *Prezzo per piatto* e con *Nessun prezzo*): oltre a *Da bere* e *Per finire* ci sono **Antipasti, Primi, Secondi e Contorni**, ognuna con il tasto *Aggiungi* per i piatti (nome, allergeni e, con il prezzo per piatto, il prezzo). Con *Aggiungi una categoria* se ne crea una del locale, che non rientra in quelle già pronte (Pizze, Panini, Insalatone, Piatti unici…); si rinomina e si toglie.
   - Ogni categoria diventa una portata del menù, nell'ordine dell'elenco: l'ospite ne sceglie un piatto (o nessuno) e, con il prezzo per piatto, il prezzo entra nel conto del pasto. In cucina, sul foglio stampato e nella settimana ogni categoria ha il suo nome.
@@ -235,6 +243,8 @@ La password SMTP viene salvata cifrata e non viene più mostrata. I destinatari 
 4. Controlla *Sistema*: versione e database devono avere lo stesso numero. Se un passo dell'aggiornamento non riesce, il sito resta aperto (alcune pagine possono non funzionare), *Sistema* mostra l'errore e il pulsante *Riprova adesso*, e l'errore finisce anche nel registro degli errori. Un solo aggiornamento alla volta: se due visite arrivano insieme, la seconda aspetta.
 
 Dalla versione 5 conviene fare prima anche un backup completo del database da *Super admin → Backup*.
+
+La 5.4.4 non cambia il database: aggiunge il messaggio WhatsApp ai clienti dopo la pubblicazione del menù.
 
 La 5.4.2 e la 5.4.3 non cambiano il database: i piatti per categoria stanno nelle impostazioni di ogni locale e partono vuoti. I menù già composti restano come sono. Dalla 5.4.3 le categorie valgono anche senza prezzi: un locale con *Nessun prezzo* trova Antipasti e le sue categorie nel menù da comporre.
 

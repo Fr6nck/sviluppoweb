@@ -203,7 +203,8 @@ if (is_post()) {
             pf_event($vid, $reopen ? 'menu_riaperto' : 'menu_pubblicato', PF_MEALS[$meal] . ' ' . $day);
             pf_flash('ok', $reopen
                 ? 'Risposte riaperte fino alle ' . cutoff_hm($v, $day, $meal, $menu) . ($n ? ': ' . ($n === 1 ? 'un pasto disdetto per mancata risposta è tornato prenotato' : $n . ' pasti disdetti per mancata risposta sono tornati prenotati') . ' e gli ospiti sono stati avvisati.' : '.') . $note
-                : 'Menù pubblicato' . ($n ? ': ' . $n . ($n === 1 ? ' ospite avvisato.' : ' ospiti avvisati.') : '. Chi prenota questo pasto lo trova nella sua area.'));
+                : 'Menù pubblicato' . ($n ? ': ' . $n . ($n === 1 ? ' ospite avvisato.' : ' ospiti avvisati.') : '. Chi prenota questo pasto lo trova nella sua area.')
+                    . (feature('whatsapp', $v) ? ' Qui sotto trovi il messaggio da mandare ai clienti su WhatsApp.' : ''));
         }
     } else {
         if ($was === 'pubblicato') {
@@ -268,6 +269,21 @@ echo '<p class="status-line' . ($status === 'pubblicato' ? ' live' : '') . '">' 
     'bozza' => icon('edit', 18) . '<span>Bozza: gli ospiti non la vedono finché non pubblichi.</span>',
     default => icon('info', 18) . '<span>Per questo pasto non c\'è ancora un menù.</span>',
 } . '</p>';
+
+// Menù pubblicato: il messaggio per i clienti, con il collegamento che porta al menù per guardarlo e prenotare.
+// Si manda con WhatsApp Desktop (o WhatsApp Web), oppure si copia e si incolla dove si vuole.
+if (feature('whatsapp', $v) && $menu && $status === 'pubblicato') {
+    $waMsg = wa_menu_message($v, $menu);
+    $waEnc = rawurlencode($waMsg);
+    echo '<section class="card card-cream wa-share" id="whatsapp"><div class="card-head"><h2>Avvisa i clienti su WhatsApp</h2><p>Con il collegamento al menù, per guardarlo e prenotare</p></div>'
+        . '<div class="field"><label for="wa-msg">Messaggio</label><textarea id="wa-msg" rows="7" maxlength="3000" data-wa-text>' . e($waMsg) . '</textarea>'
+        . '<p class="hint">Puoi cambiarlo prima di mandarlo. Il collegamento apre il menù di questo pasto: chi non è ancora registrato si registra e poi ci arriva.</p></div>'
+        . '<div class="row wa-actions">'
+        . '<a class="btn btn-dark" href="whatsapp://send?text=' . e($waEnc) . '" data-wa-link="whatsapp://send?text=">' . icon('message', 18) . 'Apri WhatsApp Desktop</a>'
+        . '<a class="btn btn-line" href="https://web.whatsapp.com/send?text=' . e($waEnc) . '" target="_blank" rel="noopener" data-wa-link="https://web.whatsapp.com/send?text=">WhatsApp Web</a>'
+        . '<button type="button" class="btn btn-line" data-copy="#wa-msg">Copia il messaggio</button></div>'
+        . '<p class="small muted">In WhatsApp scegli tu a chi mandarlo: un gruppo, una lista broadcast o le singole chat. Con «Copia il messaggio» lo incolli dove vuoi (WhatsApp, Telegram, SMS, email). Sul telefono «Apri WhatsApp Desktop» apre l\'app di WhatsApp.</p></section>';
+}
 
 $dishRow = static function (string $course, array $d = []) use ($dishPrices, $v, $menu): string {
     $label = e(course_label($v, $menu, $course, true));

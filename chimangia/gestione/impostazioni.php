@@ -260,7 +260,7 @@ echo '<div class="grid-even"><section class="card"><div class="card-head"><h2>Di
     . ui_field('diets', 'Una per riga', implode("\n", (array) $s['diets']), ['type' => 'textarea', 'rows' => 6, 'hint' => 'L\'ospite può sempre aggiungere altre esigenze a parole sue.']) . '</section>';
 echo '<section class="card"><div class="card-head"><h2>Messaggi</h2></div><div class="form">'
     . ui_field('welcome', 'Benvenuto nell\'area ospiti', (string) $s['welcome'], ['type' => 'textarea', 'rows' => 3, 'placeholder' => 'Es. Benvenuto! Qui prenoti pranzo e cena.'])
-    . (feature('whatsapp', $v) ? ui_field('wa_text', 'Avviso menù su WhatsApp', (string) $s['wa_text'], ['type' => 'textarea', 'rows' => 4, 'hint' => 'Si riempiono da soli: {pasto} {giorno} {orario} {link} {locale}.']) : '')
+    . (feature('whatsapp', $v) ? ui_field('wa_text', 'Avviso menù su WhatsApp', (string) $s['wa_text'], ['type' => 'textarea', 'rows' => 4, 'hint' => 'Si riempiono da soli: {pasto} {giorno} {orario} {link} {locale} {piatti}. {link} apre il menù di quel pasto; {piatti} è l\'elenco dei piatti (se non lo metti, nel messaggio per tutti i clienti va in fondo).']) : '')
     . '</div></section></div>';
 
 echo '<div class="action-bar"><span class="action-note">Le modifiche valgono per i menù nuovi.</span><button type="submit" class="btn btn-dark">Salva le impostazioni</button></div></form>';

@@ -79,6 +79,14 @@ function g_hello(array $me): string
     return 'Ciao ' . $me['first_name'] . ($company !== '' ? ' · ' . $company : '');
 }
 
+/** Dove andare dopo l'accesso: la pagina chiesta prima (es. il menù arrivato su WhatsApp), altrimenti la home. */
+function g_after_login(string $default = 'index.php'): string
+{
+    $to = (string) ($_SESSION['g_after'] ?? '');
+    unset($_SESSION['g_after']);
+    return g_href($to) !== '' ? $to : $default;
+}
+
 /** Collegamento interno sicuro per gli avvisi (solo pagine di quest'area). */
 function g_href(string $href): string
 {

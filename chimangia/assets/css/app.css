@@ -940,6 +940,10 @@ details.set-row[open] > summary { margin-bottom: 0; }
 .course-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .course-head input { flex: 1 1 180px; min-width: 0; font-weight: 500; }
 .course-grid { row-gap: 26px; }
+/* Menù pubblicato: messaggio per i clienti da mandare su WhatsApp o da copiare. */
+.wa-share textarea { font-size: 14px; line-height: 1.5; min-height: 150px; }
+.wa-actions { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .wa-actions .btn { flex: 1 1 100%; justify-content: center; } }
 /* Senza prezzi listino, bevande e voci finali restano, ma senza il campo del prezzo (i valori salvati non si perdono). */
 [data-mode="nessuno"] .lp-price { display: none; }
 [data-mode="nessuno"] .dish-row, [data-mode="nessuno"] .opt-row { grid-template-columns: minmax(0, 1fr) 44px; }

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/platform/core.php';
 pf_boot('guest', '../');
+require __DIR__ . '/_comuni.php';
 
 $token = get_param('t');
 $row = pf_token_find('guest_entry', $token);
@@ -22,4 +23,4 @@ if (!$g || !$venue || in_array($g['status'], ['bloccato', 'eliminato'], true)) {
     redirect('index.php');
 }
 guest_session_open((int) $g['id'], (string) $venue['slug']);
-redirect('index.php');
+redirect(g_after_login());
