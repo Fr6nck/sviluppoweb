@@ -86,7 +86,7 @@ final class Messages
             $content->notice('PROVA: pagamento fatto in modalità di prova. Nessun denaro è stato incassato.', 'warning');
         }
         $content
-            ->paragraph("$name ha prenotato e pagato online. Le notti sono già chiuse sul sito e nel calendario inviato a Booking.com; l’ospite ha ricevuto la conferma con il calendario.")
+            ->paragraph("$name ha prenotato e pagato online. Le notti sono già chiuse sul sito e nei calendari inviati a Booking.com e Airbnb; l’ospite ha ricevuto la conferma con il calendario.")
             ->data($this->stayRows($row, $t) + ['Pagato online' => money($row['payment']['received'], 'it') . ' (' . $this->app->payments()->providerName() . ')',
                 'Tariffa a notte' => money($row['rate'], 'it')] + $this->guestRows($row, $t) + $this->billingRows($row))
             ->buttons([['Apri la prenotazione', $this->adminUrl($row)]])

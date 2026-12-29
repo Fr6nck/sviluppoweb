@@ -249,7 +249,7 @@ async function audit(page, label) {
   check(mails().length === count + 1 && subject(mails()[count]).includes('Prenotazione confermata'), 'to check → confirmed by the owner: the guest gets the confirmation');
   await page.goto(`${B}/admin/calendario?mese=${day(60).slice(0, 7)}`);
   check((await page.locator('td.cal__day').nth(parseInt(day(60).slice(8), 10) - 1).getAttribute('class')).includes('cal__day--direct'), 'calendar: a paid booking is a direct booking');
-  const exported = await (await ctx.request.get(await page.inputValue('#export-url'))).text();
+  const exported = await (await ctx.request.get(await page.inputValue('#export-url-booking'))).text();
   check(exported.includes(`DTSTART;VALUE=DATE:${day(60).replace(/-/g, '')}`) && !exported.includes(day(100).replace(/-/g, '')), 'export for Booking.com: paid nights yes, unpaid nights no');
   for (const theme of ['light', 'dark']) {
     for (const width of [320, 1366]) {

@@ -65,7 +65,7 @@ $data = $booking ? [
         <label class="check"><input type="checkbox" name="avvisa" value="1" checked> <span>Quando confermo, invia all’ospite l’e-mail di conferma con «aggiungi al calendario»</span></label>
         <?php endif; ?>
         <button class="btn" type="submit">Salva lo stato</button>
-        <?php if ($booking): ?><p class="help">«Confermata» chiude queste notti sul sito e nel calendario inviato a Booking.com. L’e-mail di conferma parte una sola volta, nella lingua dell’ospite, e solo se la casella è spuntata.</p><?php endif; ?>
+        <?php if ($booking): ?><p class="help">«Confermata» chiude queste notti sul sito e nei calendari inviati a Booking.com e Airbnb. L’e-mail di conferma parte una sola volta, nella lingua dell’ospite, e solo se la casella è spuntata.</p><?php endif; ?>
         <?php if (!empty($row['confirmation_sent'])): ?><p class="help"><strong>E-mail di conferma inviata all’ospite il <?= e(date('d/m/Y \\a\\l\\l\\e H:i', strtotime($row['confirmation_sent']))) ?>.</strong></p><?php endif; ?>
       </form>
     </section>

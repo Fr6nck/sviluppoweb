@@ -368,10 +368,10 @@ a.ledger__item:focus-visible { outline-offset: -4px; }
 }
 
 /* ---------- calendar ---------- */
-:root { --cal-direct-bg: #3a1b13; --cal-direct-fg: #f1f2e6; --cal-channel-bg: #5e6144; --cal-channel-fg: #f1f2e6; --cal-manual-bg: #b4b6a8; --cal-manual-fg: #3a1b13; }
-:root[data-theme="dark"] { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #3a1b13; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #3a1b13; --cal-manual-bg: #4a3a34; --cal-manual-fg: #f1f2e6; }
+:root { --cal-direct-bg: #3a1b13; --cal-direct-fg: #f1f2e6; --cal-channel-bg: #5e6144; --cal-channel-fg: #f1f2e6; --cal-airbnb-bg: #9c3f2a; --cal-airbnb-fg: #f1f2e6; --cal-manual-bg: #b4b6a8; --cal-manual-fg: #3a1b13; }
+:root[data-theme="dark"] { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #3a1b13; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #3a1b13; --cal-airbnb-bg: #e8b3a2; --cal-airbnb-fg: #3a1b13; --cal-manual-bg: #4a3a34; --cal-manual-fg: #f1f2e6; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #3a1b13; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #3a1b13; --cal-manual-bg: #4a3a34; --cal-manual-fg: #f1f2e6; }
+  :root:not([data-theme="light"]) { --cal-direct-bg: #f1f2e6; --cal-direct-fg: #3a1b13; --cal-channel-bg: #cfd2a6; --cal-channel-fg: #3a1b13; --cal-airbnb-bg: #e8b3a2; --cal-airbnb-fg: #3a1b13; --cal-manual-bg: #4a3a34; --cal-manual-fg: #f1f2e6; }
 }
 h3 { font: 600 1rem/1.4 var(--sans); margin: 24px 0 10px; }
 h3:focus { outline: none; }
@@ -383,7 +383,9 @@ input[type="date"] { width: 100%; min-height: 46px; padding: 10px 14px; border: 
 /* Each source has its own colour, its own letter and its own border style: colour is never the only cue. */
 .cal-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 0; font: 700 .75rem/1 var(--sans); border: 1px solid var(--field-line); vertical-align: middle; }
 .cal-mark--direct, .cal__day--direct { background: var(--cal-direct-bg); color: var(--cal-direct-fg); }
-.cal-mark--channel, .cal__day--channel { background: var(--cal-channel-bg); color: var(--cal-channel-fg); }
+.cal-mark--channel, .cal__day--channel, .cal-mark--booking, .cal__day--booking { background: var(--cal-channel-bg); color: var(--cal-channel-fg); }
+/* Airbnb in brick, Booking.com in olive: the letter (A, B) says it too, for whoever does not tell colours apart. */
+.cal-mark--airbnb, .cal__day--airbnb { background: var(--cal-airbnb-bg); color: var(--cal-airbnb-fg); }
 .cal-mark--manual, .cal__day--manual { background: var(--cal-manual-bg); color: var(--cal-manual-fg); }
 .cal-mark--manual, td.cal__day--manual { border-style: dashed; border-color: var(--fg); }
 .cal { width: 100%; max-width: 760px; border-collapse: separate; border-spacing: 5px; table-layout: fixed; }

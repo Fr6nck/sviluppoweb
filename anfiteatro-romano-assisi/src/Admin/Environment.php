@@ -27,7 +27,7 @@ final class Environment
     private const FIELDS = [
         'APP_ENV' => ['site', 'Ambiente', 'select', 'Decide quanto è severa la Verifica: in produzione le mancanze gravi bloccano la pubblicazione.',
             'options' => ['local' => 'Sviluppo (local)', 'staging' => 'Prova (staging)', 'production' => 'Produzione (production)'], 'default' => 'local', 'required' => true],
-        'APP_URL' => ['site', 'Indirizzo del sito', 'url', 'Completo, con https:// e senza barra finale. Finisce nelle e-mail, nei link di pagamento e nel calendario per Booking.com.', 'required' => true],
+        'APP_URL' => ['site', 'Indirizzo del sito', 'url', 'Completo, con https:// e senza barra finale. Finisce nelle e-mail, nei link di pagamento e nei calendari per Booking.com e Airbnb.', 'required' => true],
         'APP_NOINDEX' => ['site', 'Nascondi il sito a Google', 'bool', 'Sì per un sito di prova. No quando il sito deve comparire nelle ricerche.', 'default' => '1'],
         'APP_DEBUG' => ['site', 'Modalità di sviluppo (debug)', 'bool', 'Sempre No su un sito pubblico.', 'default' => '0'],
         'SITE_ACCESS_CODE' => ['site', 'Codice di accesso al sito', 'secret', 'Vuoto: decide la pagina Accesso al sito. Un codice (6–40 lettere, numeri o trattini) chiude il sito con quel codice. La parola off lo tiene aperto.',

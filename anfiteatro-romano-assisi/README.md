@@ -177,19 +177,21 @@ stone `#cbccc2`, cream `#f1f2e6`, brick red `#9c3f2a` for the wide surfaces (ban
 Sections take their colours from `.section--bone` (stone), `.section--paper` (cream) and `.section--ink` (olive): the class
 names are older than the palette. Titles are stored in lower case and raised by CSS (`::first-letter`).
 
-## Calendar and Booking.com sync
+## Calendar and channel sync (Booking.com, Airbnb)
 
-Admin → **Calendario** (`/admin/calendario`). One status per night, in this order: direct booking (D), channel booking (B), manual block (M).
+Admin → **Calendario** (`/admin/calendario`). One status per night: direct booking (D), Booking.com (B, olive), Airbnb (A, brick), manual block (M). The site is the hub between the two channels, through iCal links only.
 
-- **Booking.com → site**: paste the iCal export link of Booking.com (Airbnb works the same way). The site reads it at most every 20 minutes, when someone searches dates or opens the calendar, or at once with "Aggiorna ora". https only, 6 s timeout, 2 MB maximum; only dates are stored, never guest names; cancelled events are ignored; if a read fails the last nights read stay valid and the error is shown.
-- **Site → Booking.com**: the calendar page shows a secret link (`/ical/appartamento/<token>.ics`) to paste into Booking.com. It publishes confirmed requests and manual blocks as dates titled "Non disponibile" — no names, no notes — and never sends back nights that came from the channel.
-- **Manual blocks**: first blocked night, departure day, optional private note.
+- **Channel → site**: paste each channel's iCal export link in its own card. The site reads both (at the same time) at most every 20 minutes, when someone searches dates or opens the calendar, or at once with "Aggiorna ora". https only, 6 s timeout, 2 MB maximum; only dates are stored, never guest names; cancelled events are ignored; if a read fails the last nights read stay valid and the error is shown. A link pasted in the wrong card (an Airbnb link in the Booking.com one) or the site's own calendar link is refused.
+- **Site → channel**: each channel has its own secret link to paste in it (Booking.com keeps `/ical/<unit>/<token>.ics`, the link it had before Airbnb; Airbnb gets `/ical/<unit>/airbnb/<token>.ics`). It publishes confirmed requests, paid bookings, manual blocks **and the other channel's bookings** as dates titled "Non disponibile" — no names, no notes — so a booking on Airbnb closes Booking.com and the other way round. A channel never gets its own nights back.
+- **Echoes**: a channel may list again in its own calendar the dates it imported from the site. For every night the site keeps since when it has been sending it to each channel and since when that channel has been listing it; a night the site sent first is an echo: it still closes the site (the safe side) but is never passed on to the other channel, so a cancelled booking cannot bounce between the two for ever. A night the channel had already sold stays its booking even if the owner then blocks it too. (Simulated before building: with both channels repeating imported dates and no echo rule a cancelled night stays closed for ever; with the rule it reopens after a few readings, and a booking on one channel always keeps the other closed.)
+- **Manual blocks**: first blocked night, departure day, optional private note. When a channel has really sold nights under a block, the page says which one.
 - **Public site**: a search over occupied nights only answers "not available". The browser never receives the occupied dates and no alternative dates are suggested.
 - A request blocks its nights only once it is **confirmed**; confirming over nights that are already taken is refused.
+- **Storage**: `storage/data/channels.json`, one entry per channel per unit. The file of the version before Airbnb (one channel at the top level) is read as Booking.com and rewritten in the new shape at the next change.
 
-Limits to know: Booking.com re-reads the site's link on its own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on both sides within that window.
+Limits to know: the channels re-read the site's links on their own schedule (it can take hours), so iCal sync cannot fully rule out a double booking made on two sides within that window; after a cancellation a night can stay closed on the other channel for a few readings.
 
-Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs`, `tests/content.cjs`, `tests/gate.cjs` and `tests/release.cjs` (the last one uses `tests/fake-channel.php` as a stand-in for Booking.com; `APP_ENV=test` is what allows its http link).
+Tests: `npm test` runs `tests/smoke.cjs`, `tests/admin.cjs`, `tests/calendar.cjs`, `tests/smtp-check.php`, `tests/mail.cjs`, `tests/payment.cjs`, `tests/push-check.php`, `tests/pwa.cjs`, `tests/content.cjs`, `tests/gate.cjs`, `tests/config.cjs` and `tests/release.cjs` (`tests/fake-channel.php` stands in for Booking.com and Airbnb; `APP_ENV=test` is what allows its http links).
 
 ## E-mails
 
@@ -218,9 +220,9 @@ Off by default: with `PAYMENT_PROVIDER` empty the site works in request mode. Wi
 - **Price**: computed on the server (`src/Booking/Quote.php`): rate for N guests × nights. The form carries no amount. The tourist tax is shown separately as a worst-case figure and is not charged online.
 - **Flow**: details + billing data → booking saved as *pending* → page on this site with a link to SumUp → SumUp → back to the result page. Card data never touches the site. Nobody is e-mailed until the payment is confirmed.
 - **Truth comes from SumUp's API**: the return page and the webhook (`POST /pagamenti/sumup`, unsigned) only say which payment to check. The change to *paid* happens under the archive lock, so e-mails go out once.
-- **Paid** → owner gets "Prenotazione pagata", guest gets the confirmation with the calendar; the nights are closed on the site and in the export for Booking.com.
+- **Paid** → owner gets "Prenotazione pagata", guest gets the confirmation with the calendar; the nights are closed on the site and in the exports for Booking.com and Airbnb.
 - **To check** (`check`) → amount different from the expected one, or paid on an expired page after the nights were sold to someone else. Owner warned, guest told only "being checked"; the owner confirms by hand or refunds from the SumUp account (refunds are not done from the site).
-- **Holds and limits**: an open payment page keeps the nights for 35 minutes (not published to Booking.com); 5 payment pages per booking; 6 per hour per connection (stored as a daily-rotated hash for one hour).
+- **Holds and limits**: an open payment page keeps the nights for 35 minutes (not published to the channels); 5 payment pages per booking; 6 per hour per connection (stored as a daily-rotated hash for one hour).
 - **Test mode**: the guest sees a notice, e-mail subjects start with `[TEST]`, the admin shows "Prova". After switching to `live`, test bookings no longer block nights or count in the dashboard.
 - **Billing data**: address, postcode, city, country; optional tax code; company name, VAT number and SDI code behind a checkbox (CSS `:has()`). Italian codice fiscale and partita IVA are checked with their check digits. Stored with the booking, never sent to SumUp.
 - **Admin**: each booking shows its payment block and "Verifica con SumUp"; unfinished payments are listed but are not counted as requests.
@@ -283,7 +285,7 @@ While it is on, every public address answers with a page asking for the access c
 
 Disconnects the site from the channels' calendars and reconnects it.
 
-- **Disconnect** (needs a confirmation box): nothing is read from the channels any more — not by the public search, not by "Aggiorna ora" — and the nights read before are removed, so they become bookable on the site. The links stay saved. Direct bookings and manual blocks are untouched and listed on the page; the site's own calendar link keeps answering.
+- **Disconnect** (needs a confirmation box): nothing is read from Booking.com or Airbnb any more — not by the public search, not by "Aggiorna ora" — and the nights read before are removed, so they become bookable on the site. The links stay saved. Direct bookings and manual blocks are untouched and listed on the page; the site's own calendar links keep answering.
 - **Reconnect**: reads every calendar again at once and says so if a channel does not answer.
 - **Warning**: while disconnected, every admin page of both accounts shows it.
 - **To remove the feature** delete `src/Booking/ChannelSwitch.php`, `views/admin/channels.php`, the second half of `tests/gate.cjs`, and the lines marked `channel switch` in `src/App.php`, `src/Booking/ExternalCalendars.php`, `src/Controller/AdminController.php` and `views/admin/layout.php`.

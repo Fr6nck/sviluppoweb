@@ -1,7 +1,9 @@
-// Calendar and channel sync suite, with a fake channel standing in for Booking.com:
-// iCal import (dates, date-times with time zone, cancelled events), manual blocks, confirmed
-// direct bookings, the export link, the public flow refusing occupied nights without ever
-// showing them, a channel that stops answering, and axe-core on the calendar page.
+// Calendar and channel sync suite, with a fake server standing in for Booking.com and Airbnb:
+// iCal import (dates, date-times with time zone, cancelled events), the channel file of the version
+// before Airbnb, manual blocks, confirmed direct bookings, the export links, the public flow refusing
+// occupied nights without ever showing them, a channel that stops answering, a channel repeating
+// what the site sent it (echo), each channel getting the other's bookings and never its own, links
+// pasted in the wrong box, and axe-core on the calendar page.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -68,21 +70,30 @@ async function audit(page, label) {
   // --- import from the channel ---
   await page.goto(B + '/admin/calendario');
   await audit(page, 'calendar, nothing connected');
-  await page.fill('#ical-url', 'ftp://example.com/calendar.ics');
-  await page.click('#canale button:has-text("Salva il link")');
-  check(await page.locator('#ical-url-error').count(), 'a link that is not http(s) must be refused');
-  await page.fill('#ical-url', 'http://127.0.0.1:8097/calendar.ics');
-  await page.click('#canale button:has-text("Salva il link")');
-  check((await page.textContent('#canale')).includes('2 periodi occupati'), 'import: two periods expected (the cancelled one ignored)');
+  // The file written by the version before Airbnb (one channel per unit, at the top level) is read as Booking.com.
+  const unitId = (await page.inputValue('#export-url-booking')).match(/\/ical\/([a-z0-9-]+)\//)[1];
+  const now = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(path.join(server.storage, 'data', 'channels.json'), JSON.stringify({ [unitId]: {
+    url: 'http://127.0.0.1:8097/calendar.ics', periods: [[day(30), day(33)]], read_at: now, checked_at: now, error: null } }));
+  await page.goto(B + '/admin/calendario');
+  check(await page.inputValue('#ical-url-booking') === 'http://127.0.0.1:8097/calendar.ics' && (await page.textContent('#canale-booking')).includes('1 periodo occupato'),
+    'old channel file: read as the Booking.com link, with its nights');
+  check(await page.inputValue('#ical-url-airbnb') === '', 'old channel file: Airbnb starts unlinked');
+  await page.fill('#ical-url-booking', 'ftp://example.com/calendar.ics');
+  await page.click('#canale-booking button:has-text("Salva il link")');
+  check(await page.locator('#ical-url-booking-error').count(), 'a link that is not http(s) must be refused');
+  await page.fill('#ical-url-booking', 'http://127.0.0.1:8097/calendar.ics');
+  await page.click('#canale-booking button:has-text("Salva il link")');
+  check((await page.textContent('#canale-booking')).includes('2 periodi occupati'), 'import: two periods expected (the cancelled one ignored)');
   await goMonth(30);
-  check((await cell(30).getAttribute('class')).includes('cal__day--channel'), 'calendar: first channel night should be marked B');
+  check((await cell(30).getAttribute('class')).includes('cal__day--booking'), 'calendar: first channel night should be marked B');
   check((await cell(30).textContent()).includes('B'), 'calendar: channel night shows the letter B');
   await goMonth(32);
-  check((await cell(32).getAttribute('class')).includes('cal__day--channel'), 'calendar: last channel night (day before departure) is occupied');
+  check((await cell(32).getAttribute('class')).includes('cal__day--booking'), 'calendar: last channel night (day before departure) is occupied');
   await goMonth(33);
   check(!(await cell(33).getAttribute('class')).includes('cal__day--'), 'calendar: the departure day is free');
   await goMonth(41);
-  check((await cell(41).getAttribute('class')).includes('cal__day--channel'), 'calendar: date-time event with time zone is read');
+  check((await cell(41).getAttribute('class')).includes('cal__day--booking'), 'calendar: date-time event with time zone is read');
   await goMonth(45);
   check(!(await cell(45).getAttribute('class')).includes('cal__day--'), 'calendar: cancelled event must not block');
   const stored = fs.readFileSync(path.join(server.storage, 'data', 'channels.json'), 'utf8');
@@ -123,7 +134,7 @@ async function audit(page, label) {
   check((await cell(60).getAttribute('class')).includes('cal__day--direct'), 'calendar: confirmed request should be marked D');
 
   // --- export for the channel ---
-  const exportUrl = await page.inputValue('#export-url');
+  const exportUrl = await page.inputValue('#export-url-booking');
   const exported = await ctx.request.get(exportUrl);
   const body = await exported.text();
   check(exported.status() === 200 && exported.headers()['content-type'].startsWith('text/calendar'), 'export: should be served as a calendar');
@@ -133,20 +144,83 @@ async function audit(page, label) {
   check(!body.includes('Bianchi') && !body.includes('Anna') && (body.match(/SUMMARY:Non disponibile/g) || []).length === 2, 'export: dates only, no names and no notes');
   check((await ctx.request.get(exportUrl.replace(/[a-f0-9]{32}/, 'a'.repeat(32)))).status() === 404, 'export: a wrong token must be 404');
 
-  // --- the channel echoes our block, then stops answering ---
+  // --- the channel repeats our block (it got it from the export just above): an echo, not a sale; then it stops answering ---
   fs.writeFileSync(icsFile, ics.replace('END:VCALENDAR', ['BEGIN:VEVENT', 'UID:4@fake', `DTSTART;VALUE=DATE:${compact(50)}`, `DTEND;VALUE=DATE:${compact(52)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')));
   await goMonth(50);
-  await page.click('#canale button:has-text("Aggiorna ora")');
-  check((await page.textContent('#blocchi')).includes('Anche il canale segna queste notti come occupate'), 'block: the overlap with the channel should be explained');
-  check((await cell(50).getAttribute('class')).includes('cal__day--channel'), 'calendar: one status per night, channel before manual');
+  await page.click('#canale-booking button:has-text("Aggiorna ora")');
+  check(!(await page.textContent('#blocchi')).includes('ha venduto'), 'echo: the channel repeating our block is not taken for a sale over it');
+  check((await cell(50).getAttribute('class')).includes('cal__day--manual'), 'echo: the night stays a manual block, not a Booking.com booking');
   fs.writeFileSync(icsFile, 'ERROR');
-  await page.click('#canale button:has-text("Aggiorna ora")');
-  check((await page.textContent('#canale')).includes('Ultima lettura non riuscita'), 'channel down: the error is shown');
+  await page.click('#canale-booking button:has-text("Aggiorna ora")');
+  check((await page.textContent('#canale-booking')).includes('Ultima lettura non riuscita'), 'channel down: the error is shown');
   check(!(await free(31, 34)), 'channel down: the last nights read stay valid');
   fs.writeFileSync(icsFile, ics);
-  await page.click('#canale button:has-text("Aggiorna ora")');
+  await page.click('#canale-booking button:has-text("Aggiorna ora")');
   await page.click('#blocchi button:has-text("Togli")');
   check(await free(49, 51), 'block: removing it frees the nights');
+
+  // --- Airbnb: a second channel; each channel gets the other's bookings, never its own, and never echoes ---
+  const airbnbFile = path.join(path.dirname(icsFile), 'airbnb.ics');
+  const cal = (events) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fake Airbnb//EN',
+    ...events.flatMap(([a, b], i) => ['BEGIN:VEVENT', `UID:a${i}@fake`, `DTSTART;VALUE=DATE:${compact(a)}`, `DTEND;VALUE=DATE:${compact(b)}`, 'SUMMARY:Reserved', 'END:VEVENT']),
+    'END:VCALENDAR'].join('\r\n');
+  // Airbnb has sold 70–73 and 76–78; the owner also blocks 76–78 by hand, before Airbnb ever read the site.
+  fs.writeFileSync(airbnbFile, cal([[70, 73], [76, 78]]));
+  await goMonth(76);
+  await page.fill('#dal', day(76)); await page.fill('#al', day(78)); await page.click('#blocchi button:has-text("Blocca")');
+  await page.fill('#ical-url-booking', 'https://www.airbnb.it/calendar/ical/123456.ics?s=abc');
+  await page.click('#canale-booking button:has-text("Salva il link")');
+  check(((await page.textContent('#ical-url-booking-error').catch(() => '')) || '').includes('Airbnb'), 'link: an Airbnb link pasted in the Booking.com box is refused');
+  const airbnbExport = await page.inputValue('#export-url-airbnb');
+  check(/\/ical\/[a-z0-9-]+\/airbnb\/[a-f0-9]{32}\.ics$/.test(airbnbExport) && airbnbExport !== exportUrl, 'Airbnb has its own calendar link');
+  await page.fill('#ical-url-airbnb', airbnbExport);
+  await page.click('#canale-airbnb button:has-text("Salva il link")');
+  check(((await page.textContent('#ical-url-airbnb-error').catch(() => '')) || '').includes('calendario del sito'), 'link: the site’s own calendar cannot be read back as a channel');
+  await page.fill('#ical-url-airbnb', 'http://127.0.0.1:8097/airbnb.ics');
+  await page.click('#canale-airbnb button:has-text("Salva il link")');
+  check((await page.textContent('#canale-airbnb')).includes('2 periodi occupati'), 'Airbnb: its calendar is read');
+  await goMonth(70);
+  check((await cell(70).getAttribute('class')).includes('cal__day--airbnb') && (await cell(70).textContent()).includes('A'), 'calendar: an Airbnb night is marked A');
+  check(!(await free(71, 74)), 'public: an Airbnb booking closes the site');
+  await goMonth(76);
+  check((await page.textContent('#blocchi')).includes('Anche Airbnb ha venduto queste notti'), 'block: a real Airbnb sale under a manual block is pointed out');
+  check((await cell(76).getAttribute('class')).includes('cal__day--airbnb'), 'calendar: Airbnb’s own booking shows over the manual block');
+
+  const bookingFeed = async () => (await ctx.request.get(exportUrl)).text();
+  const airbnbFeed = async () => (await ctx.request.get(airbnbExport)).text();
+  const toBooking = await bookingFeed();
+  check(toBooking.includes(`DTSTART;VALUE=DATE:${compact(70)}`), 'relay: an Airbnb booking is sent to Booking.com');
+  check(!toBooking.includes(compact(30)) && !toBooking.includes(compact(40)), 'relay: Booking.com never gets its own bookings back');
+  const toAirbnb = await airbnbFeed();
+  check(toAirbnb.includes(`DTSTART;VALUE=DATE:${compact(30)}`) && toAirbnb.includes(`DTSTART;VALUE=DATE:${compact(40)}`), 'relay: Booking.com bookings are sent to Airbnb');
+  check(toAirbnb.includes(`DTSTART;VALUE=DATE:${compact(60)}`) && toAirbnb.includes(`DTSTART;VALUE=DATE:${compact(76)}`), 'relay: direct bookings and manual blocks are sent to Airbnb too');
+  check(!toAirbnb.includes(compact(70)), 'relay: Airbnb never gets its own bookings back');
+  check(!toAirbnb.includes('Reserved') && !toAirbnb.includes('Mario') && !toAirbnb.includes('Anna')
+    && (toAirbnb.match(/SUMMARY:Non disponibile/g) || []).length === (toAirbnb.match(/BEGIN:VEVENT/g) || []).length, 'relay: dates only, no names');
+  // Airbnb sold 76–78 before the site sent it the block: still Airbnb's booking, even now that the block went to it.
+  await goMonth(76);
+  await page.click('#canale-airbnb button:has-text("Aggiorna ora")');
+  check((await cell(76).getAttribute('class')).includes('cal__day--airbnb'), 'echo rule: a night Airbnb sold before the site sent the block stays its booking');
+
+  // Airbnb now lists Booking.com's 30–33 too (imported from the site): an echo, never sent back to Booking.com.
+  fs.writeFileSync(airbnbFile, cal([[70, 73], [76, 78], [30, 33]]));
+  await goMonth(30);
+  await page.click('#canale-airbnb button:has-text("Aggiorna ora")');
+  check((await cell(30).getAttribute('class')).includes('cal__day--booking'), 'echo: the night stays Booking.com’s booking');
+  check(!(await bookingFeed()).includes(compact(30)), 'echo: Airbnb repeating a Booking.com night is not sent back to Booking.com');
+  // Booking.com cancels 30–33 while Airbnb still lists them: closed on the site until Airbnb catches up (the safe
+  // side), never passed on, and Airbnb is told they are free again.
+  fs.writeFileSync(icsFile, ics.replace(/BEGIN:VEVENT\r\nUID:1@fake[\s\S]*?END:VEVENT\r\n/, ''));
+  await page.click('#canale-booking button:has-text("Aggiorna ora")');
+  check((await page.textContent('main')).includes('Airbnb: chiusura inviata dal sito'), 'cancellation: the night Airbnb still repeats is named as such');
+  check(!(await free(30, 33)), 'cancellation: still closed while Airbnb lists the nights');
+  check(!(await bookingFeed()).includes(compact(30)), 'cancellation: the stale Airbnb echo does not go to Booking.com');
+  check(!(await airbnbFeed()).includes(compact(30)), 'cancellation: Airbnb is told the nights are free again');
+  fs.writeFileSync(airbnbFile, cal([[70, 73], [76, 78]]));
+  await page.click('#canale-airbnb button:has-text("Aggiorna ora")');
+  check(await free(30, 33), 'cancellation: free again once Airbnb has caught up');
+  const storedChannels = fs.readFileSync(path.join(server.storage, 'data', 'channels.json'), 'utf8');
+  check(!storedChannels.includes('Reserved') && !storedChannels.includes('Mario'), 'Airbnb import keeps dates only');
 
   // --- accessibility: both themes, three widths, on a month with all three sources ---
   await page.fill('#dal', day(55)); await page.fill('#al', day(57)); await page.click('#blocchi button:has-text("Blocca")');

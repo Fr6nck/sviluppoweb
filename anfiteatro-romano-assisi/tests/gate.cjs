@@ -85,7 +85,7 @@ async function gate(browser) {
   }
   check((await (await anon.request.get(B + '/robots.txt')).text()).includes('Disallow: /'), 'closed: robots.txt disallows everything');
   check((await (await anon.request.get(B + '/en/')).text()).includes('Site in preview'), 'the gate page speaks the language of the address');
-  const exportUrl = await (async () => { await sp.goto(B + '/admin/calendario'); return sp.inputValue('#export-url'); })();
+  const exportUrl = await (async () => { await sp.goto(B + '/admin/calendario'); return sp.inputValue('#export-url-booking'); })();
   const ical = await anon.request.get(exportUrl);
   check(ical.status() === 200 && (await ical.text()).includes('BEGIN:VCALENDAR'), 'the calendar for the channels is not gated');
   check((await anon.request.post(B + '/pagamenti/sumup', { data: { id: 'unknown-payment-id' } })).status() === 204, 'the payment notice is not gated');
@@ -197,8 +197,8 @@ async function channelSwitch(browser) {
   const stored = () => JSON.parse(fs.readFileSync(server.storage + '/data/channels.json', 'utf8'));
 
   await sp.goto(B + '/admin/calendario');
-  await sp.fill('#ical-url', 'http://127.0.0.1:8184/calendar.ics');
-  await sp.click('#canale button:has-text("Salva il link")');
+  await sp.fill('#ical-url-booking', 'http://127.0.0.1:8184/calendar.ics');
+  await sp.click('#canale-booking button:has-text("Salva il link")');
   await sp.fill('#dal', day(50)); await sp.fill('#al', day(52)); await sp.fill('#nota', 'Blocco di prova');
   await sp.click('#blocchi button:has-text("Blocca")');
   check(!(await free(30, 33)) && !(await free(50, 52)) && await free(40, 42), 'before: channel nights and the manual block are taken, other nights are free');
@@ -212,7 +212,7 @@ async function channelSwitch(browser) {
   await sp.click('button[value=scollega]');
   check((await flash(sp)).includes('scollegati'), 'disconnect');
   const unit = Object.keys(stored())[0];
-  check(stored()[unit].url === 'http://127.0.0.1:8184/calendar.ics' && stored()[unit].periods.length === 0, 'disconnect: link kept, imported nights removed');
+  check(stored()[unit].booking.url === 'http://127.0.0.1:8184/calendar.ics' && stored()[unit].booking.periods.length === 0, 'disconnect: link kept, imported nights removed');
   check(await free(30, 33), 'disconnect: channel nights are bookable again on the site');
   check(!(await free(50, 52)), 'disconnect: the manual block is untouched');
   await audit(sp, 'channels page (disconnected)');
@@ -221,13 +221,13 @@ async function channelSwitch(browser) {
   write(40, 42);
   await sp.goto(B + '/admin/calendario');
   check((await sp.textContent('.alert--notice')).includes('Canali scollegati'), 'calendar page: says the channels are disconnected');
-  await sp.click('#canale button:has-text("Aggiorna ora")');
-  check(await free(40, 42) && stored()[unit].periods.length === 0, 'disconnected: "update now" reads nothing');
+  await sp.click('#canale-booking button:has-text("Aggiorna ora")');
+  check(await free(40, 42) && stored()[unit].booking.periods.length === 0, 'disconnected: "update now" reads nothing');
   await mp.goto(B + '/admin');
   check((await mp.textContent('.alert--notice')).includes('Canali scollegati') && await mp.locator('.alert--notice a').count() === 0, 'owner: warned on the dashboard, without a link to a page they cannot open');
   await mp.goto(B + '/admin/alloggio');
   check(await mp.locator('.alert--notice').count() === 1, 'unit page: warned too');
-  const exportUrl = await (async () => { await sp.goto(B + '/admin/calendario'); return sp.inputValue('#export-url'); })();
+  const exportUrl = await (async () => { await sp.goto(B + '/admin/calendario'); return sp.inputValue('#export-url-booking'); })();
   check((await (await anon.request.get(exportUrl)).text()).includes(day(50).replace(/-/g, '')), 'disconnected: the site still publishes its own blocks to the channels');
 
   await sp.goto(B + '/admin/canali');

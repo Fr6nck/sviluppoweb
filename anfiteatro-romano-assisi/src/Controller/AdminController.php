@@ -358,7 +358,7 @@ final class AdminController
         $month = \DateTimeImmutable::createFromFormat('!Y-m', $request->str('mese', 7)) ?: new \DateTimeImmutable('first day of this month midnight');
         $back = '/calendario?mese=' . $month->format('Y-m');
         $blockError = null;
-        $linkError = null;
+        $linkError = null; // [channel, message]
         $old = [];
         if ($request->method === 'POST') {
             switch ($request->str('azione')) {
@@ -368,23 +368,36 @@ final class AdminController
                         return $this->redirect($back);
                     }
                     $channels->refresh($unit['id'], true);
-                    $error = $channels->state($unit['id'])['error'];
-                    $this->flash($error ? 'error' : 'ok', $error ? 'Il canale non ha risposto: restano valide le ultime notti lette.' : 'Calendario del canale aggiornato.');
+                    $failed = [];
+                    foreach ($channels->all($unit['id']) as $key => $state) {
+                        if ($state['url'] !== null && $state['error'] !== null) {
+                            $failed[] = \App\Booking\ExternalCalendars::name($key);
+                        }
+                    }
+                    $this->flash($failed ? 'error' : 'ok', $failed
+                        ? implode(' e ', $failed) . ' non ' . (count($failed) > 1 ? 'hanno' : 'ha') . ' risposto: restano valide le ultime notti lette.'
+                        : 'Calendari dei canali aggiornati.');
                     return $this->redirect($back);
                 case 'link':
+                    $key = $request->str('canale', 20);
+                    if (!isset(\App\Booking\ExternalCalendars::CHANNELS[$key])) {
+                        return $this->redirect($back);
+                    }
+                    $name = \App\Booking\ExternalCalendars::name($key);
                     $url = $request->str('url', 600);
                     if ($url === '') {
-                        $channels->setUrl($unit['id'], null);
-                        $this->flash('ok', 'Collegamento tolto. Le notti lette dal canale non bloccano più il sito.');
-                        return $this->redirect($back);
+                        $channels->setUrl($unit['id'], $key, null);
+                        $this->flash('ok', "Collegamento con $name tolto. Le notti lette da $name non bloccano più il sito.");
+                        return $this->redirect($back . '#canale-' . $key);
                     }
-                    if (($linkError = $channels->linkProblem($url)) === null) {
-                        $channels->setUrl($unit['id'], $url);
-                        $error = $channels->state($unit['id'])['error'];
-                        $this->flash($error ? 'error' : 'ok', $error ? 'Link salvato, ma la prima lettura non è riuscita: ' . $error : 'Link salvato e calendario letto.');
-                        return $this->redirect($back);
+                    if (($problem = $channels->linkProblem($url, $key)) === null) {
+                        $channels->setUrl($unit['id'], $key, $url);
+                        $error = $channels->state($unit['id'], $key)['error'];
+                        $this->flash($error ? 'error' : 'ok', $error ? "Link di $name salvato, ma la prima lettura non è riuscita: " . $error : "Link di $name salvato e calendario letto.");
+                        return $this->redirect($back . '#canale-' . $key);
                     }
-                    $old['url'] = $url;
+                    $linkError = [$key, $problem];
+                    $old['url'][$key] = $url;
                     break;
                 case 'blocca':
                     $old = ['from' => $request->str('dal', 10), 'to' => $request->str('al', 10), 'note' => preg_replace('/\s+/u', ' ', $request->str('nota', 200))];
@@ -407,11 +420,14 @@ final class AdminController
         foreach ($this->app->blocks()->all() as $block) {
             $blocks[] = $block + ['overlap' => $availability->channelOverlap($unit['id'], $block)];
         }
+        $exportUrls = [];
+        foreach (array_keys(\App\Booking\ExternalCalendars::CHANNELS) as $key) {
+            $exportUrls[$key] = $this->app->icalUrl($unit['id'], $key);
+        }
         return $this->page('calendar', 'Calendario', [
             'unit' => $unit, 'month' => $first, 'nights' => $availability->nights($unit['id'], $first->format('Y-m-d'), $first->modify('+1 month')->format('Y-m-d')),
-            'periods' => $availability->periods($unit['id']), 'channel' => $channels->state($unit['id']), 'blocks' => $blocks,
-            'blockError' => $blockError, 'linkError' => $linkError, 'old' => $old,
-            'exportUrl' => $this->app->baseUrl() . $this->app->basePath . '/ical/' . $unit['id'] . '/' . $this->app->icalToken() . '.ics',
+            'periods' => $availability->periods($unit['id']), 'channels' => $channels->all($unit['id']), 'blocks' => $blocks,
+            'blockError' => $blockError, 'linkError' => $linkError, 'old' => $old, 'exportUrls' => $exportUrls,
         ], $blockError || $linkError ? 422 : 200);
     }
 
@@ -630,7 +646,7 @@ final class AdminController
                     return $this->redirect('/canali#azione');
                 }
                 $switch->disconnect($this->user['user']);
-                $this->flash('ok', 'Canali scollegati. Le notti lette da Booking.com non bloccano più il sito; i link sono rimasti salvati.');
+                $this->flash('ok', 'Canali scollegati. Le notti lette da Booking.com e Airbnb non bloccano più il sito; i link sono rimasti salvati.');
             } elseif ($request->str('azione') === 'ricollega') {
                 $errors = $switch->reconnect($channels, array_column($units, 'id'), $this->user['user']);
                 $this->flash($errors ? 'error' : 'ok', $errors
@@ -643,7 +659,7 @@ final class AdminController
         foreach ($units as $unit) {
             $kept = array_values(array_filter($this->app->availability()->periods($unit['id']),
                 static fn (array $p): bool => $p['source'] !== 'channel' && empty($p['hold']) && $p['to'] > date('Y-m-d')));
-            $rows[] = ['unit' => $unit, 'state' => $channels->state($unit['id']), 'kept' => $kept];
+            $rows[] = ['unit' => $unit, 'states' => $channels->all($unit['id']), 'kept' => $kept];
         }
         return $this->page('channels', 'Canali (funzione di prova)', ['switch' => $switch->state(), 'rows' => $rows]);
     }
@@ -814,8 +830,10 @@ final class AdminController
     {
         $unit = $this->app->content('rooms')[0];
         $missing = Schema::missing($this->app->content('settings'), $unit);
-        if ($this->app->channels()->state($unit['id'])['url'] === null) {
-            $missing[] = ['label' => 'Calendario: link iCal di Booking.com', 'url' => '/admin/calendario#canale'];
+        foreach ($this->app->channels()->all($unit['id']) as $key => $state) {
+            if ($state['url'] === null) {
+                $missing[] = ['label' => 'Calendario: link iCal di ' . \App\Booking\ExternalCalendars::name($key), 'url' => '/admin/calendario#canale-' . $key];
+            }
         }
         if (!$this->app->outbox()->recipients()) {
             // Only the agency can open the e-mail page; the owner is told who to ask.
@@ -856,7 +874,7 @@ final class AdminController
         $notices = [];
         // channel switch (test feature)
         if (!$this->app->channelSwitch()->connected()) {
-            $notices[] = ['text' => 'Canali scollegati: le prenotazioni di Booking.com non bloccano le notti sul sito. Rischio di doppie prenotazioni.',
+            $notices[] = ['text' => 'Canali scollegati: le prenotazioni di Booking.com e Airbnb non bloccano le notti sul sito. Rischio di doppie prenotazioni.',
                 'url' => $super ? '/canali' : null, 'link' => $super ? 'Ricollega' : null];
         }
         if ($template === 'dashboard' && $this->app->access()->closed()) {

@@ -13,9 +13,9 @@ $day = static fn (string $iso): string => date('d/m/Y', strtotime($iso));
     <?php if ($connected): ?>
     <ul class="checklist">
       <li>Il sito smette di leggere i calendari dei canali.</li>
-      <li>Le notti lette finora vengono tolte: sul sito tornano prenotabili, anche se su Booking.com sono occupate.</li>
+      <li>Le notti lette finora vengono tolte: sul sito tornano prenotabili, anche se su Booking.com o Airbnb sono occupate.</li>
       <li>I link restano salvati. Le prenotazioni dirette e i blocchi manuali non vengono toccati.</li>
-      <li>Il calendario che il sito offre ai canali continua a rispondere.</li>
+      <li>I calendari che il sito offre ai canali continuano a rispondere.</li>
     </ul>
     <label class="check"><input type="checkbox" name="capito" value="1"> Ho capito: finché i canali sono scollegati possono arrivare doppie prenotazioni.</label>
     <div class="actions"><button class="btn btn--danger" type="submit" name="azione" value="scollega">Scollega i canali</button></div>
@@ -25,14 +25,17 @@ $day = static fn (string $iso): string => date('d/m/Y', strtotime($iso));
     <?php endif; ?>
   </form>
 </section>
-<?php foreach ($rows as $row): $state = $row['state']; ?>
+<?php foreach ($rows as $row): ?>
 <section class="card" aria-labelledby="unit-<?= e($row['unit']['id']) ?>">
   <h2 id="unit-<?= e($row['unit']['id']) ?>"><?= e(loc($row['unit']['name']) ?? $row['unit']['id']) ?></h2>
+  <?php foreach ($row['states'] as $ch => $state): $name = App\Booking\ExternalCalendars::name($ch); ?>
+  <h3><?= e($name) ?></h3>
   <dl class="facts">
-    <div><dt>Link del canale</dt><dd><?= $state['url'] === null ? 'Non impostato' : 'Salvato' ?></dd></div>
-    <div><dt>Notti lette dal canale</dt><dd><?= !$connected ? 'Nessuna: canali scollegati' : ($state['read_at'] ? count($state['periods']) . ' ' . (count($state['periods']) === 1 ? 'periodo' : 'periodi') . ', letti il ' . e(date('d/m/Y H:i', $state['read_at'])) : 'Ancora nessuna lettura') ?></dd></div>
+    <div><dt>Link di <?= e($name) ?></dt><dd><?= $state['url'] === null ? 'Non impostato' : 'Salvato' ?></dd></div>
+    <div><dt>Notti lette da <?= e($name) ?></dt><dd><?= $state['url'] === null ? '—' : (!$connected ? 'Nessuna: canali scollegati' : ($state['read_at'] ? count($state['periods']) . ' ' . (count($state['periods']) === 1 ? 'periodo' : 'periodi') . ', letti il ' . e(date('d/m/Y H:i', $state['read_at'])) : 'Ancora nessuna lettura')) ?></dd></div>
     <?php if ($state['error']): ?><div><dt>Ultimo errore</dt><dd><?= e($state['error']) ?></dd></div><?php endif; ?>
   </dl>
+  <?php endforeach; ?>
   <h3>Restano comunque occupate sul sito</h3>
   <?php if (!$row['kept']): ?><p class="muted">Nessuna prenotazione diretta e nessun blocco manuale da oggi in poi.</p>
   <?php else: ?>

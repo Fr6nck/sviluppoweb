@@ -144,17 +144,22 @@ in gestione tra i pagamenti non conclusi e non avvisa nessuno.
 Il collegamento con SumUp è stato provato solo con un servizio finto: il primo passaggio con le chiavi di prova del
 cliente è la vera verifica.
 
-## 8. Calendario e Booking.com, nei due sensi
+## 8. Calendario, Booking.com e Airbnb, nei due sensi
 
-Gestione → **Calendario**.
+Gestione → **Calendario**: un riquadro per Booking.com e uno per Airbnb, ognuno con i suoi due link.
 
-1. **Da Booking.com al sito**: nell’extranet di Booking.com copia il link di esportazione del calendario (iCal) e
-   incollalo in «Calendario di Booking.com (link iCal)». Il sito lo rilegge al massimo ogni 20 minuti e con «Aggiorna ora».
-2. **Dal sito a Booking.com**: copia il link segreto mostrato nella stessa pagina e incollalo in Booking.com (Tariffe e disponibilità → Sincronizza calendari →
-   Importa calendario). Pubblica solo date, mai nomi.
+1. **Dal canale al sito**: copia il link di esportazione del calendario (iCal) del canale e incollalo nel suo
+   riquadro («Calendario di Booking.com (link iCal)», «Calendario di Airbnb (link iCal)»).
+   - Booking.com: Tariffe e disponibilità → Sincronizza calendari → Esporta calendario.
+   - Airbnb: Calendario → l’annuncio → Disponibilità → Collega calendari → Esporta il calendario.
+   Il sito li rilegge al massimo ogni 20 minuti e con «Aggiorna ora».
+2. **Dal sito al canale**: ogni riquadro mostra il link segreto da incollare in quel canale (Booking.com: Importa
+   calendario; Airbnb: Importa il calendario, con un nome come «Sito»). Ogni link contiene le prenotazioni dirette,
+   i blocchi e le prenotazioni dell’altro canale: così una prenotazione su Airbnb chiude Booking.com e viceversa.
+   Solo date, mai nomi. Il link di Booking.com è quello di prima: se era già incollato, non va cambiato.
 
-Booking.com rilegge il link del sito con i suoi tempi (anche ore): in quell’intervallo una doppia prenotazione
-resta possibile. Il link del sito contiene `APP_URL`: se il dominio cambia, va incollato di nuovo in Booking.com.
+I canali rileggono i link del sito con i loro tempi (anche ore): in quell’intervallo una doppia prenotazione
+resta possibile. I link del sito contengono `APP_URL`: se il dominio cambia, vanno incollati di nuovo in entrambi i canali.
 
 ## 9. L’app sul telefono del gestore
 
@@ -221,4 +226,4 @@ ricostruire il sito su un altro server.
 | Le e-mail non partono | gestione → E-mail: mostra il passo e la risposta del server |
 | Le foto non si caricano | gestione → Verifica: GD, limite di caricamento, permessi della cartella delle foto |
 | Niente notifiche sul telefono | Account → Notifiche: stato del dispositivo e risposta del servizio; su iPhone, solo dall’app installata |
-| Le notti di Booking.com non bloccano il sito | Calendario: ultimo errore di lettura; pagina Canali: i canali devono essere «collegati» |
+| Le notti di Booking.com o Airbnb non bloccano il sito | Calendario: ultimo errore di lettura; pagina Canali: i canali devono essere «collegati» |

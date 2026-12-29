@@ -212,10 +212,20 @@ final class App
         return $this->services['availability'] ??= new \App\Booking\Availability($this->inbox(), $this->channels(), $this->blocks(), $this->payments());
     }
 
-    /** Secret for the calendar export link, created on first use. */
+    /** Secret for the calendar export links, created on first use. */
     public function icalToken(): string
     {
         return $this->secret('ical');
+    }
+
+    /**
+     * The calendar a channel imports from the site. Booking.com keeps the link it had before Airbnb was added
+     * (it may already be pasted there); every other channel has its own name in the path.
+     */
+    public function icalUrl(string $unit, string $channel): string
+    {
+        $path = '/ical/' . $unit . '/' . ($channel === 'booking' ? '' : $channel . '/') . $this->icalToken() . '.ics';
+        return $this->baseUrl() . $this->basePath . $path;
     }
 
     /** A server-side secret by name, created on first use and kept in storage (never in the code). */

@@ -8,9 +8,9 @@ use App\Storage\JsonStore;
 /**
  * TEST FEATURE, agency only: disconnect the site from the channels' calendars and reconnect it.
  *
- * Disconnected: nothing is read from Booking.com/Airbnb, the nights read before are dropped, the
+ * Disconnected: nothing is read from Booking.com or Airbnb, the nights read before are dropped, the
  * links stay saved. Direct bookings and manual blocks are never touched, and the site's own
- * calendar link keeps answering.
+ * calendar links keep answering.
  *
  * Isolated on purpose, so it can be deleted without touching the calendar: this file,
  * views/admin/channels.php, tests/gate.cjs (second half), and the lines marked "channel switch" in
@@ -39,17 +39,12 @@ final class ChannelSwitch
     {
         $this->store->update(self::STORE, static fn (): array => ['connected' => false, 'at' => time(), 'by' => $by]);
         // The imported nights go at once; the links stay, ready for the reconnection.
-        $this->store->update('channels', static function (array $all): array {
-            foreach ($all as $unit => $state) {
-                $all[$unit] = ['periods' => [], 'read_at' => null, 'checked_at' => null, 'error' => null] + $state;
-            }
-            return $all;
-        });
+        (new ExternalCalendars($this->store))->dropNights();
     }
 
     /**
      * @param list<string> $units
-     * @return array<string, string> unit → what went wrong while reading its calendar again
+     * @return list<string> what went wrong while reading the calendars again, one line per channel
      */
     public function reconnect(ExternalCalendars $channels, array $units, string $by): array
     {
@@ -57,9 +52,10 @@ final class ChannelSwitch
         $errors = [];
         foreach ($units as $unit) {
             $channels->refresh($unit, true);
-            $error = $channels->state($unit)['error'];
-            if ($error !== null) {
-                $errors[$unit] = $error;
+            foreach ($channels->all($unit) as $channel => $state) {
+                if ($state['url'] !== null && $state['error'] !== null) {
+                    $errors[] = ExternalCalendars::name($channel) . ': ' . $state['error'];
+                }
             }
         }
         return $errors;

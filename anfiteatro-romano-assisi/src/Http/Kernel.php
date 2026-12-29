@@ -27,8 +27,8 @@ final class Kernel
         if ($path === '/sitemap.xml' && !$app->access()->closed()) {
             return $this->sitemap();
         }
-        if (preg_match('#^/ical/([a-z0-9-]+)/([a-f0-9]{32})\.ics$#', $path, $m)) {
-            return $this->icalExport($m[1], $m[2]);
+        if (preg_match('#^/ical/([a-z0-9-]+)/(?:([a-z]+)/)?([a-f0-9]{32})\.ics$#', $path, $m)) {
+            return $this->icalExport($m[1], $m[2] ?: 'booking', $m[3]);
         }
         if ($path === '/pagamenti/sumup') {
             return $this->paymentNotice($request);
@@ -71,22 +71,17 @@ final class Kernel
     }
 
     /**
-     * Calendar the channels import: confirmed direct bookings and manual blocks, dates only.
-     * Nights read from the channels are never published back, and neither are nights only held by
-     * a payment page that is still open.
+     * The calendar one channel imports: direct bookings, manual blocks and the other channel's bookings, dates
+     * only (Availability::feed). What is served is remembered, to recognise the channel repeating it later.
      */
-    private function icalExport(string $unitId, string $token): Response
+    private function icalExport(string $unitId, string $channel, string $token): Response
     {
         $known = in_array($unitId, array_column($this->app->content('rooms'), 'id'), true);
-        if (!$known || !hash_equals($this->app->icalToken(), $token)) {
+        if (!$known || !isset(\App\Booking\ExternalCalendars::CHANNELS[$channel]) || !hash_equals($this->app->icalToken(), $token)) {
             return new Response('Not found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
-        $events = [];
-        foreach ($this->app->availability()->periods($unitId) as $period) {
-            if ($period['source'] !== 'channel' && empty($period['hold'])) {
-                $events[] = ['id' => $period['source'] . '-' . $period['id'], 'from' => $period['from'], 'to' => $period['to']];
-            }
-        }
+        $events = $this->app->availability()->feed($unitId, $channel);
+        $this->app->channels()->remember($unitId, $channel, array_map(static fn (array $e): array => [$e['from'], $e['to']], $events));
         $host = parse_url($this->app->baseUrl(), PHP_URL_HOST) ?: 'localhost';
         return new Response(\App\Booking\Ical::build($events, $host, 'Non disponibile'), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8', 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex',

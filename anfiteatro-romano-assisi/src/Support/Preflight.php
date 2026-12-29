@@ -51,7 +51,7 @@ final class Preflight
             $gd ? 'A GD manca il supporto di uno dei tre formati: il caricamento delle foto non funziona.' : 'Manca l’estensione GD: il caricamento delle foto non funziona.');
         $curves = function_exists('openssl_get_curve_names') ? (openssl_get_curve_names() ?: []) : [];
         $this->add('Cifratura (OpenSSL con prime256v1)', in_array('prime256v1', $curves, true) ? 'ok' : 'block', 'Senza, le notifiche sul telefono e la posta cifrata non funzionano.');
-        $this->add('Collegamenti in uscita (cURL)', function_exists('curl_init') ? 'ok' : 'block', 'Senza cURL il sito non legge Booking.com, non apre i pagamenti e non manda notifiche.');
+        $this->add('Collegamenti in uscita (cURL)', function_exists('curl_init') ? 'ok' : 'block', 'Senza cURL il sito non legge Booking.com e Airbnb, non apre i pagamenti e non manda notifiche.');
         $this->add('Testi (mbstring)', function_exists('mb_substr') ? 'ok' : 'block', 'Manca l’estensione mbstring.');
         $this->add('Rotazione delle foto dei telefoni (EXIF)', function_exists('exif_read_data') ? 'ok' : 'warn', 'Senza EXIF le foto scattate in verticale possono restare coricate: raddrizzale prima di caricarle.');
         $limit = \App\Media\Processor::serverLimit();
@@ -75,7 +75,7 @@ final class Preflight
             strtolower(Env::get('APP_ENV')) === 'test' ? 'APP_ENV=test abbassa le difese (serve solo ai test automatici): usa staging o production.' : 'Deciso da APP_ENV.');
         $urlOk = $host !== '' && !str_contains($url, '[') && (!$live || str_starts_with($url, 'https://'));
         $this->add('Indirizzo del sito: ' . ($url !== '' ? $url : 'non impostato'), $urlOk ? 'ok' : ($live ? 'block' : 'warn'),
-            'APP_URL deve essere l’indirizzo completo, con https:// e senza barra finale: finisce nelle e-mail, nei link di pagamento e nel calendario per Booking.com.');
+            'APP_URL deve essere l’indirizzo completo, con https:// e senza barra finale: finisce nelle e-mail, nei link di pagamento e nei calendari per Booking.com e Airbnb.');
         if (PHP_SAPI !== 'cli' && $host !== '' && isset($_SERVER['HTTP_HOST']) && strcasecmp(explode(':', $_SERVER['HTTP_HOST'])[0], $host) !== 0) {
             $this->add('APP_URL e indirizzo reale coincidono', 'warn', 'Stai aprendo il sito da ' . $_SERVER['HTTP_HOST'] . ' ma APP_URL dice ' . $host . '.');
         }
@@ -138,21 +138,23 @@ final class Preflight
 
         $this->group = 'Calendario e canali';
         $connected = $this->app->channelSwitch()->connected(); // channel switch (test feature)
-        $this->add($connected ? 'Canali collegati' : 'Canali scollegati', $connected ? 'ok' : $must, 'Le notti occupate su Booking.com non bloccano il sito: ricollega dalla pagina Canali.');
+        $this->add($connected ? 'Canali collegati' : 'Canali scollegati', $connected ? 'ok' : $must, 'Le notti occupate su Booking.com e Airbnb non bloccano il sito: ricollega dalla pagina Canali.');
         foreach ($this->app->content('rooms') as $unit) {
             $name = (string) (is_array($unit['name'] ?? null) ? ($unit['name'][$this->app->defaultLocale()] ?? $unit['id']) : ($unit['name'] ?? $unit['id']));
             $channels = $this->app->channels();
-            if ($channels->state($unit['id'])['url'] === null) {
-                $this->add("$name: link iCal del canale", 'warn', 'Non impostato: finché manca, una prenotazione arrivata da Booking.com non blocca il sito.');
-                continue;
-            }
             if ($network && $connected) {
                 $channels->refresh($unit['id'], true);
             }
-            $state = $channels->state($unit['id']);
-            $age = $state['read_at'] ? time() - $state['read_at'] : null;
-            $this->add("$name: calendario del canale leggibile", $state['error'] !== null || $age === null ? ($connected ? $must : 'info') : ($age > 7200 ? 'warn' : 'ok'),
-                $state['error'] ?? ($age === null ? 'Mai letto finora.' : 'Ultima lettura riuscita ' . round($age / 3600) . ' ore fa.'));
+            foreach ($channels->all($unit['id']) as $key => $state) {
+                $channel = \App\Booking\ExternalCalendars::name($key);
+                if ($state['url'] === null) {
+                    $this->add("$name: link iCal di $channel", 'warn', "Non impostato: finché manca, una prenotazione arrivata da $channel non blocca il sito e non chiude le date sugli altri canali.");
+                    continue;
+                }
+                $age = $state['read_at'] ? time() - $state['read_at'] : null;
+                $this->add("$name: calendario di $channel leggibile", $state['error'] !== null || $age === null ? ($connected ? $must : 'info') : ($age > 7200 ? 'warn' : 'ok'),
+                    $state['error'] ?? ($age === null ? 'Mai letto finora.' : 'Ultima lettura riuscita ' . round($age / 3600) . ' ore fa.'));
+            }
         }
 
         $this->group = 'App del gestore e notifiche';

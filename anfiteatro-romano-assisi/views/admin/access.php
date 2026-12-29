@@ -3,7 +3,7 @@
 $env = $access->env();
 $closed = $access->closed();
 ?>
-<p class="intro">Finché il sito è in preparazione puoi chiuderlo con un codice: chi lo apre vede solo una pagina che chiede il codice, e Google non lo indicizza. La gestione, il collegamento con Booking.com e le notifiche dei pagamenti continuano a funzionare.</p>
+<p class="intro">Finché il sito è in preparazione puoi chiuderlo con un codice: chi lo apre vede solo una pagina che chiede il codice, e Google non lo indicizza. La gestione, il collegamento con Booking.com e Airbnb e le notifiche dei pagamenti continuano a funzionare.</p>
 <section class="card" aria-labelledby="state-title">
   <div class="card__head"><h2 id="state-title">Stato</h2><span class="status <?= $closed ? 'status--new' : 'status--confirmed' ?>"><?= $closed ? 'Chiuso dal codice' : 'Aperto a tutti' ?></span></div>
   <?php if ($env !== null): ?>
