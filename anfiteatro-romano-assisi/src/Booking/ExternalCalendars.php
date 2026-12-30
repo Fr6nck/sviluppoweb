@@ -93,8 +93,12 @@ final class ExternalCalendars
         return array_key_exists('url', $saved) || array_key_exists('periods', $saved) ? ['booking' => $saved] : $saved;
     }
 
-    /** Plain-language problem with a link for this channel, or null when it can be used. */
-    public function linkProblem(string $url, string $channel): ?string
+    /**
+     * Plain-language problem with a link for this channel, or null when it can be used.
+     * $ownToken is the secret of the site's own calendar links (App::icalToken); optional only so that an
+     * older AdminController uploaded next to this file keeps working.
+     */
+    public function linkProblem(string $url, string $channel, string $ownToken = ''): ?string
     {
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
         // http is accepted only by the automated tests, which read a fake channel on this machine.
@@ -103,7 +107,9 @@ final class ExternalCalendars
             return 'Incolla il link completo del calendario: comincia con https:// e di solito finisce con .ics';
         }
         // The site's own calendar pasted back in: the site would read its own dates as a booking of the channel.
-        if (preg_match('#/ical/[a-z0-9-]+/(?:[a-z]+/)?[a-f0-9]{32}\.ics$#', (string) parse_url($url, PHP_URL_PATH))) {
+        // Told by the secret, which only the site's links carry: the shape of the path is no proof, Airbnb's own
+        // links look the same (…/calendar/ical/t/<32 hex>.ics).
+        if ($ownToken !== '' && str_contains(strtolower($url), strtolower($ownToken))) {
             return 'Questo è il link del calendario del sito: va incollato in ' . self::name($channel) . ', non qui. Qui serve il link che ' . self::name($channel) . ' esporta.';
         }
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));

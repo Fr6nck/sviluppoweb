@@ -390,7 +390,7 @@ final class AdminController
                         $this->flash('ok', "Collegamento con $name tolto. Le notti lette da $name non bloccano più il sito.");
                         return $this->redirect($back . '#canale-' . $key);
                     }
-                    if (($problem = $channels->linkProblem($url, $key)) === null) {
+                    if (($problem = $channels->linkProblem($url, $key, $this->app->icalToken())) === null) {
                         $channels->setUrl($unit['id'], $key, $url);
                         $error = $channels->state($unit['id'], $key)['error'];
                         $this->flash($error ? 'error' : 'ok', $error ? "Link di $name salvato, ma la prima lettura non è riuscita: " . $error : "Link di $name salvato e calendario letto.");

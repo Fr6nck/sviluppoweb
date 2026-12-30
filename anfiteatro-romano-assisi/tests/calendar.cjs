@@ -160,7 +160,9 @@ async function audit(page, label) {
   check(await free(49, 51), 'block: removing it frees the nights');
 
   // --- Airbnb: a second channel; each channel gets the other's bookings, never its own, and never echoes ---
-  const airbnbFile = path.join(path.dirname(icsFile), 'airbnb.ics');
+  // Airbnb's export links look like …/calendar/ical/t/<32 hex>.ics: the fake Airbnb answers at the same shape.
+  const airbnbToken = '7e7ee2df960a4751b4f7339f0a1b2c3d';
+  const airbnbFile = path.join(path.dirname(icsFile), `${airbnbToken}.ics`);
   const cal = (events) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fake Airbnb//EN',
     ...events.flatMap(([a, b], i) => ['BEGIN:VEVENT', `UID:a${i}@fake`, `DTSTART;VALUE=DATE:${compact(a)}`, `DTEND;VALUE=DATE:${compact(b)}`, 'SUMMARY:Reserved', 'END:VEVENT']),
     'END:VCALENDAR'].join('\r\n');
@@ -176,8 +178,9 @@ async function audit(page, label) {
   await page.fill('#ical-url-airbnb', airbnbExport);
   await page.click('#canale-airbnb button:has-text("Salva il link")');
   check(((await page.textContent('#ical-url-airbnb-error').catch(() => '')) || '').includes('calendario del sito'), 'link: the site’s own calendar cannot be read back as a channel');
-  await page.fill('#ical-url-airbnb', 'http://127.0.0.1:8097/airbnb.ics');
+  await page.fill('#ical-url-airbnb', `http://127.0.0.1:8097/calendar/ical/t/${airbnbToken}.ics?locale=it`);
   await page.click('#canale-airbnb button:has-text("Salva il link")');
+  check(!(await page.locator('#ical-url-airbnb-error').count()), 'link: an Airbnb export link (…/calendar/ical/t/<32 hex>.ics) is accepted');
   check((await page.textContent('#canale-airbnb')).includes('2 periodi occupati'), 'Airbnb: its calendar is read');
   await goMonth(70);
   check((await cell(70).getAttribute('class')).includes('cal__day--airbnb') && (await cell(70).textContent()).includes('A'), 'calendar: an Airbnb night is marked A');
